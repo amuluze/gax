@@ -238,3 +238,22 @@
 - **画布 rail**（`internal/ui/canvasview.go`）：顶栏「画布」开关（`-ax <path>` 启用）→ 页 Select + 缩放 −＋（fit 基准倍率 0.25–8）+ 导出（写 `<workspace>/.gax-export/page-NN.png`）+ `ui.Scroll+ui.Image` 位图查看（与浏览器 rail 同原语）；rail 三态（画布/浏览器/终端）与状态行页名。
 - **验证**：像素语义断言——token 页背景（dark #202024）、红 rect @ padding (15,15)、gap 区非红、文字条占位色；hex 解析表驱动（3/6/8 位 + 非法）；PNG 魔数；真实稿页 0 0.5× 渲染 590×390 且内容像素占比 >1%。**headless UI 驱动**（Driver）：合成 2 页稿 → 点「画布」→ 点「导出」→ `page-01.png` PNG 头断言（页 Select 换页由值钳制与 Select 控件覆盖，未在本用例串）。真窗口 `-ax` 冒烟存活。全仓 10 包绿；ui/canvas `-race` 通过。
 - 偏离记录：①交互式 pan/点选未做（位图经 Scroll 滚动查看；指针命中映射与浏览器 rail 同因待事件 pass 坐标，随 P6）；②文字条占位——CJK 字形渲染需嵌入字体（后续评估 gomennatus/CJK 子集化，体积换保真）；③PNG 导出当前页 ×2 主题固定 dark（导出对话框随 P6 产品化）。④真彩 PTY 用例并发 flake 修复：文本与色元判定并入同一 `View` 锁内轮询。
+
+### Phase 6 — 产品化收尾（2026-12-21 完成）
+
+- **会话分支/重试/切换 UI**：侧栏操作行（分支/重试/新会话）；分支=全量前缀复制、重试=回退到最后含调用 assistant 的轮起点（`RetryBoundaryFor`→`BranchHistoryPrefix`）；切换即载历史续聊；树缩进 + ⟳/⑂。**UI 驱动测试抓出真 bug**：`BranchSession` 复制沿用原 message ID 撞 `messages.id` 全局 PK → 复制重发 ID（工具调用/结果经内容 CallID 关联，不受影响）。
+- **命令面板 ⌘K**：`ui.Actions` 页面级快捷键（Meta+k）+ `ui.Modal` 查询过滤；命令集随 rail 状态增减（新会话/三 rail/关闭/分支/重试/导出 PNG），与侧栏顶栏同一 Model 方法。偏离：Modal 内按钮点击路由依赖窗口事件层，headless Driver 未模拟——执行侧测试直调同源 run 闭包。
+- **设置页 profiles**：`~/.gax/provider-profiles.json`（0600 原子写、逐条权威解析 fail-closed、损坏整库拒绝）；设置 Modal 列表/新增覆盖/删除（校验失败不污染存储）；`-profile <id>` 绑定 transport endpoint/model（密钥仍走环境变量链，`secretId` 是标识非本体）。
+- **指针命中透传（评估结论）**：Box 级 pointer 回调在 Viva facade 层不存在（`HitOptions` 无回调字段；页级 `Host.OnPointer` 路由不经 facade 暴露）——**依赖缺口**，不做假实现。上游两条路：①facade 暴露页级 pointer 路由钩子；②`Slot().NativeView(app.WebView.ID)` 系统内嵌 WebKit（浏览器 rail 的另一条实现路线，兼得真交互）。列为 Viva 上游需求。
+- **文档对齐**：AGENTS.md 补包地图/常用命令/约定。
+- 验证：`go test ./...` 10 包全绿；ui/provider/store `-race` 通过；窗口冒烟存活。三笔提交：9766ce6（P0–P5b 全量）、c17bc70（分支 UI）、c261a06（命令面板）、d610514（设置页）。
+
+### 遗留项清单（按优先级）
+
+1. **浏览器 rail 指针/键盘透传**：等 Viva 上游（见上）；或切 NativeView WebKit 路线重做。
+2. **CJK 字形渲染**：画布文字条为占位；嵌入 CJK 字体子集（体积/保真权衡）。
+3. **openai-responses 独立格式**（chat completions 已覆盖兼容端点）+ reasoning/cache_control 深参数 + 重排序探针。
+4. **Kitty/sixel 图片上屏**：引擎已解析（image store 就绪），rail 渲染端接 `image_view`。
+5. **compaction LLM 摘要**：生产 provider 真实 Summarizer 已通（demo 路径验证）；多轮压缩实测随真实 API。
+6. **画布像素 parity**：按方案 §P5 降级口径（布局/字号/色彩 token 一致）与 axiom 渲染并排人工评审。
+7. **产品化剩余**：导出对话框（页/主题/倍率选择）、快捷键全集、窗口布局持久化、SFTP 目录浏览、ProxyJump `extraArgs`。

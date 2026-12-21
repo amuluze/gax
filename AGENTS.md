@@ -17,7 +17,31 @@ go vet ./...            # 静态检查
 go test ./...           # 全量测试
 go run ./cmd/gax -workspace <dir> -demo   # headless 冒烟（demo transport）
 go run ./cmd/gax -workspace <dir>         # 窗口模式
+go run ./cmd/gax -workspace <dir> -ax <file.ax>   # 窗口 + 画布 rail
+go run ./cmd/gax -workspace <dir> -provider openai -model gpt-4.1 -prompt "…"
 ```
+
+## 包地图
+
+| 包 | 职责 |
+|---|---|
+| `cmd/gax` | 入口：窗口默认；`-headless`/`-prompt` CLI；`-demo` 确定性回放；`-profile` 绑定已存 provider profile |
+| `internal/agent` | 消息模型、流事件、turn 循环、压缩双预算、分支/重试/中断恢复、subagent、审批租约 |
+| `internal/provider` | openai-compatible/anthropic SSE、demo、**profile 解析（axiom 黄金夹具对拍）**、profiles 存储、key 链、模型目录、退避重试 |
+| `internal/store` | SQLite WAL、schema 迁移链、分支树、checkpoint 哈希、runtime manifest |
+| `internal/tool` | read/ls/grep/write/bash/apply_changes/delegate + 审批门 |
+| `internal/sandbox` | seatbelt profile 生成 + sandbox-exec + deny 归因 |
+| `internal/rails` | 终端（motty term 移植）/SSH（ControlMaster）/浏览器（CDP screencast） |
+| `internal/canvas` | .ax 保序解析 + 幂等序列化（字节对拍）、flex 布局、离屏渲染 + PNG |
+| `internal/term` | 终端仿真引擎（Apache-2.0 移植自 motty，见 LICENSE/NOTICE） |
+| `internal/ui` | Viva 窗口：chat 流/侧栏树/三态 rail/命令面板/设置/headless Driver 测试 |
+| `internal/workspace` | 授权注册表（fail-closed）+ 敏感路径 deny |
+
+## 约定
+
+- 提交经 omp commit namespace；测试同目录 `*_test.go`；lived 验证（PTY/SSH/浏览器）无环境自动 Skip。
+- fail-closed 原则：workspace 注册表、ssh-hosts、profiles 存储损坏一律拒读，不回退空集。
+- 每阶段实施记录与偏离见 `docs/plans/001-mvp-rewrite.md` §8。
 
 ## 约定
 
