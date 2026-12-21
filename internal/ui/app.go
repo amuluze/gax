@@ -19,6 +19,7 @@ import (
 
 	"github.com/amu/gax/internal/agent"
 	"github.com/amu/gax/internal/canvas"
+	"github.com/amu/gax/internal/provider"
 	"github.com/amu/gax/internal/rails"
 	"github.com/amu/gax/internal/store"
 	"github.com/amu/gax/internal/tool"
@@ -36,6 +37,8 @@ type Deps struct {
 	ModelLabel     string
 	// SSHRegistryPath 为空用默认 ~/.gax/ssh-hosts.json（测试注入）。
 	SSHRegistryPath string
+	// ProfilesPath 为空用默认 ~/.gax/provider-profiles.json（测试注入）。
+	ProfilesPath string
 	// AxPath 非空 = 画布 rail 可用（.ax 设计稿路径）。
 	AxPath string
 }
@@ -89,6 +92,15 @@ type Model struct {
 
 	paletteOpen  bool
 	paletteQuery string
+
+	settingsOpen  bool
+	profiles      []provider.Profile
+	profilesSel   int
+	formProfileID string
+	formProvider  string
+	formEndpoint  string
+	formModelID   string
+	formSecret    string
 
 	sshReg      *rails.HostRegistry
 	sshHosts    []rails.SSHHost
@@ -177,6 +189,7 @@ func (m *Model) page() {
 					}
 				}
 			}
+			m.settingsButton()
 			ui.Text("标准模式").Muted()
 		})
 		ui.Divider()
@@ -221,6 +234,7 @@ func (m *Model) page() {
 	})
 	m.approvalDialog()
 	m.paletteModal()
+	m.settingsModal()
 }
 
 func (m *Model) sessionRow(r ui.ListRow) {

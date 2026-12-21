@@ -38,6 +38,7 @@ func main() {
 		allowAll     = flag.Bool("allow-all", false, "完全访问：写/bash 自动批准（沙箱仍保留）")
 		dataDir      = flag.String("data-dir", "", "数据目录（默认 ~/.gax）")
 		axPath       = flag.String("ax", "", "设计稿 .ax 路径（启用画布 rail）")
+		profileID    = flag.String("profile", "", "使用已存 provider profile（设置页管理）")
 	)
 	flag.Parse()
 	if *workspaceDir == "" {
@@ -89,6 +90,16 @@ func main() {
 			fatal(err)
 		} else {
 			apiKey = k
+		}
+		// -profile：从已存 profiles 取 endpoint/model（profile 解析 fail-closed）。
+		if *profileID != "" {
+			profilesPath := provider.DefaultProfilesPath()
+			binding, berr := provider.FindProfile(profilesPath, *profileID)
+			if berr != nil {
+				fatal(berr)
+			}
+			*baseURL = binding.Endpoint
+			*model = binding.ModelID
 		}
 		// 按模型目录覆盖上下文窗口（profile 显式 contextWindow 未来覆盖此值）。
 		spec := provider.LookupModelSpec(*model)
