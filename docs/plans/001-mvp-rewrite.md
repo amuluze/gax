@@ -248,12 +248,14 @@
 - **文档对齐**：AGENTS.md 补包地图/常用命令/约定。
 - 验证：`go test ./...` 10 包全绿；ui/provider/store `-race` 通过；窗口冒烟存活。三笔提交：9766ce6（P0–P5b 全量）、c17bc70（分支 UI）、c261a06（命令面板）、d610514（设置页）。
 
-### 遗留项清单（按优先级）
+### 遗留项清单（按优先级，2026-12-21 更新）
 
-1. **浏览器 rail 指针/键盘透传**：等 Viva 上游（见上）；或切 NativeView WebKit 路线重做。
-2. **CJK 字形渲染**：画布文字条为占位；嵌入 CJK 字体子集（体积/保真权衡）。
-3. **openai-responses 独立格式**（chat completions 已覆盖兼容端点）+ reasoning/cache_control 深参数 + 重排序探针。
-4. **Kitty/sixel 图片上屏**：引擎已解析（image store 就绪），rail 渲染端接 `image_view`。
-5. **compaction LLM 摘要**：生产 provider 真实 Summarizer 已通（demo 路径验证）；多轮压缩实测随真实 API。
-6. **画布像素 parity**：按方案 §P5 降级口径（布局/字号/色彩 token 一致）与 axiom 渲染并排人工评审。
-7. **产品化剩余**：导出对话框（页/主题/倍率选择）、快捷键全集、窗口布局持久化、SFTP 目录浏览、ProxyJump `extraArgs`。
+1. ~~openai-responses 独立格式~~ **已完成**（`internal/provider/responses.go`，httptest 夹具对拍：事件序/请求体契约/尾部对账/incomplete/截断可重试）。剩余：reasoning effort 档位与 cache_control 深参数（待真实 API 实测）。
+2. ~~ProxyJump `extraArgs`~~ **已完成**（`SSHHost.ExtraArgs` 原样透传）；~~导出对话框~~ **已完成**（主题/倍率参数化，命令面板保留默认参数快径）。
+3. **浏览器 rail 指针/键盘透传**：等 Viva 上游（facade pointer 路由钩子）；或切 NativeView WebKit 路线重做（兼得真交互）。
+4. **CJK 字形渲染**：画布文字条为占位；嵌入 CJK 字体子集（体积/保真权衡）。
+5. **Kitty/sixel 图片上屏**：引擎已解析（image store 就绪），rail 渲染端接 `image_view`。
+6. **compaction LLM 摘要**：生产 provider 真实 Summarizer 已通（demo 路径验证）；多轮压缩实测随真实 API。
+7. **画布像素 parity**：按方案 §P5 降级口径（布局/字号/色彩 token 一致）与 axiom 渲染并排人工评审。
+8. **产品化剩余**：快捷键全集、窗口布局持久化、SFTP 目录浏览。
+9. 工程卫生：构建产物已入 .gitignore（曾误提交一次二进制，已移除）。
