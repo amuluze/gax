@@ -21,8 +21,8 @@ const (
 	BranchKindContinue = "continue"
 )
 
-// branchTitleSuffix 对齐 axiom branchSessionTitle。
-func branchTitleSuffix(kind string) string {
+// BranchTitleSuffix 对齐 axiom branchSessionTitle（分支/重试标题后缀）。
+func BranchTitleSuffix(kind string) string {
 	switch kind {
 	case BranchKindRetry:
 		return " · 重试"
@@ -41,7 +41,7 @@ func (s *Store) BranchSession(parent Session, kind string, prefix []agent.Messag
 	}
 	child := Session{
 		ID:         agent.NewID("sess"),
-		Title:      parent.Title + branchTitleSuffix(kind),
+		Title:      parent.Title + BranchTitleSuffix(kind),
 		Workspace:  parent.Workspace,
 		Provider:   parent.Provider,
 		Model:      parent.Model,
@@ -53,6 +53,9 @@ func (s *Store) BranchSession(parent Session, kind string, prefix []agent.Messag
 		return Session{}, err
 	}
 	for i, m := range prefix {
+		// messages.id 全局唯一（PK）——复制必须重发 ID；工具调用/结果的
+		// 关联在消息内容内（Call ID），不受影响。
+		m.ID = agent.NewID("msg")
 		if err := s.AppendMessageAt(child.ID, i, m); err != nil {
 			return Session{}, err
 		}

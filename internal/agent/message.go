@@ -167,6 +167,16 @@ func (m *Message) IsError() bool {
 // errorResultPrefix 是工具错误的统一前缀（execTool 写入）。
 const errorResultPrefix = "error: "
 
+// HasToolCalls 报告是否为带工具调用的 assistant 消息。
+func (m Message) HasToolCalls() bool {
+	for _, b := range m.Blocks {
+		if _, ok := b.(ToolCallBlock); ok {
+			return true
+		}
+	}
+	return false
+}
+
 // TextContent 返回文本块的纯文本投影（对齐 axiom content 语义）。
 func (m *Message) TextContent() string {
 	out := ""

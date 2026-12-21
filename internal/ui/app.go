@@ -186,6 +186,22 @@ func (m *Model) page() {
 				ui.Divider()
 				ui.List(&m.list, len(m.rows), m.sessionRow).Grow(1).Label("会话列表")
 				ui.Divider()
+				ui.Row().FillWidth().PadX(8).PadY(6).Gap(6).Children(func() {
+					if ui.Button("分支").Outline().Clicked() {
+						if _, err := m.branchSelected("branch"); err != nil {
+							m.budget = "分支失败：" + err.Error()
+						}
+					}
+					if ui.Button("重试").Outline().Clicked() {
+						if _, err := m.branchSelected("retry"); err != nil {
+							m.budget = "重试失败：" + err.Error()
+						}
+					}
+					if ui.Button("新会话").Outline().Clicked() {
+						m.newSession()
+					}
+				})
+				ui.Divider()
 				ui.Row().FillWidth().PadX(12).PadY(8).Children(func() {
 					ui.Wrap(m.deps.ModelLabel)
 				})
@@ -471,6 +487,82 @@ func (m *Model) ensureSession() {
 		ID: m.sessID, Workspace: m.deps.Workspace.Path, Provider: "ui",
 	})
 	m.reloadRows()
+}
+
+// newSession 开新会话（当前上下文清空）。
+func (m *Model) newSession() {
+	m.sessID = agent.NewID("sess")
+	m.history = nil
+	_ = m.deps.Store.CreateSession(store.Session{
+		ID: m.sessID, Workspace: m.deps.Workspace.Path, Provider: "ui",
+	})
+	m.reloadRows()
+}
+
+// switchSession 切换到既有会话：历史载入内存，下一条 prompt 在其上继续。
+func (m *Model) switchSession(id string) error {
+	msgs, err := m.deps.Store.ListMessages(id)
+	if err != nil {
+		return err
+	}
+	m.sessID = id
+	m.history = msgs
+	m.reloadRows()
+	return nil
+}
+
+// branchSelected 对侧栏选中会话做分支/重试：语义层截取前缀
+// （branch = 全量；retry = 回退到最后含调用 assistant 的轮起点），
+// store 前缀复制出新子会话并切换过去。
+func (m *Model) branchSelected(kind string) (string, error) {
+	idx := m.list.Selected()
+	if idx < 0 || idx >= len(m.rows) {
+		return "", fmt.Errorf("未选中会话")
+	}
+	parent := m.rows[idx]
+	msgs, err := m.deps.Store.ListMessages(parent.ID)
+	if err != nil {
+		return "", err
+	}
+	if len(msgs) == 0 {
+		return "", fmt.Errorf("会话为空，无从分支")
+	}
+	var prefix []agent.Message
+	if kind == "retry" {
+		// 找最后一条带 tool call 的 assistant；没有则回退整段。
+		last := -1
+		for i, msg := range msgs {
+			if msg.Role == agent.RoleAssistant && msg.HasToolCalls() {
+				last = i
+			}
+		}
+		if last >= 0 {
+			boundary, berr := agent.RetryBoundaryFor(msgs, msgs[last].ID)
+			if berr != nil {
+				return "", berr
+			}
+			prefix, err = agent.BranchHistoryPrefix(msgs, boundary)
+			if err != nil {
+				return "", err
+			}
+		}
+	}
+	if prefix == nil {
+		// branch 全量：以最后一条消息为锚（组完整性校验顺带把关）。
+		prefix, err = agent.BranchHistoryPrefix(msgs, msgs[len(msgs)-1].ID)
+		if err != nil {
+			return "", err
+		}
+	}
+	child, err := m.deps.Store.BranchSession(parent, kind, prefix)
+	if err != nil {
+		return "", err
+	}
+	// 切换到子会话继续工作。
+	m.sessID = child.ID
+	m.history = append([]agent.Message{}, prefix...)
+	m.reloadRows()
+	return child.ID, nil
 }
 
 func (m *Model) reloadRows() {
