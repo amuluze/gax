@@ -87,6 +87,9 @@ type Model struct {
 	canvasPageEl string
 	canvasZoom   float64
 
+	paletteOpen  bool
+	paletteQuery string
+
 	sshReg      *rails.HostRegistry
 	sshHosts    []rails.SSHHost
 	sshSelected string
@@ -134,6 +137,7 @@ func (m *Model) post(fn func()) {
 
 // page 声明窗口内容（每帧执行，仅窗口线程）。
 func (m *Model) page() {
+	m.paletteActions()
 	theme := ui.PageTheme()
 	ui.Column().Fill().Children(func() {
 		// 顶条（motty 顶栏语言：细条、名字 + 上下文）。
@@ -216,6 +220,7 @@ func (m *Model) page() {
 		})
 	})
 	m.approvalDialog()
+	m.paletteModal()
 }
 
 func (m *Model) sessionRow(r ui.ListRow) {
