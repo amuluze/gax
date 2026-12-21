@@ -21,6 +21,9 @@ type SSHHost struct {
 	Host         string `json:"host"`
 	Port         int    `json:"port,omitempty"` // 0 = 默认 22
 	IdentityFile string `json:"identityFile,omitempty"`
+	// ExtraArgs 原样追加到 ssh 命令尾（ProxyJump/-J、-A 等高级选项；
+	// 用户自担语义——注册表不做选项白名单）。
+	ExtraArgs []string `json:"extraArgs,omitempty"`
 }
 
 // HostRegistry 是 ~/.gax 下的 SSH 主机注册表（JSON，原子写）。

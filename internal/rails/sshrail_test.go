@@ -187,3 +187,13 @@ func TestSSHLiveLocalhost(t *testing.T) {
 		t.Fatal("ssh session must die after close")
 	}
 }
+
+// TestSSHExtraArgsPassthrough ProxyJump 等高级选项原样透传（追加在 target 前）。
+func TestSSHExtraArgsPassthrough(t *testing.T) {
+	h := SSHHost{Name: "jumped", User: "deploy", Host: "10.0.0.1", ExtraArgs: []string{"-J", "bastion:22"}}
+	cmd := SSHCommand(h, "")
+	joined := strings.Join(cmd.Args[1:], " ")
+	if !strings.Contains(joined, "-J bastion:22 deploy@10.0.0.1") {
+		t.Fatalf("extraArgs 位置错误: %s", joined)
+	}
+}

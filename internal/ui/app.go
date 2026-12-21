@@ -93,6 +93,11 @@ type Model struct {
 	paletteOpen  bool
 	paletteQuery string
 
+	exportOpen    bool
+	exportLight   bool
+	exportZoom    float64
+	exportZoomStr string
+
 	settingsOpen  bool
 	profiles      []provider.Profile
 	profilesSel   int

@@ -58,6 +58,28 @@ func TestCanvasRailHeadless(t *testing.T) {
 		}
 		t.Fatalf("导出按钮缺失: hits=%d labels=%v", len(labels), labels)
 	}
+	// 参数对话框 → 点对话框内「导出」（第二段）。
+	paintN(t, driver, 2)
+	var dlg []string
+	for _, h := range driver.Snapshot().Hits {
+		dlg = append(dlg, h.Label)
+	}
+	t.Logf("dialog hits: %v", dlg)
+	// 「导出」命中重复（rail + 对话框）：点最后一个（对话框层在上）。
+	clicked := false
+	for i := len(driver.Snapshot().Hits) - 1; i >= 0; i-- {
+		h := driver.Snapshot().Hits[i]
+		if h.Label == "导出" {
+			if err := driver.Click(h.Bounds.X+h.Bounds.Width/2, h.Bounds.Y+h.Bounds.Height/2); err != nil {
+				t.Fatalf("click 导出: %v", err)
+			}
+			clicked = true
+			break
+		}
+	}
+	if !clicked {
+		t.Fatalf("对话框导出按钮缺失: %v", dlg)
+	}
 	// 导出完成以 budget 文本（Label）出现为准。
 	deadline := time.Now().Add(5 * time.Second)
 	for time.Now().Before(deadline) {
@@ -72,7 +94,7 @@ func TestCanvasRailHeadless(t *testing.T) {
 	if !strings.Contains(m.budget, "已导出") {
 		t.Fatalf("导出未确认: budget=%q", m.budget)
 	}
-	out := filepath.Join(deps.Workspace.Path, ".gax-export", "page-01.png")
+	out := filepath.Join(deps.Workspace.Path, ".gax-export", "page-01-dark.png")
 	data, err := os.ReadFile(out)
 	if err != nil {
 		t.Fatalf("导出文件缺失: %v", err)

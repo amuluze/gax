@@ -28,7 +28,7 @@ func main() {
 	var (
 		workspaceDir = flag.String("workspace", "", "授权工作区目录（必填）")
 		demo         = flag.Bool("demo", false, "使用确定性 demo transport（不访问网络）")
-		providerName = flag.String("provider", "openai", "openai | anthropic")
+		providerName = flag.String("provider", "openai", "openai | anthropic | openai-responses")
 		model        = flag.String("model", "", "模型名（provider 缺省值兜底）")
 		baseURL      = flag.String("base-url", "", "provider API base URL")
 		apiKeyEnv    = flag.String("api-key-env", "GAX_API_KEY", "读取 API key 的环境变量名")
@@ -110,6 +110,8 @@ func main() {
 			transport = &provider.OpenAI{Options: opts}
 		case "anthropic":
 			transport = &provider.Anthropic{Options: opts}
+		case "openai-responses":
+			transport = &provider.OpenAIResponses{Options: opts}
 		default:
 			fatal(fmt.Errorf("未知 provider %q", *providerName))
 		}

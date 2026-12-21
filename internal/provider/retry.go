@@ -134,6 +134,10 @@ func retryableStatus(msg string) bool {
 	if strings.Contains(msg, "provider: status 429") {
 		return true
 	}
+	// status 0 = 流在终态前中断（传输层截断）→ 网络类可重试。
+	if strings.Contains(msg, "provider: status 0") {
+		return true
+	}
 	for code := 500; code <= 504; code++ {
 		if strings.Contains(msg, "provider: status "+strconv.Itoa(code)) {
 			return true

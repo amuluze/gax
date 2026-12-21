@@ -53,6 +53,7 @@ func SSHCommand(h SSHHost, dataDir string) *exec.Cmd {
 	if h.IdentityFile != "" {
 		args = append(args, "-i", h.IdentityFile)
 	}
+	args = append(args, h.ExtraArgs...)
 	target := h.Host
 	if h.User != "" {
 		target = h.User + "@" + h.Host

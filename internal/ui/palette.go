@@ -48,8 +48,8 @@ func (m *Model) paletteCommands() []paletteCommand {
 		)
 	}
 	if m.canvasDoc != nil {
-		cmds = append(cmds, paletteCommand{"导出当前页 PNG", func() {
-			if path, err := m.canvasExport(); err != nil {
+		cmds = append(cmds, paletteCommand{"导出当前页 PNG（默认参数）", func() {
+			if path, err := m.canvasExportDefault(); err != nil {
 				m.budget = "导出失败：" + err.Error()
 			} else {
 				m.budget = "已导出 " + path

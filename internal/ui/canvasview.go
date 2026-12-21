@@ -83,13 +83,10 @@ func (m *Model) canvasPanel() {
 			}
 		}
 		if ui.Button("导出").Outline().Clicked() {
-			if path, err := m.canvasExport(); err != nil {
-				m.budget = "导出失败：" + err.Error()
-			} else {
-				m.budget = "已导出 " + path
-			}
+			m.exportOpen = true
 		}
 	})
+	m.exportModal()
 	ui.Divider()
 	ui.Scroll().Grow(1).Children(func() {
 		box, err := m.canvasDoc.LayoutPage(m.canvasPage)
@@ -108,7 +105,15 @@ func (m *Model) canvasPanel() {
 	})
 }
 
-// canvasExport 把当前页 PNG 写进工作区 .gax-export/。
+// canvasExportDefault 用当前导出参数快捷导出（命令面板入口）。
+func (m *Model) canvasExportDefault() (string, error) {
+	if m.exportZoom == 0 {
+		m.exportZoom = 1
+	}
+	return m.canvasExport()
+}
+
+// canvasExport 把当前页 PNG 写进工作区 .gax-export/（主题/倍率取导出参数）。
 func (m *Model) canvasExport() (string, error) {
 	dir := filepath.Join(m.deps.Workspace.Path, ".gax-export")
 	if err := os.MkdirAll(dir, 0o755); err != nil {
@@ -118,9 +123,13 @@ func (m *Model) canvasExport() (string, error) {
 	if err != nil {
 		return "", err
 	}
-	scale := canvasFitScale(box.W) * m.canvasZoom
-	path := filepath.Join(dir, fmt.Sprintf("page-%02d.png", m.canvasPage+1))
-	img, err := m.canvasDoc.RenderPage(m.canvasPage, canvas.ThemeDark, scale)
+	theme := canvas.ThemeDark
+	if m.exportLight {
+		theme = canvas.ThemeLight
+	}
+	scale := canvasFitScale(box.W) * m.exportZoom
+	path := filepath.Join(dir, fmt.Sprintf("page-%02d-%s.png", m.canvasPage+1, theme))
+	img, err := m.canvasDoc.RenderPage(m.canvasPage, theme, scale)
 	if err != nil {
 		return "", err
 	}
@@ -128,4 +137,31 @@ func (m *Model) canvasExport() (string, error) {
 		return "", err
 	}
 	return path, nil
+}
+
+// exportModal 是导出参数对话框（页随当前选中、主题/倍率可选）。
+func (m *Model) exportModal() {
+	ui.Modal(&m.exportOpen, "导出 PNG", ui.ModalSpec{Width: 360}, func() {
+		ui.Text(fmt.Sprintf("页 %d %s", m.canvasPage+1, m.canvasDoc.PageName(m.canvasPage))).Muted()
+		ui.Checkbox(&m.exportLight, "浅色主题")
+		ui.TextField(&m.exportZoomStr, "倍率", "1 = fit 基准")
+		ui.Row().FillWidth().Gap(6).Children(func() {
+			if ui.Button("导出").Outline().Clicked() {
+				zoom := 1.0
+				if f, err := strconv.ParseFloat(strings.TrimSpace(m.exportZoomStr), 64); err == nil && f > 0 {
+					zoom = f
+				}
+				m.exportZoom = zoom
+				m.exportOpen = false
+				if path, err := m.canvasExport(); err != nil {
+					m.budget = "导出失败：" + err.Error()
+				} else {
+					m.budget = "已导出 " + path
+				}
+			}
+			if ui.Button("取消").Ghost().Clicked() {
+				m.exportOpen = false
+			}
+		})
+	}, nil)
 }
