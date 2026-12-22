@@ -264,9 +264,15 @@ func (ct colorTokens) renderBox(img *image.RGBA, box *Box, opts RenderOptions, f
 					}
 					pixSize := fontSize * scale
 					asc, _ := opts.Font.Metrics(pixSize)
-					baseline := float64(y0) + asc
-					if baseline < float64(y1) {
-						opts.Font.DrawString(img, s, float64(x0), baseline, pixSize, textColor, image.Rect(x0, y0, x1, y1))
+					lineH := pixSize * LineHeightRatio
+					clip := image.Rect(x0, y0, x1, y1)
+					// 逐行上屏：基线 = 盒顶 + 升部 + i × 行高。
+					for i, ln := range strings.Split(s, "\n") {
+						baseline := float64(y0) + asc + float64(i)*lineH
+						if baseline >= float64(y1) {
+							break
+						}
+						opts.Font.DrawString(img, ln, float64(x0), baseline, pixSize, textColor, clip)
 					}
 				}
 			}

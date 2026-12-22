@@ -680,13 +680,19 @@ func (t *LayoutTokens) measureText(node *axObj) (float64, float64) {
 			text = s
 		}
 	}
+	lines := strings.Split(text, "\n")
 	var w float64
 	if t.Font != nil {
-		w = t.Font.TextAdvance(text, fontSize)
+		// 多行：宽 = 最宽行 advance；高 = 行数 × 行高。
+		for _, ln := range lines {
+			if lw := t.Font.TextAdvance(ln, fontSize); lw > w {
+				w = lw
+			}
+		}
 	} else {
 		w = math.Max(float64(len([]rune(text)))*fontSize*CharWidthRatio, fontSize) // 空文本给一个字宽
 	}
-	h := fontSize * LineHeightRatio
+	h := float64(len(lines)) * fontSize * LineHeightRatio
 	t.textSize[node] = fontSize
 	return w, h
 }

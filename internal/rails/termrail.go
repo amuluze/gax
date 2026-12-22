@@ -81,11 +81,11 @@ func Start(dir string, cols, rows int) (*Session, error) {
 		cmd.Dir = home
 	}
 	cmd.Env = terminalEnv(os.Environ())
-	return startPTY(cmd, cols, rows)
+	return StartCustom(cmd, cols, rows)
 }
 
-// startPTY 启动 PTY 会话（本地与 SSH 共用的装配路径）。
-func startPTY(cmd *exec.Cmd, cols, rows int) (*Session, error) {
+// StartCustom 以自定义命令启动 PTY 会话（SSH/测试共用装配路径）。
+func StartCustom(cmd *exec.Cmd, cols, rows int) (*Session, error) {
 	t := newSessionTerminal(cols, rows)
 	size := &pty.Winsize{Cols: uint16(cols), Rows: uint16(rows)}
 	ptmx, err := pty.StartWithSize(cmd, size)

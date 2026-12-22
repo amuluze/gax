@@ -105,6 +105,10 @@ func (v *TermView) drawLocked(d *ui.DrawContext, t *term.Terminal) {
 	if cols == 0 || rows == 0 {
 		return
 	}
+	// 图片解码 job 落位（帧线程职责；有进展说明还有未 apply 的，催一帧）。
+	if t.ApplyImages() {
+		v.repaint()
+	}
 	cellW := monoCellWidth(termFontSize)
 	lineH := float32(termLineH)
 	visible := int(rect.Height) / termLineH
@@ -115,6 +119,8 @@ func (v *TermView) drawLocked(d *ui.DrawContext, t *term.Terminal) {
 	cursor := t.Cursor()
 
 	defaultFG := theme.Foreground
+	// in-cells 图片（sixel/iterm）垫在文字下面。
+	v.drawImages(d.Canvas, t, rect, viewOff, visible, cellW, lineH, true)
 	for row := 0; row < visible; row++ {
 		lineIdx := viewOff + row
 		trow := t.Row(lineIdx)
@@ -122,6 +128,52 @@ func (v *TermView) drawLocked(d *ui.DrawContext, t *term.Terminal) {
 			Width: rect.Width - 2*termPadX, Height: lineH}
 		v.paintRow(d.Canvas, trow, cols, bounds, cellW, defaultFG, theme.Background,
 			cursor.Y == lineIdx, cursor.X)
+	}
+	// kitty 图片浮在文字上面（引擎语义：显式 delete 才移除）。
+	v.drawImages(d.Canvas, t, rect, viewOff, visible, cellW, lineH, false)
+}
+
+// drawImages 上屏终端图片（kitty/sixel/iterm 解析产物）。
+// inCells=true 画占格图（垫文字下），否则画浮动图。锚定行不可见时跳过；
+// 越界部分用 Clip 切掉。
+func (v *TermView) drawImages(canvas *gfx.Canvas, t *term.Terminal, rect gfx.Rect,
+	viewOff, visible int, cellW, lineH float32, inCells bool) {
+	placements := t.Images()
+	if len(placements) == 0 {
+		return
+	}
+	canvas.Clip(rect)
+	defer canvas.Unclip()
+	for _, p := range placements {
+		if p.Cells != inCells || p.Image == nil || len(p.Image.Pix) == 0 {
+			continue
+		}
+		rel, ok := t.ImageRow(p.LineID)
+		if !ok || rel < 0 || rel >= visible {
+			continue // 锚定行在视口外：图片完全不可见
+		}
+		wPx := float32(p.WidthPixels)
+		hPx := float32(p.HeightPixels)
+		if p.HeightCells > 0 {
+			hPx = float32(p.HeightCells) * lineH
+		}
+		if p.WidthCells > 0 {
+			wPx = float32(p.WidthCells) * cellW
+		}
+		if wPx <= 0 || hPx <= 0 {
+			wPx = float32(p.Image.Width)
+			hPx = float32(p.Image.Height)
+		}
+		bitmap := gfx.Bitmap{Pix: p.Image.Pix, Width: p.Image.Width,
+			Height: p.Image.Height, Stride: p.Image.Stride, ID: p.Image.ID, Version: 1}
+		bounds := gfx.Rect{X: rect.X + termPadX + float32(p.Column)*cellW,
+			Y: rect.Y + float32(rel)*lineH, Width: wPx, Height: hPx}
+		if sw, sh := float32(p.SourceWidth), float32(p.SourceHeight); sw > 0 && sh > 0 {
+			canvas.DrawBitmapRegion(bitmap,
+				gfx.Rect{X: float32(p.SourceX), Y: float32(p.SourceY), Width: sw, Height: sh}, bounds)
+		} else {
+			canvas.DrawBitmap(bitmap, bounds)
+		}
 	}
 }
 

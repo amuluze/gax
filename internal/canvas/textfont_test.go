@@ -186,3 +186,65 @@ func firstPage(t *testing.T, doc *axObj) *axObj {
 	}
 	return page
 }
+
+// TestMultilineText：显式 \n 多行——宽=最宽行 advance，高=行数×行高，渲染两行墨水。
+func TestMultilineText(t *testing.T) {
+	f, err := FontFor()
+	if err != nil {
+		t.Skipf("字体不可用: %v", err)
+	}
+	doc := parseOrDie(t, `{"ax":"1.6","tokens":{"ink":{"$type":"color","$value":{"light":"#FFFFFF","dark":"#F5F5F0"}}},
+		"pages":[{"id":"p","width":200,"height":120,"background":"#101010",
+		"tree":[{"id":"t","kind":"text","text":"第一行\n第二行更","x":10,"y":10,"fontSize":20,"fill":"$ink"}]}]}`)
+	page := firstPage(t, doc)
+	toks := BuildLayoutTokens(doc)
+	toks.Font = f
+	root, err := toks.LayoutPage(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var textBox *Box
+	var walk func(b *Box)
+	walk = func(b *Box) {
+		if b.Kind == "text" {
+			textBox = b
+		}
+		for _, c := range b.Children {
+			walk(c)
+		}
+	}
+	walk(root)
+	if textBox == nil {
+		t.Fatal("未找到文本叶")
+	}
+	if h := textBox.H; h != 2*20*LineHeightRatio {
+		t.Fatalf("多行高 = %v, 应 2 行 × 行高", h)
+	}
+	adv1 := f.TextAdvance("第一行", 20)
+	adv2 := f.TextAdvance("第二行更", 20)
+	want := adv1
+	if adv2 > adv1 {
+		want = adv2
+	}
+	if textBox.W != want {
+		t.Fatalf("多行宽 = %v, 应最宽行 %v", textBox.W, want)
+	}
+	// 渲染：两行都应有墨水（第二行 y 区间与第一行分离）。
+	img := BuildColorTokens(doc).RenderPage(root, RenderOptions{Theme: ThemeDark, Scale: 1, Font: f})
+	inkRow := func(yLo, yHi int) bool {
+		for y := yLo; y < yHi; y++ {
+			for x := 10; x < 120; x++ {
+				if c := img.RGBAAt(x, y); c.R > 0xE0 {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	if !inkRow(12, 36) {
+		t.Fatal("第一行无墨水")
+	}
+	if !inkRow(40, 64) {
+		t.Fatal("第二行无墨水")
+	}
+}
