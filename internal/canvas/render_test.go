@@ -1,7 +1,9 @@
 package canvas
 
 import (
+	"bytes"
 	"image/color"
+	"image/png"
 	"os"
 	"testing"
 )
@@ -36,18 +38,46 @@ func TestRenderPixelSemantics(t *testing.T) {
 	if got := img.RGBAAt(62, 15); got.R == 255 && got.G == 0 && got.B == 0 {
 		t.Fatalf("红帧溢出: %v", got)
 	}
-	// 占位模式（无字体）：文字条灰带仍在。
+	// 占位模式（无字体）：文字条灰带仍在（半透明灰与 #202024 合成 = (63,62,62)）。
 	barY := 35 + 9
 	found := false
 	for x := 10; x < 90; x++ {
 		c := img.RGBAAt(x, barY)
-		if c.R == 120 && c.G == 118 && c.B == 110 {
+		if c.R == 63 && c.G == 62 && c.B == 62 {
 			found = true
 			break
 		}
 	}
 	if !found {
 		t.Fatal("文字条占位缺失")
+	}
+}
+
+// TestRenderSoftFillBlend 半透明 soft 填充必须与底色 alpha 合成：
+// 圆角与非圆角路径一致，不允许 SetRGBA/Src 直写导致透底。
+func TestRenderSoftFillBlend(t *testing.T) {
+	doc := parseOrDie(t, `{"ax":"1.6","tokens":{"bg-page":{"$type":"color","$value":{"light":"#161514","dark":"#161514"}},
+		"soft":{"$type":"color","$value":{"light":"#14B8A624","dark":"#14B8A624"}}},
+		"pages":[{"id":"p","width":60,"height":40,"background":"$bg-page",
+		"tree":[
+			{"id":"flat","kind":"rect","width":30,"height":20,"fill":"$soft"},
+			{"id":"rounded","kind":"rect","x":30,"y":0,"width":30,"height":20,"fill":"$soft","cornerRadius":4}
+		]}]}`)
+	tokens := BuildLayoutTokens(doc)
+	colors := BuildColorTokens(doc)
+	boxes, err := tokens.LayoutDocument(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img := colors.RenderPage(boxes[0], RenderOptions{Theme: ThemeDark, Scale: 1})
+
+	// #14B8A624 over #161514：a=36 → (21,44,40)（向下取整合成）。
+	for _, pt := range []struct{ x, y int }{{5, 5}, {45, 5}} {
+		got := img.RGBAAt(pt.x, pt.y)
+		want := color.RGBA{R: 21, G: 44, B: 40, A: 255}
+		if got != want {
+			t.Fatalf("soft 填充 (%d,%d) = %v, 期望 %v", pt.x, pt.y, got, want)
+		}
 	}
 }
 

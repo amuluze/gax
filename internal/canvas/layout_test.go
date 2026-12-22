@@ -202,6 +202,33 @@ func TestLayoutFlexSemantics(t *testing.T) {
 	})
 }
 
+// TestLayoutHorizontalFitHeight 回归：横排 fit 容器的 fit 高度 = 内容交叉轴
+// （子高最大值 + 上下 padding），而不是子宽之和（fit 宽同理对偶成立）。
+func TestLayoutHorizontalFitHeight(t *testing.T) {
+	doc := parseOrDie(t, `{"ax":"1.6","pages":[{"id":"p","width":400,"height":200,
+		"tree":[
+			{"id":"row","kind":"frame","gap":8,"padding":[7,12],
+			 "children":[
+				{"id":"a","kind":"rect","width":50,"height":20},
+				{"id":"b","kind":"text","text":"标签","fontSize":13}
+			 ]}
+		]}]}`)
+	tokens := BuildLayoutTokens(doc)
+	boxes, err := tokens.LayoutDocument(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	row := boxes[0].Children[0]
+	// 交叉轴（高）：20 + 7 + 7 = 34。
+	if !approx(row.H, 34) {
+		t.Fatalf("row.H = %v, want 34", row.H)
+	}
+	// 主轴（宽）：12+12+50+8+两字宽（2×13×0.6=15.6）= 89.6。
+	if !approx(row.W, 24+50+8+2*13*0.6) {
+		t.Fatalf("row.W = %v", row.W)
+	}
+}
+
 func approx(a, b float64) bool {
 	return abs64(a-b) < 1e-6
 }

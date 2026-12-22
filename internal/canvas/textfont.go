@@ -184,7 +184,23 @@ func (f *CanvasFont) DrawString(dst *image.RGBA, s string, x, y float64, size fl
 			continue
 		}
 		dr, mask, maskp, adv, ok := face.Glyph(dot, r)
-		if !ok {
+		// 子集字体可能缺字形或缺 hmtx advance（cmap 在而 metrics 缺）：
+		// 两种情况都按 RuneAdvance 的回退宽度推进（已持锁，直接查 face），
+		// 否则后续 rune 全部叠在前一位置上。
+		if !ok || adv <= 0 {
+			w, advOK := face.GlyphAdvance(r)
+			fallback := fixed.Int26_6(size * 64)
+			if advOK && w > 0 {
+				fallback = w
+			} else if isWideRune(r) {
+				fallback = fixed.Int26_6(size * 64)
+			} else {
+				fallback = fixed.Int26_6(size * 0.6 * 64)
+			}
+			if ok {
+				blendGlyph(dst, dr, mask, maskp, c, clip)
+			}
+			dot.X += fallback
 			continue
 		}
 		blendGlyph(dst, dr, mask, maskp, c, clip)

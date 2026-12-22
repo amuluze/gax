@@ -619,12 +619,37 @@ func (t *LayoutTokens) measureIntrinsic(box *Box, wMode, hMode sizeMode) error {
 			if !hasH || hModeC == sizeFit {
 				ch = th
 			}
+			// 定宽换行（textGrowth fixed-width*）：内在高度 = 行数 × 行高，
+			// 与 layoutChildren 首遍语义一致；否则嵌套容器按单行计高，
+			// 换行描述会与兄弟节点重叠。
+			if g, ok := objGet(node, "textGrowth"); ok {
+				if s, ok2 := g.(string); ok2 && (s == "fixed-width" || s == "fixed-width-height") {
+					if cw > 0 && wModeC == sizeFixed {
+						size := t.TextSizeOf(node)
+						wrapped := wrapText(t.Font, textOf(node), cw, size)
+						ch = float64(len(wrapped)) * size * textLineRatio(node)
+					}
+				}
+			}
 		}
 		if nodeKind(node) == "icon" && !hasW && !hasH {
 			cw, ch = DefaultIconSize, DefaultIconSize
 		}
-		_ = wModeC
-		_ = hModeC
+		// 容器孩子：递归求内在尺寸（fit 维度回填到子盒），否则包裹
+		// 内容的行/列在上层按 0×0 计，兄弟节点会互相重叠。
+		switch nodeKind(node) {
+		case "frame", "overlay", "part", "component":
+			if !hasW || !hasH {
+				sub := &Box{Node: node, Kind: nodeKind(node)}
+				_ = t.measureIntrinsic(sub, wModeC, hModeC)
+				if !hasW {
+					cw = sub.W
+				}
+				if !hasH {
+					ch = sub.H
+				}
+			}
+		}
 		if !vertical {
 			if !first {
 				main += gap
@@ -649,11 +674,21 @@ func (t *LayoutTokens) measureIntrinsic(box *Box, wMode, hMode sizeMode) error {
 	} else {
 		cross += padL + padR
 	}
+	// fit 回填：main 沿主轴、cross 沿交叉轴——横排容器 main 是宽、cross 是高；
+	// 竖排反之。（此前横排分支把宽高写反，水平 fit 容器的高度被算成子宽之和。）
 	if wMode == sizeFit && box.W == 0 {
-		box.W = cross
+		if !vertical {
+			box.W = main
+		} else {
+			box.W = cross
+		}
 	}
 	if hMode == sizeFit && box.H == 0 {
-		box.H = main
+		if !vertical {
+			box.H = cross
+		} else {
+			box.H = main
+		}
 	}
 	return nil
 }

@@ -249,6 +249,8 @@ func (ct colorTokens) renderBox(img *image.RGBA, box *Box, opts RenderOptions, f
 			if hasColor {
 				if radius > 0 {
 					drawRounded(img, image.Rect(x0, y0, x1, y1), radius, fill)
+				} else if fill.A < 255 {
+					blendRect(img, image.Rect(x0, y0, x1, y1), fill)
 				} else {
 					draw.Draw(img, image.Rect(x0, y0, x1, y1), &image.Uniform{fill}, image.Point{}, draw.Src)
 				}
@@ -302,6 +304,30 @@ func themeHex(theme RenderTheme, light, dark string) (color.RGBA, bool) {
 	return parseHex(hex)
 }
 
+// blendOver 直 alpha（非预乘）颜色与底像素做 over 合成；不透明快速返回。
+func blendOver(dst, c color.RGBA) color.RGBA {
+	if c.A == 255 {
+		return c
+	}
+	a := uint32(c.A)
+	ia := uint32(255) - a
+	return color.RGBA{
+		R: uint8((uint32(c.R)*a + uint32(dst.R)*ia) / 255),
+		G: uint8((uint32(c.G)*a + uint32(dst.G)*ia) / 255),
+		B: uint8((uint32(c.B)*a + uint32(dst.B)*ia) / 255),
+		A: uint8(uint32(dst.A) + a*(255-uint32(dst.A))/255),
+	}
+}
+
+// blendRect 直 alpha 半透明纯色矩形：逐像素与底合成（draw.Src 会透底）。
+func blendRect(img *image.RGBA, r image.Rectangle, c color.RGBA) {
+	for y := r.Min.Y; y < r.Max.Y; y++ {
+		for x := r.Min.X; x < r.Max.X; x++ {
+			img.SetRGBA(x, y, blendOver(img.RGBAAt(x, y), c))
+		}
+	}
+}
+
 // drawRounded scanline 画圆角矩形（角部按圆方程裁剪）。
 func drawRounded(img *image.RGBA, r image.Rectangle, radius float64, c color.RGBA) {
 	if radius > float64(r.Dx())/2 {
@@ -321,7 +347,7 @@ func drawRounded(img *image.RGBA, r image.Rectangle, radius float64, c color.RGB
 				dx, dy = cx, cy
 			}
 			if dx*dx+dy*dy <= rr {
-				img.SetRGBA(x, y, c)
+				img.SetRGBA(x, y, blendOver(img.RGBAAt(x, y), c))
 			}
 		}
 	}

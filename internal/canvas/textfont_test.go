@@ -75,6 +75,37 @@ func TestFontInkWeight(t *testing.T) {
 	}
 }
 
+// TestFontDrawAdvancesSeparateGlyphs 回归：子集字体部分 rune 只有 cmap/轮廓
+// 而 hmtx advance 缺失，DrawString 必须按回退宽度推进，否则整串字符叠绘在
+// 同一位置。按 1em 槽位断言：第 2、3 字的槽位必须落墨（advance=0 时全部
+// 墨水只会出现在第 1 字槽位内）。
+func TestFontDrawAdvancesSeparateGlyphs(t *testing.T) {
+	f, err := FontFor()
+	if err != nil {
+		t.Skipf("字体不可用: %v", err)
+	}
+	const size = 13.0
+	img := image.NewRGBA(image.Rect(0, 0, 64, 32))
+	f.DrawString(img, "运行中", 4, 24, size, color.RGBA{R: 255, A: 255}, image.Rectangle{})
+	slotInk := func(x0, x1 int) bool {
+		for x := x0; x < x1; x++ {
+			for y := range 32 {
+				if img.RGBAAt(x, y).R > 0 {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	// 槽位起点 4 + n×13（CJK 回退 advance = 1em）；边界各留 1px 容差。
+	slots := [][2]int{{5, 16}, {18, 29}, {31, 42}}
+	for i, slot := range slots {
+		if !slotInk(slot[0], slot[1]) {
+			t.Fatalf("第 %d 字槽位 [%d,%d) 无墨水：rune 未按回退宽度推进", i+1, slot[0], slot[1])
+		}
+	}
+}
+
 // TestFontDrawClip：clip 外不落墨。
 func TestFontDrawClip(t *testing.T) {
 	f, err := FontFor()
@@ -160,10 +191,11 @@ func TestPlaceholderWhenNoFont(t *testing.T) {
 		t.Fatal(err)
 	}
 	img := BuildColorTokens(doc).RenderPage(root, RenderOptions{Theme: ThemeDark, Scale: 1})
+	// 半透明灰条（120,118,110,90）与页底 #101010 合成 = (52,52,49)。
 	found := false
 	for y := range 60 {
 		for x := range 100 {
-			if c := img.RGBAAt(x, y); c.R == 120 && c.G == 118 && c.B == 110 {
+			if c := img.RGBAAt(x, y); c.R == 52 && c.G == 52 && c.B == 49 {
 				found = true
 			}
 		}
