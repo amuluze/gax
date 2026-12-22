@@ -138,6 +138,39 @@ func TestParseHexColors(t *testing.T) {
 	}
 }
 
+// TestEncodePNGStraightAlpha 回归：半透明 fill 先在画布内与底色 over 合成
+// （不透底），PNG 仍按直通 alpha 字节重解释编码（不按预乘换算通道）。
+func TestEncodePNGStraightAlpha(t *testing.T) {
+	doc := parseOrDie(t, `{"ax":"1.6","pages":[{"id":"p","width":8,"height":8,"background":"#000000",
+		"tree":[{"id":"soft","kind":"rect","width":8,"height":8,"fill":"#14B8A624"}]}]}`)
+	tokens := BuildLayoutTokens(doc)
+	colors := BuildColorTokens(doc)
+	boxes, err := tokens.LayoutDocument(doc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	data, err := colors.ExportPNG(boxes[0], RenderOptions{Theme: ThemeDark, Scale: 1})
+	if err != nil {
+		t.Fatal(err)
+	}
+	decoded, err := png.Decode(bytes.NewReader(data))
+	if err != nil {
+		t.Fatal(err)
+	}
+	// #14B8A624 over #000000：(2,25,23,255)，不透明合成结果。
+	const (
+		wantR = 2
+		wantG = 25
+		wantB = 23
+		wantA = 255
+	)
+	// Color.RGBA() 按约定返回预乘值；文件里的直通 alpha 走 NRGBAModel 取。
+	n := color.NRGBAModel.Convert(decoded.At(4, 4)).(color.NRGBA)
+	if n.R != wantR || n.G != wantG || n.B != wantB || n.A != wantA {
+		t.Fatalf("px = (%d,%d,%d,%d), want (%d,%d,%d,%d)", n.R, n.G, n.B, n.A, wantR, wantG, wantB, wantA)
+	}
+}
+
 func TestExportPNGBytes(t *testing.T) {
 	doc := parseOrDie(t, `{"ax":"1.6","pages":[{"id":"p","width":40,"height":40,
 		"tree":[{"id":"a","kind":"rect","width":10,"height":10,"fill":"#00FF00"}]}]}`)
