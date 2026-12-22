@@ -253,8 +253,8 @@
 1. ~~openai-responses 独立格式~~ **已完成**（`internal/provider/responses.go`，httptest 夹具对拍：事件序/请求体契约/尾部对账/incomplete/截断可重试）。剩余：reasoning effort 档位与 cache_control 深参数（待真实 API 实测）。
 2. ~~ProxyJump `extraArgs`~~ **已完成**（`SSHHost.ExtraArgs` 原样透传）；~~导出对话框~~ **已完成**（主题/倍率参数化，命令面板保留默认参数快径）。
 3. **浏览器 rail 指针/键盘透传**：等 Viva 上游（facade pointer 路由钩子）；或切 NativeView WebKit 路线重做（兼得真交互）。
-4. ~~CJK 字形渲染~~ **已完成**（`internal/canvas/textfont.go`：嵌入 Noto Sans SC 子集 310KB/1416 字形 OFL + `GAX_CANVAS_FONT` 运行时全覆盖覆盖；text 叶 fill=文字色语义修正；布局 advance 联动；墨水占比断言权重 400）。剩余：多行换行（text 叶单行近似）与 fit_content 高度按行数。
-5. **Kitty/sixel 图片上屏**：引擎已解析（image store 就绪），rail 渲染端接 `image_view`。
+4. ~~CJK 字形渲染~~ **已完成**（`internal/canvas/textfont.go`：嵌入 Noto Sans SC 子集 310KB/1416 字形 OFL + `GAX_CANVAS_FONT` 运行时全覆盖覆盖；text 叶 fill=文字色语义修正；布局 advance 联动；墨水占比断言权重 400）。~~多行换行~~ **已完成**（显式 `\n`：宽=最宽行 advance、高=行数×行高、逐行上屏）。剩余：自动换行（需 max-width 语义）。
+5. ~~Kitty/sixel 图片上屏~~ **已完成**（termview 绘制层：placement→格子矩形映射、占格图垫文字下/kitty 浮上、Clip 裁剪；**修真 bug：ApplyImages 从未被调用，图片永不出屏**）。测试经真实 PTY 注入 kitty 转义端到端（诊断记录：PNG=f=100、上屏需 a=T、f=32 是裸 RGBA）。
 6. **compaction LLM 摘要**：生产 provider 真实 Summarizer 已通（demo 路径验证）；多轮压缩实测随真实 API。
 7. **画布像素 parity**：按方案 §P5 降级口径（布局/字号/色彩 token 一致）与 axiom 渲染并排人工评审。
 8. **产品化剩余**：快捷键全集、窗口布局持久化、SFTP 目录浏览。
