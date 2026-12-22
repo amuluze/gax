@@ -1,0 +1,188 @@
+// 画布字体语义：advance、度量、字形墨水（权重）、clip、覆盖链。
+package canvas
+
+import (
+	"image"
+	"image/color"
+	"os"
+	"path/filepath"
+	"testing"
+)
+
+// TestFontAdvanceMetrics：CJK 满宽 1em、metrics 为正、家族名隔离系统字体。
+func TestFontAdvanceMetrics(t *testing.T) {
+	f, err := FontFor()
+	if err != nil {
+		t.Skipf("字体不可用: %v", err)
+	}
+	if got := f.RuneAdvance('中', 14); got != 14 {
+		t.Fatalf("CJK advance = %v, 满宽应为 1em=14", got)
+	}
+	if got := f.TextAdvance("中中", 14); got != 28 {
+		t.Fatalf("串 advance = %v", got)
+	}
+	if f.RuneAdvance('A', 14) <= 0 || f.RuneAdvance('A', 14) >= 14 {
+		t.Fatalf("ASCII advance 越界: %v", f.RuneAdvance('A', 14))
+	}
+	if f.Family() == "Noto Sans SC" {
+		t.Fatalf("家族名与系统字体冲突: %s", f.Family())
+	}
+	asc, desc := f.Metrics(14)
+	if asc <= 0 || desc < 0 || asc+desc < 14*0.9 {
+		t.Fatalf("metrics 异常: asc=%v desc=%v", asc, desc)
+	}
+}
+
+// TestFontMissingGlyphFallback：嵌入子集不含的字符回退满宽/0.6em，不 panic。
+func TestFontMissingGlyphFallback(t *testing.T) {
+	f, err := FontFor()
+	if err != nil {
+		t.Skipf("字体不可用: %v", err)
+	}
+	// 韩文不在子集（语料无），CJK 区块 → 满宽。
+	if got := f.RuneAdvance('한', 14); got != 14 {
+		t.Fatalf("缺字形 CJK 回退 = %v, 应满宽 14", got)
+	}
+	// 非常生僻的西文区字符 → 0.6em。
+	if got := f.RuneAdvance('۝', 14); got != 14*0.6 {
+		t.Fatalf("缺字形其他回退 = %v, 应 0.6em", got)
+	}
+	// 无效 UTF-8 字节 → 0.6em。
+	if got := f.TextAdvance(string([]byte{0xFF}), 14); got != 14*0.6 {
+		t.Fatalf("无效字节回退 = %v", got)
+	}
+}
+
+// TestFontInkWeight：'中' 的墨水占比在 regular 区间（排除 Thin 轮廓混入）。
+func TestFontInkWeight(t *testing.T) {
+	f, err := FontFor()
+	if err != nil {
+		t.Skipf("字体不可用: %v", err)
+	}
+	img := image.NewRGBA(image.Rect(0, 0, 64, 64))
+	f.DrawString(img, "中", 8, 48, 48, color.RGBA{R: 255, A: 255}, image.Rectangle{})
+	ink := 0
+	for y := range 64 {
+		for x := range 64 {
+			if img.RGBAAt(x, y).R > 0 {
+				ink++
+			}
+		}
+	}
+	ratio := float64(ink) / (64 * 64)
+	if ratio < 0.10 || ratio > 0.30 {
+		t.Fatalf("墨水占比 %.3f 越界（thin 混入或整块填充）", ratio)
+	}
+}
+
+// TestFontDrawClip：clip 外不落墨。
+func TestFontDrawClip(t *testing.T) {
+	f, err := FontFor()
+	if err != nil {
+		t.Skipf("字体不可用: %v", err)
+	}
+	img := image.NewRGBA(image.Rect(0, 0, 40, 40))
+	f.DrawString(img, "中中", 0, 30, 24, color.RGBA{R: 255, A: 255}, image.Rect(20, 0, 40, 40))
+	for y := range 40 {
+		for x := range 20 {
+			if img.RGBAAt(x, y).R != 0 {
+				t.Fatalf("clip 左区有墨水 @(%d,%d)", x, y)
+			}
+		}
+	}
+}
+
+// TestFontOverrideChain：GAX_CANVAS_FONT 坏路径/坏文件 → 回退嵌入子集不崩。
+func TestFontOverrideChain(t *testing.T) {
+	dir := t.TempDir()
+	bad := filepath.Join(dir, "bad.ttf")
+	os.WriteFile(bad, []byte("not a font"), 0o644)
+	t.Setenv("GAX_CANVAS_FONT", bad)
+	f, err := FontFor()
+	if err != nil {
+		t.Fatalf("坏覆盖应回退嵌入子集: %v", err)
+	}
+	if f.Family() == "" {
+		t.Fatal("回退字体无家族名")
+	}
+	// 指向自身（合法字体）→ 覆盖生效。
+	t.Setenv("GAX_CANVAS_FONT", "internal/canvas/assets/NotoSansSC-Regular-subset.ttf")
+	if f2, err := FontFor(); err != nil || f2.Family() != f.Family() {
+		t.Fatalf("合法覆盖未生效: %v %v", err, f2.Family())
+	}
+}
+
+// TestLayoutTextAdvance：LayoutTokens.Font 非空时文本叶宽度按 advance。
+func TestLayoutTextAdvance(t *testing.T) {
+	f, err := FontFor()
+	if err != nil {
+		t.Skipf("字体不可用: %v", err)
+	}
+	doc := parseOrDie(t, `{"ax":"1.6","pages":[{"id":"p","width":200,"height":60,
+		"tree":[{"id":"t","kind":"text","text":"中文","fontSize":20}]}]}`)
+	page := firstPage(t, doc)
+	toks := BuildLayoutTokens(doc)
+	toks.Font = f
+	root, err := toks.LayoutPage(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var textBox *Box
+	var walk func(b *Box)
+	walk = func(b *Box) {
+		if b.Kind == "text" {
+			textBox = b
+		}
+		for _, c := range b.Children {
+			walk(c)
+		}
+	}
+	walk(root)
+	if textBox == nil {
+		t.Fatal("未找到文本叶")
+	}
+	// 中文 20px × 2 字 = 40px（满宽），显著大于 0.6em 估算的 24px。
+	if textBox.W != 40 {
+		t.Fatalf("文本叶宽 = %v, 应为 advance 40", textBox.W)
+	}
+	if textBox.TextSize != 20 {
+		t.Fatalf("TextSize = %v", textBox.TextSize)
+	}
+}
+
+// TestPlaceholderWhenNoFont：Font=nil 渲染 text 叶退回灰条（原语义不丢）。
+func TestPlaceholderWhenNoFont(t *testing.T) {
+	doc := parseOrDie(t, `{"ax":"1.6","pages":[{"id":"p","width":100,"height":60,"background":"#101010",
+		"tree":[{"id":"t","kind":"text","text":"你好","x":10,"y":10}]}]}`)
+	page := firstPage(t, doc)
+	root, err := BuildLayoutTokens(doc).LayoutPage(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img := BuildColorTokens(doc).RenderPage(root, RenderOptions{Theme: ThemeDark, Scale: 1})
+	found := false
+	for y := range 60 {
+		for x := range 100 {
+			if c := img.RGBAAt(x, y); c.R == 120 && c.G == 118 && c.B == 110 {
+				found = true
+			}
+		}
+	}
+	if !found {
+		t.Fatal("无字体时应退回灰条占位")
+	}
+}
+
+func firstPage(t *testing.T, doc *axObj) *axObj {
+	t.Helper()
+	pagesV, ok := objGet(doc, "pages")
+	if !ok {
+		t.Fatal("无 pages")
+	}
+	pages := pagesV.(axArr)
+	page, ok := pages[0].(*axObj)
+	if !ok {
+		t.Fatal("页类型异常")
+	}
+	return page
+}

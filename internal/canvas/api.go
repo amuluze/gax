@@ -11,6 +11,7 @@ type CanvasDoc struct {
 	tokens *LayoutTokens
 	colors colorTokens
 	names  []string
+	font   *CanvasFont
 }
 
 // LoadCanvasDoc 从文件加载 .ax。
@@ -24,6 +25,11 @@ func LoadCanvasDoc(path string) (*CanvasDoc, error) {
 		return nil, err
 	}
 	d := &CanvasDoc{doc: doc, tokens: BuildLayoutTokens(doc), colors: BuildColorTokens(doc)}
+	// 字形渲染可选：加载失败退回占位条，画布其余功能不受影响。
+	if f, err := FontFor(); err == nil {
+		d.font = f
+		d.tokens.Font = f
+	}
 	pagesV, ok := objGet(doc, "pages")
 	if !ok {
 		return nil, os.ErrInvalid
@@ -46,6 +52,9 @@ func LoadCanvasDoc(path string) (*CanvasDoc, error) {
 	}
 	return d, nil
 }
+
+// Font 返回文档字形字体（nil = 占位模式）。
+func (d *CanvasDoc) Font() *CanvasFont { return d.font }
 
 // Pages 返回页数。
 func (d *CanvasDoc) Pages() int { return len(d.names) }
@@ -70,7 +79,7 @@ func (d *CanvasDoc) RenderPage(i int, theme RenderTheme, scale float64) (image.I
 	if err != nil {
 		return nil, err
 	}
-	return d.colors.RenderPage(box, RenderOptions{Theme: theme, Scale: scale}), nil
+	return d.colors.RenderPage(box, RenderOptions{Theme: theme, Scale: scale, Font: d.font}), nil
 }
 
 // ExportPagePNG 导出第 i 页 PNG 字节。
@@ -79,5 +88,5 @@ func (d *CanvasDoc) ExportPagePNG(i int, theme RenderTheme, scale float64) ([]by
 	if err != nil {
 		return nil, err
 	}
-	return d.colors.ExportPNG(box, RenderOptions{Theme: theme, Scale: scale})
+	return d.colors.ExportPNG(box, RenderOptions{Theme: theme, Scale: scale, Font: d.font})
 }

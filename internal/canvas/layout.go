@@ -21,11 +21,14 @@ type Box struct {
 	Node       *axObj
 	Kind       string
 	Children   []*Box
+	TextSize   float64 // text 叶的解析后字号（px；渲染基线/字形用）
 }
 
 // LayoutTokens 是布局期需要的 token 子集（number 档 px 值 + 文本字号引用）。
 type LayoutTokens struct {
-	px map[string]float64
+	px       map[string]float64
+	Font     *CanvasFont        // 非空时文本测量按真实 advance（与导出字形同源）
+	textSize map[*axObj]float64 // text 叶 → 解析后字号
 }
 
 // DefaultFontSize / DefaultLineHeight / CharWidthRatio 是文本叶的估算常量。
@@ -39,7 +42,7 @@ const (
 // BuildLayoutTokens 从文档 tokens 提取布局可解析的 px 值
 // （number 档 "$type":"number"，"$value":"NNpx" 或数值）。
 func BuildLayoutTokens(doc *axObj) *LayoutTokens {
-	t := &LayoutTokens{px: map[string]float64{}}
+	t := &LayoutTokens{px: map[string]float64{}, textSize: map[*axObj]float64{}}
 	toksV, ok := objGet(doc, "tokens")
 	if !ok {
 		return t
@@ -330,6 +333,21 @@ func (t *LayoutTokens) layoutChildren(container *Box, children axArr, opts layou
 			}
 			if hMode == sizeFit || !hasH {
 				child.H = th
+			}
+		}
+		if child.Kind == "text" {
+			// 字号在 measureText 里解析（token 展开后）；显式尺寸路径也要补上。
+			if t.textSize[node] > 0 {
+				child.TextSize = t.textSize[node]
+			} else {
+				fontSize := DefaultFontSize
+				if v, ok := objGet(node, "fontSize"); ok {
+					if px, ok2 := t.resolveSize(v); ok2 {
+						fontSize = px
+					}
+				}
+				child.TextSize = fontSize
+				t.textSize[node] = fontSize
 			}
 		}
 		if child.Kind == "icon" && !hasH && child.W > 0 {
@@ -646,7 +664,8 @@ func mustOpt(node *axObj, key string) (axVal, bool) {
 	return objGet(node, key)
 }
 
-// measureText 估算文本叶：宽 = 可见字符数 × fontSize × 0.6；高 = fontSize × 1.4。
+// measureText 测量文本叶：有 Font 时按真实 advance（与导出字形同源），
+// 否则 0.6em 估算；高 = fontSize × 1.4。
 // fontSize：显式数值 / token 引用展开 / 默认 14。
 func (t *LayoutTokens) measureText(node *axObj) (float64, float64) {
 	fontSize := DefaultFontSize
@@ -655,16 +674,25 @@ func (t *LayoutTokens) measureText(node *axObj) (float64, float64) {
 			fontSize = px
 		}
 	}
-	chars := 0
+	var text string
 	if v, ok := objGet(node, "text"); ok {
 		if s, ok2 := asStringVal(v); ok2 {
-			chars = len([]rune(s))
+			text = s
 		}
 	}
-	w := math.Max(float64(chars)*fontSize*CharWidthRatio, fontSize) // 空文本给一个字宽
+	var w float64
+	if t.Font != nil {
+		w = t.Font.TextAdvance(text, fontSize)
+	} else {
+		w = math.Max(float64(len([]rune(text)))*fontSize*CharWidthRatio, fontSize) // 空文本给一个字宽
+	}
 	h := fontSize * LineHeightRatio
+	t.textSize[node] = fontSize
 	return w, h
 }
+
+// TextSizeOf 返回布局期解析的文本叶字号（未文本叶/未布局给 0）。
+func (t *LayoutTokens) TextSizeOf(node *axObj) float64 { return t.textSize[node] }
 
 func nodeKind(node *axObj) string {
 	if v, ok := objGet(node, "kind"); ok {

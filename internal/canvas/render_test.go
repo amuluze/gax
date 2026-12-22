@@ -36,7 +36,7 @@ func TestRenderPixelSemantics(t *testing.T) {
 	if got := img.RGBAAt(62, 15); got.R == 255 && got.G == 0 && got.B == 0 {
 		t.Fatalf("红帧溢出: %v", got)
 	}
-	// 文字条：第二子项（10+20+5=35 起，高 14*1.4≈19.6）取中心。
+	// 占位模式（无字体）：文字条灰带仍在。
 	barY := 35 + 9
 	found := false
 	for x := 10; x < 90; x++ {
@@ -48,6 +48,42 @@ func TestRenderPixelSemantics(t *testing.T) {
 	}
 	if !found {
 		t.Fatal("文字条占位缺失")
+	}
+}
+
+func TestRenderRealGlyphs(t *testing.T) {
+	font, err := FontFor()
+	if err != nil {
+		t.Skipf("字体不可用: %v", err)
+	}
+	doc := parseOrDie(t, `{"ax":"1.6","tokens":{"ink":{"$type":"color","$value":{"light":"#FFFFFF","dark":"#F5F5F0"}}},
+		"pages":[{"id":"p","width":120,"height":60,"background":"#101010",
+		"tree":[{"id":"t","kind":"text","text":"中A","x":10,"y":10,"fontSize":24,"fill":"$ink"}]}]}`)
+	pagesV, _ := objGet(doc, "pages")
+	page := pagesV.(axArr)[0].(*axObj)
+	toks := BuildLayoutTokens(doc)
+	root, err := toks.LayoutPage(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	img := BuildColorTokens(doc).RenderPage(root, RenderOptions{Theme: ThemeDark, Scale: 1, Font: font})
+
+	// 字形墨水像素：盒内应有大量接近 #F5F5F0 的像素（笔画），且非整盒填充。
+	ink, total := 0, 0
+	for y := 10; y < 45; y++ {
+		for x := 10; x < 60; x++ {
+			c := img.RGBAAt(x, y)
+			total++
+			if c.R > 0xE0 && c.G > 0xE0 && c.B > 0xD0 {
+				ink++
+			}
+		}
+	}
+	if ink == 0 {
+		t.Fatalf("无字形墨水像素")
+	}
+	if ratio := float64(ink) / float64(total); ratio > 0.5 {
+		t.Fatalf("墨水占比 %.2f 过高（整盒被填？）", ratio)
 	}
 }
 

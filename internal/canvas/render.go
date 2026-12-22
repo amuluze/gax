@@ -140,7 +140,8 @@ func hexByte(hi, lo byte) (uint8, bool) {
 // RenderOptions 控制渲染。
 type RenderOptions struct {
 	Theme RenderTheme
-	Scale float64 // 位图像素 / 布局 px
+	Scale float64     // 位图像素 / 布局 px
+	Font  *CanvasFont // 非空时 text 叶画真实字形（nil = 占位灰条）
 }
 
 // RenderPage 把布局盒渲染成 RGBA 位图（内容边界 = 页根盒，clip 溢出）。
@@ -196,15 +197,26 @@ func (ct colorTokens) renderBox(img *image.RGBA, box *Box, opts RenderOptions, f
 				fill, hasColor = c, true
 			}
 		}
+		textColor, hasTextColor := color.RGBA{}, false
+		if kind == "text" {
+			// text 叶的 fill 是文字色（语料：$text/$text-secondary/渐变），不是盒底色。
+			if hasColor {
+				textColor, hasTextColor = fill, true
+			} else if c, ok := themeHex(opts.Theme, "#1F1F23", "#F5F5F0"); ok {
+				textColor, hasTextColor = c, true // 主题墨色缺省
+			}
+			if opts.Font == nil {
+				// 占位模式：半透明灰条替代字形。
+				fill = color.RGBA{R: 120, G: 118, B: 110, A: 90}
+				hasColor = true
+			} else {
+				hasColor = false // 有字体：不画盒底，直接上字形
+			}
+		}
 		if !hasColor {
 			switch kind {
-			case "text":
-				// 文字条占位：text-secondary 近似灰（无字形渲染）。
-				fill = color.RGBA{R: 120, G: 118, B: 110, A: 90}
 			case "image":
 				fill = color.RGBA{R: 60, G: 60, B: 66, A: 255}
-			case "icon":
-				fill = color.RGBA{R: 90, G: 90, B: 96, A: 255}
 			default:
 				fill = fallback
 			}
@@ -234,16 +246,44 @@ func (ct colorTokens) renderBox(img *image.RGBA, box *Box, opts RenderOptions, f
 					radius = f * scale
 				}
 			}
-			if radius > 0 {
-				drawRounded(img, image.Rect(x0, y0, x1, y1), radius, fill)
-			} else {
-				draw.Draw(img, image.Rect(x0, y0, x1, y1), &image.Uniform{fill}, image.Point{}, draw.Src)
+			if hasColor {
+				if radius > 0 {
+					drawRounded(img, image.Rect(x0, y0, x1, y1), radius, fill)
+				} else {
+					draw.Draw(img, image.Rect(x0, y0, x1, y1), &image.Uniform{fill}, image.Point{}, draw.Src)
+				}
+			}
+		}
+		// text 叶 + 字体就位：盒内画真实字形（基线 = 盒顶 + 升部，clip 到盒）。
+		if kind == "text" && opts.Font != nil && x1 > x0 && y1 > y0 {
+			if v, ok := objGet(box.Node, "text"); ok {
+				if s, ok2 := v.(string); ok2 && s != "" && hasTextColor {
+					fontSize := box.TextSize
+					if fontSize <= 0 {
+						fontSize = DefaultFontSize
+					}
+					pixSize := fontSize * scale
+					asc, _ := opts.Font.Metrics(pixSize)
+					baseline := float64(y0) + asc
+					if baseline < float64(y1) {
+						opts.Font.DrawString(img, s, float64(x0), baseline, pixSize, textColor, image.Rect(x0, y0, x1, y1))
+					}
+				}
 			}
 		}
 	}
 	for _, c := range box.Children {
 		ct.renderBox(img, c, opts, fallback)
 	}
+}
+
+// themeHex 解析明暗两侧 hex 颜色（内联主题缺省用，不进 token 表）。
+func themeHex(theme RenderTheme, light, dark string) (color.RGBA, bool) {
+	hex := dark
+	if theme == ThemeLight {
+		hex = light
+	}
+	return parseHex(hex)
 }
 
 // drawRounded scanline 画圆角矩形（角部按圆方程裁剪）。
