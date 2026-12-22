@@ -248,3 +248,84 @@ func TestMultilineText(t *testing.T) {
 		t.Fatal("第二行无墨水")
 	}
 }
+
+// TestFixedWidthWrap：textGrowth fixed-width 按声明宽换行（axiom PenNodeView 语义）。
+func TestFixedWidthWrap(t *testing.T) {
+	f, err := FontFor()
+	if err != nil {
+		t.Skipf("字体不可用: %v", err)
+	}
+	// 中文每字 20px；盒宽 60px → 每行 3 字。
+	doc := parseOrDie(t, `{"ax":"1.6","tokens":{"ink":{"$type":"color","$value":{"light":"#FFFFFF","dark":"#F5F5F0"}}},
+		"pages":[{"id":"p","width":200,"height":120,"background":"#101010",
+		"tree":[{"id":"t","kind":"text","text":"六字内容测试行","width":60,"fontSize":20,"textGrowth":"fixed-width","fill":"$ink"}]}]}`)
+	page := firstPage(t, doc)
+	toks := BuildLayoutTokens(doc)
+	toks.Font = f
+	root, err := toks.LayoutPage(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var textBox *Box
+	var walk func(b *Box)
+	walk = func(b *Box) {
+		if b.Kind == "text" {
+			textBox = b
+		}
+		for _, c := range b.Children {
+			walk(c)
+		}
+	}
+	walk(root)
+	if textBox == nil {
+		t.Fatal("未找到文本叶")
+	}
+	if !textBox.Wrap {
+		t.Fatal("fixed-width 未标记 Wrap")
+	}
+	// 7 字 / 每行 3 → 3 行。
+	if lines := wrapText(f, "六字内容测试行", 60, 20); len(lines) != 3 {
+		t.Fatalf("换行数 = %d, 应 3: %q", len(lines), lines)
+	}
+	wantH := 3 * 20 * LineHeightRatio
+	if textBox.H < wantH-0.01 || textBox.H > wantH+0.01 {
+		t.Fatalf("换行后高 = %v, 应 %v", textBox.H, wantH)
+	}
+}
+
+// TestLineHeightMultiple：ax 数值 lineHeight = 字体倍数（非 px）。
+func TestLineHeightMultiple(t *testing.T) {
+	f, err := FontFor()
+	if err != nil {
+		t.Skipf("字体不可用: %v", err)
+	}
+	doc := parseOrDie(t, `{"ax":"1.6","pages":[{"id":"p","width":200,"height":120,
+		"tree":[{"id":"t","kind":"text","text":"上行\n下行","fontSize":20,"lineHeight":2}]}]}`)
+	page := firstPage(t, doc)
+	toks := BuildLayoutTokens(doc)
+	toks.Font = f
+	root, err := toks.LayoutPage(page)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var textBox *Box
+	var walk func(b *Box)
+	walk = func(b *Box) {
+		if b.Kind == "text" {
+			textBox = b
+		}
+		for _, c := range b.Children {
+			walk(c)
+		}
+	}
+	walk(root)
+	if textBox == nil {
+		t.Fatal("未找到文本叶")
+	}
+	if h := textBox.H; h != 2*20*2 {
+		t.Fatalf("lineHeight 倍数 2 → 高 = %v, 应 %v", h, 2*20*2)
+	}
+	if textBox.TextLineH != 2 {
+		t.Fatalf("TextLineH = %v", textBox.TextLineH)
+	}
+}

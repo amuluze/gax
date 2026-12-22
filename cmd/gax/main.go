@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/amu/gax/internal/agent"
+	"github.com/amu/gax/internal/canvas"
 	"github.com/amu/gax/internal/provider"
 	"github.com/amu/gax/internal/store"
 	"github.com/amu/gax/internal/tool"
@@ -39,12 +40,44 @@ func main() {
 		dataDir      = flag.String("data-dir", "", "数据目录（默认 ~/.gax）")
 		axPath       = flag.String("ax", "", "设计稿 .ax 路径（启用画布 rail）")
 		profileID    = flag.String("profile", "", "使用已存 provider profile（设置页管理）")
+		exportPages  = flag.String("export-pages", "", "把 -ax 全部页渲染为 PNG 到目录（headless 导出后退出）")
+		exportTheme  = flag.String("export-theme", "dark", "导出主题：dark | light")
+		exportScale  = flag.Float64("export-scale", 1, "导出倍率")
 	)
 	flag.Parse()
 	if *workspaceDir == "" {
 		fmt.Fprintln(os.Stderr, "gax: 需要工作区目录")
 		flag.Usage()
 		os.Exit(2)
+	}
+	// 画布批量导出（像素评审/回归基线；不进窗口）。
+	if *exportPages != "" {
+		if *axPath == "" {
+			fatal(fmt.Errorf("-export-pages 需要 -ax"))
+		}
+		doc, err := canvas.LoadCanvasDoc(*axPath)
+		if err != nil {
+			fatal(err)
+		}
+		theme := canvas.ThemeDark
+		if *exportTheme == "light" {
+			theme = canvas.ThemeLight
+		}
+		if err := os.MkdirAll(*exportPages, 0o755); err != nil {
+			fatal(err)
+		}
+		for i := range doc.Pages() {
+			pngData, err := doc.ExportPagePNG(i, theme, *exportScale)
+			if err != nil {
+				fatal(fmt.Errorf("页 %d(%s): %w", i, doc.PageName(i), err))
+			}
+			name := filepath.Join(*exportPages, fmt.Sprintf("page-%02d-%s.png", i+1, sanitizeName(doc.PageName(i))))
+			if err := os.WriteFile(name, pngData, 0o644); err != nil {
+				fatal(err)
+			}
+		}
+		fmt.Printf("已导出 %d 页 → %s（%s ×%g）\n", doc.Pages(), *exportPages, *exportTheme, *exportScale)
+		return
 	}
 
 	home, err := os.UserHomeDir()
@@ -358,6 +391,26 @@ func orDefault(v, def string) string {
 		return def
 	}
 	return v
+}
+
+// sanitizeName 文件名净化（页名 → 安全段）。
+func sanitizeName(s string) string {
+	s = strings.Map(func(r rune) rune {
+		switch {
+		case r >= 'a' && r <= 'z', r >= 'A' && r <= 'Z', r >= '0' && r <= '9', r == '-', r == '_':
+			return r
+		default:
+			return '-'
+		}
+	}, s)
+	s = strings.Trim(s, "-")
+	if s == "" {
+		return "untitled"
+	}
+	if len(s) > 40 {
+		s = s[:40]
+	}
+	return s
 }
 
 func fatal(err error) {

@@ -264,10 +264,20 @@ func (ct colorTokens) renderBox(img *image.RGBA, box *Box, opts RenderOptions, f
 					}
 					pixSize := fontSize * scale
 					asc, _ := opts.Font.Metrics(pixSize)
-					lineH := pixSize * LineHeightRatio
+					ratio := box.TextLineH
+					if ratio <= 0 {
+						ratio = LineHeightRatio
+					}
+					lineH := pixSize * ratio
 					clip := image.Rect(x0, y0, x1, y1)
+					// 行集：Wrap 按盒宽重排（与布局同函数同参，确定性一致），
+					// 否则显式 \n。
+					lines := strings.Split(s, "\n")
+					if box.Wrap {
+						lines = wrapText(opts.Font, s, float64(x1-x0)/scale, fontSize)
+					}
 					// 逐行上屏：基线 = 盒顶 + 升部 + i × 行高。
-					for i, ln := range strings.Split(s, "\n") {
+					for i, ln := range lines {
 						baseline := float64(y0) + asc + float64(i)*lineH
 						if baseline >= float64(y1) {
 							break

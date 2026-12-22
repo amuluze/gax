@@ -22,6 +22,8 @@ type Box struct {
 	Kind       string
 	Children   []*Box
 	TextSize   float64 // text 叶的解析后字号（px；渲染基线/字形用）
+	TextLineH  float64 // 行高倍率（ax lineHeight 字体倍数；缺省 LineHeightRatio）
+	Wrap       bool    // textGrowth fixed-width*：按盒宽自动换行
 }
 
 // LayoutTokens 是布局期需要的 token 子集（number 档 px 值 + 文本字号引用）。
@@ -29,6 +31,7 @@ type LayoutTokens struct {
 	px       map[string]float64
 	Font     *CanvasFont        // 非空时文本测量按真实 advance（与导出字形同源）
 	textSize map[*axObj]float64 // text 叶 → 解析后字号
+	textLine map[*axObj]float64 // text 叶 → 行高倍率
 }
 
 // DefaultFontSize / DefaultLineHeight / CharWidthRatio 是文本叶的估算常量。
@@ -42,7 +45,7 @@ const (
 // BuildLayoutTokens 从文档 tokens 提取布局可解析的 px 值
 // （number 档 "$type":"number"，"$value":"NNpx" 或数值）。
 func BuildLayoutTokens(doc *axObj) *LayoutTokens {
-	t := &LayoutTokens{px: map[string]float64{}, textSize: map[*axObj]float64{}}
+	t := &LayoutTokens{px: map[string]float64{}, textSize: map[*axObj]float64{}, textLine: map[*axObj]float64{}}
 	toksV, ok := objGet(doc, "tokens")
 	if !ok {
 		return t
@@ -348,6 +351,22 @@ func (t *LayoutTokens) layoutChildren(container *Box, children axArr, opts layou
 				}
 				child.TextSize = fontSize
 				t.textSize[node] = fontSize
+			}
+			child.TextLineH = t.textLine[node]
+			if child.TextLineH <= 0 {
+				child.TextLineH = textLineRatio(node)
+			}
+			// textGrowth fixed-width*：按声明宽度换行（axiom PenNodeView 语义）。
+			if g, ok := objGet(node, "textGrowth"); ok {
+				if s, ok2 := g.(string); ok2 && (s == "fixed-width" || s == "fixed-width-height") {
+					if child.W > 0 && (wMode == sizeFixed || child.W == wPx) {
+						child.Wrap = true
+						wrapped := wrapText(t.Font, textOf(node), child.W, child.TextSize)
+						if hMode == sizeFit || !hasH || child.H < float64(len(wrapped))*child.TextSize*child.TextLineH {
+							child.H = float64(len(wrapped)) * child.TextSize * child.TextLineH
+						}
+					}
+				}
 			}
 		}
 		if child.Kind == "icon" && !hasH && child.W > 0 {
@@ -680,6 +699,7 @@ func (t *LayoutTokens) measureText(node *axObj) (float64, float64) {
 			text = s
 		}
 	}
+	ratio := textLineRatio(node)
 	lines := strings.Split(text, "\n")
 	var w float64
 	if t.Font != nil {
@@ -692,13 +712,116 @@ func (t *LayoutTokens) measureText(node *axObj) (float64, float64) {
 	} else {
 		w = math.Max(float64(len([]rune(text)))*fontSize*CharWidthRatio, fontSize) // 空文本给一个字宽
 	}
-	h := float64(len(lines)) * fontSize * LineHeightRatio
+	h := float64(len(lines)) * fontSize * ratio
 	t.textSize[node] = fontSize
+	t.textLine[node] = ratio
 	return w, h
+}
+
+// textLineRatio 读 lineHeight（ax 语义：数值 = 字体倍数；缺省 1.4）。
+func textLineRatio(node *axObj) float64 {
+	if v, ok := objGet(node, "lineHeight"); ok {
+		if f, ok2 := v.(float64); ok2 && f > 0 {
+			return f
+		}
+	}
+	return LineHeightRatio
+}
+
+// wrapText 贪心换行：空格与 CJK 字符都是断点；超长单词按字符硬切。
+// 与 axiom PenNodeView 的 fixed-width（pre-wrap）语义对齐。
+func wrapText(f *CanvasFont, s string, maxWidth, size float64) []string {
+	if maxWidth <= 0 || f == nil {
+		return strings.Split(s, "\n")
+	}
+	var out []string
+	for _, raw := range strings.Split(s, "\n") {
+		if f.TextAdvance(raw, size) <= maxWidth {
+			out = append(out, raw)
+			continue
+		}
+		var line strings.Builder
+		lineW := 0.0
+		flush := func() {
+			out = append(out, line.String())
+			line.Reset()
+			lineW = 0
+		}
+		for _, tok := range tokenizeWrap(raw) {
+			tw := f.TextAdvance(tok, size)
+			if lineW > 0 && lineW+tw > maxWidth {
+				flush()
+			}
+			// 单 token 超行宽（长 URL）：按字符硬切。
+			for tw > maxWidth {
+				var cut strings.Builder
+				cutW := 0.0
+				for _, r := range tok {
+					rw := f.RuneAdvance(r, size)
+					if cutW+rw > maxWidth {
+						break
+					}
+					cut.WriteRune(r)
+					cutW += rw
+				}
+				if cut.Len() == 0 {
+					break
+				}
+				if line.Len() > 0 {
+					flush()
+				}
+				out = append(out, cut.String())
+				tok = strings.TrimPrefix(tok, cut.String())
+				tw = f.TextAdvance(tok, size)
+			}
+			line.WriteString(tok)
+			lineW += tw
+		}
+		if line.Len() > 0 || len(out) == 0 {
+			out = append(out, line.String())
+		}
+	}
+	return out
+}
+
+// tokenizeWrap 切断点：连续非空格为一个 token（拉丁词），CJK 每字一个。
+func tokenizeWrap(s string) []string {
+	var toks []string
+	var cur strings.Builder
+	flush := func() {
+		if cur.Len() > 0 {
+			toks = append(toks, cur.String())
+			cur.Reset()
+		}
+	}
+	for _, r := range s {
+		switch {
+		case r == ' ':
+			flush()
+			toks = append(toks, " ")
+		case isWideRune(r):
+			flush()
+			toks = append(toks, string(r))
+		default:
+			cur.WriteRune(r)
+		}
+	}
+	flush()
+	return toks
 }
 
 // TextSizeOf 返回布局期解析的文本叶字号（未文本叶/未布局给 0）。
 func (t *LayoutTokens) TextSizeOf(node *axObj) float64 { return t.textSize[node] }
+
+// textOf 读 text 叶的文本值。
+func textOf(node *axObj) string {
+	if v, ok := objGet(node, "text"); ok {
+		if s, ok2 := v.(string); ok2 {
+			return s
+		}
+	}
+	return ""
+}
 
 func nodeKind(node *axObj) string {
 	if v, ok := objGet(node, "kind"); ok {
