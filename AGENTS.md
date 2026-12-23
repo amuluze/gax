@@ -23,12 +23,14 @@ gax 由入口 `cmd/gax` 与 `internal/` 下 11 个包组成：`agent`（turn 循
 | [docs/plans/001-mvp-rewrite.md](docs/plans/001-mvp-rewrite.md) | 重写总方案（下文称「重写方案」）：阶段验收表、§5 行为契约与关键设计决策、§8 各阶段实施记录与偏离、遗留项清单 |
 | [docs/kite-needs.md](docs/kite-needs.md) | gax 消费的 Viva API 清单及向 kite 迁移的组件需求（按优先级） |
 | [docs/upstream-viva-pointer.md](docs/upstream-viva-pointer.md) | 提给 Viva 上游的指针事件路由需求：浏览器 / 画布 rail 交互的阻塞项与两条解法 |
+|[DESIGN.md](DESIGN.md)|设计规范（单产品面，未拆分）：设计意图、token、布局、组件、状态、文案、无障碍与验收口径；界面改动先按其 §0.1 取最小阅读集合|
+|[docs/design-gaps.md](docs/design-gaps.md)|设计缺口台账：稿件、规范与实现的差异（`open` / `decided` / `fixed` / `wontfix`）；补稿或改 UI 前先读|
 
 ## 文档健康
 
 - 状态：仓库无文档门禁与 CI；文档变更后按 `DOCUMENT.md` §9 人工清单核对，门禁结果记 `不可验证`
-- 级别：按 L1 落地（`DOCUMENT.md` §0.4）；入口与根规则已具备，`README`、`docs/` 模块文档、`DESIGN.md`、Domain Spec 尚未建立
-- 建议：行为契约目前只在重写方案 §5，稳定后回写 `.specs/domain/`；新增受管文档时同步本文档地图
+- 级别：按 L1 落地（`DOCUMENT.md` §0.4）；入口、根规则、`DESIGN.md` 与设计缺口台账已具备，`README`、`docs/` 模块文档、Domain Spec 尚未建立
+- 建议：行为契约目前只在重写方案 §5，稳定后回写 `.specs/domain/`；新增受管文档时同步本文档地图；稿件与规范、实现的差异见 `docs/design-gaps.md`，补稿前先读
 
 ## 关键目录
 
@@ -92,7 +94,7 @@ go run ./cmd/gax -workspace <dir> -provider openai -model gpt-4.1 -prompt "…" 
 
 ## 协作工作流
 
-1. **懒加载**：先读本文件；跨模块或契约相关改动再读重写方案 §5（行为契约）与 §8（对应阶段的实施记录与偏离）；界面改动按技能 `design` 的导航读取，不预读无关内容。
+1. **懒加载**：先读本文件；跨模块或契约相关改动再读重写方案 §5（行为契约）与 §8（对应阶段的实施记录与偏离）；界面改动先按 `DESIGN.md` §0.1 取最小阅读集合，再按技能 `design` 的导航读取，不预读无关内容。
 2. **先 Spec 后实现**：新功能或复杂缺陷先建 Task Spec 与 Plan（同一 `task-id`）；简单修复走短路径，但验收必须可客观判定。
 3. **约束顺序**：行为契约以重写方案 §5 为准（Domain Spec 建立后以 `.specs/domain/` 为准）；Plan 只写实施路径；发现契约缺口先补 §5，不在 Task Spec 里重复发明规则。
 4. **测试先行**：行为变更先有失败测试再实现；按 `TEST.md` §3 选最低成本层级，没有 live 证据的验收不算通过。
