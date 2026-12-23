@@ -161,5 +161,64 @@
       "regex": "`(pg-[a-z0-9-]+)`",
       "source": { "json": ".pen/gax.ax", "pointer": "/pages", "field": "id" }
     }
-  ]
+  ],
+  "facts": {
+    "inventory": {
+      "roots": ["cmd", "internal"],
+      "claims": [
+        { "doc": "AGENTS.md", "regex": "`internal/` 下 (\\d+) 个包", "root": "internal" }
+      ]
+    },
+    "tokens": {
+      "doc": "DESIGN.md",
+      "source": ".pen/gax.ax",
+      "pointer": "/tokens",
+      "tables": [
+        { "section": "4.3", "kind": "color" },
+        { "section": "4.4", "kind": "scalar", "valueColumn": 1 },
+        { "section": "4.5", "kind": "spacing", "valueColumn": 1 },
+        { "section": "4.6", "kind": "reserved" }
+      ]
+    },
+    "commands": { "entry": "cmd/gax", "scriptsDir": "scripts" },
+    "evidence": {
+      "roots": ["cmd", "internal", "scripts", "docs", ".pen", ".omp/skills"],
+      "extensions": ["go", "json", "ax", "sh", "md", "txt", "ttf", "yml", "yaml"],
+      "ignorePaths": [
+        { "path": "internal/browser", "reason": "重写方案 §3 初始映射里的未建包（§3 已注明落点差异）" },
+        { "path": "internal/design", "reason": "重写方案 §3 初始映射里的未建包（§3 已注明落点差异）" },
+        { "path": "internal/i18n", "reason": "重写方案 §3 初始映射里的未建包（§3 已注明未建）" },
+        { "path": "internal/ui/design", "reason": "重写方案 §3 初始映射里的未建包（§3 已注明落点差异）" },
+        { "path": "internal/ui/terminal", "reason": "重写方案 §3 初始映射里的未建包（§3 已注明落点差异）" },
+        { "path": "internal/gfx", "reason": "docs/kite-needs.md 的 kite 迁移计划路径" },
+        { "path": "internal/ui/DESIGN.md", "reason": "DESIGN.md §1.3 的拆分后落点（当前未拆分）" },
+        { "path": "internal/workbench/theme.go", "reason": "motty 上游路径（DESIGN.md §2.3 已声明）" },
+        { "path": "internal/macos", "reason": "kite 上游路径（docs/kite-needs.md）" }
+      ],
+      "ignoreNames": [
+        { "name": "CLAUDE.md", "reason": "DOCUMENT.md §0.3 的默认副本名示例（gax 无副本）" },
+        { "name": "architecture.md", "reason": "DOCUMENT.md §3.6 的默认文件名示例（gax 未建）" },
+        { "name": "application_theme_palette.go", "reason": "motty 上游文件（DESIGN.md §2.3）" },
+        { "name": "command_palette_paint.go", "reason": "motty 上游文件（DESIGN.md §2.3）" },
+        { "name": "dock_plan.go", "reason": "motty 上游文件（DESIGN.md §2.3）" },
+        { "name": "empty_state.go", "reason": "motty 上游文件（DESIGN.md §2.3）" },
+        { "name": "status_light.go", "reason": "motty 上游文件（DESIGN.md §2.3）" },
+        { "name": "window_sizes.go", "reason": "motty 上游文件（DESIGN.md §2.3）" },
+        { "name": "workbench.go", "reason": "motty 上游文件（DESIGN.md §2.3）" },
+        { "name": "engine.go", "reason": "kite 上游文件（docs/kite-needs.md）" }
+      ]
+    },
+    "unimplemented": [
+      {
+        "id": "domain-specs",
+        "dir": ".specs/domain",
+        "reason": "Domain Spec 未建立（AGENTS.md 文档健康）；建立后按 DOCUMENT.md §8.4 先补反例，再实现编号与元数据对账"
+      },
+      {
+        "id": "api-contracts",
+        "dir": "docs/api",
+        "reason": "接口文档未建立（gax 无 HTTP / RPC 契约面）；建立后同上"
+      }
+    ]
+  }
 }

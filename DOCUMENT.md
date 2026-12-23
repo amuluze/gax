@@ -53,7 +53,7 @@
 
 约定一经确定，全仓一致：同一概念禁止出现两套目录名、两套状态值或两套命令别名。
 
-**gax 落地约定**：项目约定的取值统一登记在 `AGENTS.md`「关键目录 → 项目约定」。与上表默认值的差异有四处：实现文档目录为 `docs/`（本文及技能中的 `.docs/` 在 gax 均指 `docs/`）；长期总方案放 `docs/plans/`（不是任务 Plan，元数据形式见 `AGENTS.md`）；文档清单提前落地为 `docs/MANIFEST.json`（JSON，上表默认的 `.docs/MANIFEST.yml` 是 L2 起）；文档门禁命令为 `./scripts/doc-check.sh`（G1 结构检查，含门禁自测），`doc:verify`（G3 执行验证）未建。
+**gax 落地约定**：项目约定的取值统一登记在 `AGENTS.md`「关键目录 → 项目约定」。与上表默认值的差异有四处：实现文档目录为 `docs/`（本文及技能中的 `.docs/` 在 gax 均指 `docs/`）；长期总方案放 `docs/plans/`（不是任务 Plan，元数据形式见 `AGENTS.md`）；文档清单提前落地为 `docs/MANIFEST.json`（JSON，上表默认的 `.docs/MANIFEST.yml` 是 L2 起，`facts` 段兼作 G2 事实来源）；文档门禁命令为 `./scripts/doc-check.sh`（G1 结构检查）与 `./scripts/doc-fact.sh`（G2 事实对账），均含门禁自测，`doc:verify`（G3 执行验证）未建。
 
 ### 0.4 裁剪级别
 
@@ -71,7 +71,7 @@
 - 没有核对手段的文档不进清单；进了清单的文档必须被核对。
 - 从低级别升级时先用既有事实建立骨架，再人工校正；禁止用通用模板整体覆盖已有正文。
 
-**gax 落地级别**：L1（多模块、需可交接）已落地：协作入口、`README`、项目版 `DOCUMENT.md` / `TEST.md`、根 `DESIGN.md`（单产品面未拆分）、设计缺口台账 `docs/design-gaps.md`、文档清单 `docs/MANIFEST.json` 与 G1 机器检查 `./scripts/doc-check.sh`（仍配合 §9 人工清单）；`docs/` 模块文档按需未建，G2 / G3 与 CI 未建，缺口登记在 `AGENTS.md`「文档健康」。
+**gax 落地级别**：L1（多模块、需可交接）已落地：协作入口、`README`、项目版 `DOCUMENT.md` / `TEST.md`、根 `DESIGN.md`（单产品面未拆分）、设计缺口台账 `docs/design-gaps.md`、文档清单 `docs/MANIFEST.json` 与 G1 机器检查 `./scripts/doc-check.sh`、G2 事实对账 `./scripts/doc-fact.sh`（仍配合 §9 人工清单）；`docs/` 模块文档按需未建，Domain Spec 与接口契约未建（G2 清单登记为未实现项），G3 与 CI 未建，缺口登记在 `AGENTS.md`「文档健康」。
 
 ### 0.5 规范、规则与实例的分工
 

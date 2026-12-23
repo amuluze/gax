@@ -80,6 +80,7 @@ gofmt -l cmd internal scripts   # 零输出即通过
 go vet ./...
 go test ./...             # lived 用例（PTY / SSH / 浏览器 / seatbelt / 字体）缺环境时自动 Skip
 ./scripts/doc-check.sh    # G1 文档结构门禁（先跑门禁自测）
+./scripts/doc-fact.sh     # G2 事实对账（先跑门禁自测）
 ```
 
 完整命令、目录约定与约束见 [AGENTS.md](AGENTS.md)。
@@ -92,7 +93,7 @@ go test ./...             # lived 用例（PTY / SSH / 浏览器 / seatbelt / �
 - **设计稿「拟定」页未确认**：设置各分类、SSH 主机弹窗、服务商列表的行与文案未经确认，不得实现（DG-23）。
 - **审批与沙箱的界面呈现未裁决**：设计与稿件自 2026-12-23 起不再呈现审批，实现仍有审批弹窗与文案（DG-11 / DG-14）。
 - **未实现**：SFTP 目录浏览、快捷键全集、窗口布局持久化、openai-responses 的 reasoning / cache_control 深参数（[重写方案 §8 遗留项](docs/plans/001-mvp-rewrite.md)）。
-- **无 CI**：G1 文档结构门禁 `./scripts/doc-check.sh` 已建；G2 事实对账与 G3 执行验证未建，文档变更仍需按 `DOCUMENT.md` §9 人工清单核对。
+- **无 CI**：G1 文档结构门禁 `./scripts/doc-check.sh` 与 G2 事实对账 `./scripts/doc-fact.sh` 已建（均含门禁自测）；G3 执行验证未建，文档变更仍需按 `DOCUMENT.md` §9 人工清单核对。
 
 ## 文档索引
 
@@ -106,5 +107,5 @@ go test ./...             # lived 用例（PTY / SSH / 浏览器 / seatbelt / �
 | [docs/plans/001-mvp-rewrite.md](docs/plans/001-mvp-rewrite.md) | 重写总方案：阶段验收、§5 行为契约、§8 实施记录与遗留项 |
 | [docs/kite-needs.md](docs/kite-needs.md) | 向 kite 迁移的组件需求（历史快照） |
 | [docs/upstream-viva-pointer.md](docs/upstream-viva-pointer.md) | 提给 Viva 上游的指针事件路由需求 |
-| [docs/MANIFEST.json](docs/MANIFEST.json) | 文档清单（机器可读）：受管文档与内容契约、声明计数与 id 集合；G1 门禁的数据源 |
+| [docs/MANIFEST.json](docs/MANIFEST.json) | 文档清单（机器可读）：受管文档与内容契约、声明计数与 id 集合、G2 事实来源；G1 / G2 门禁的数据源 |
 | `.pen/gax.ax` | 设计稿（34 页，设计即代码）；画布 rail 与 PNG 导出的输入 |

@@ -84,11 +84,11 @@ func fixture(t *testing.T, files map[string]string) string {
 
 func runFixture(t *testing.T, files map[string]string) []result {
 	t.Helper()
-	rs, err := run(fixture(t, files), "MANIFEST.json")
+	rep, err := run(fixture(t, files), "MANIFEST.json")
 	if err != nil {
 		t.Fatalf("run: %v", err)
 	}
-	return rs
+	return rep.Results
 }
 
 func statusOf(rs []result, check, id string) string {
