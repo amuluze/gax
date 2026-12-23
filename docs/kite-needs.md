@@ -1,5 +1,9 @@
 # kite 组件需求清单（gax → kite）
 
+> 状态: 历史快照（统计日期未记录，文内计数不可复算，见 `DOCUMENT.md` §6.3）
+> 现行事实: gax 仍 pin `github.com/vivaui/viva` v0.7.1（`go.mod`）；本清单未随 2026-12-23 的设计变更更新
+> 审批面: P0 / P1 的审批壳与审批弹窗已与设计不符——2026-12-23 起设计与稿件不再呈现审批与沙箱（`docs/design-gaps.md` DG-11、DG-14），相关需求按裁决结果调整
+
 **基线**：gax master（viva 实现，backup 分支同源）；kite @ master（~4.4k 行）
 **方法**：对 gax 消费的 viva API 做逐符号统计（96 个符号、约 900 处调用），映射到 gax 功能面，按优先级排列。符号名保持 viva 命名以便 kite 对表实现。
 
@@ -104,4 +108,4 @@ gax 调用的绘制原语（`gfx.Canvas`，114 处 KeyEvent 引用的宿主）�
 
 ## 附：viva 符号全量清单
 
-完整 96 符号统计见本次会话产物；头部高频：`gfx.KeyEvent`(114)、`ui.Button`(29)、`ui.Row`(19)、`ui.Text`(18)、`gfx.Modifier*`(100+)、`gfx.Key*`(300+)、`ui.TextField`(11)、`app.Delivery`(11)、`ui.Scroll`(6)、`ui.Select`(3)、`ui.Modal`(3)、`codeeditor.Canvas`(2)。
+完整 96 符号统计未入库（原会话产物已随会话结束消失）；头部高频：`gfx.KeyEvent`(114)、`ui.Button`(29)、`ui.Row`(19)、`ui.Text`(18)、`gfx.Modifier*`(100+)、`gfx.Key*`(300+)、`ui.TextField`(11)、`app.Delivery`(11)、`ui.Scroll`(6)、`ui.Select`(3)、`ui.Modal`(3)、`codeeditor.Canvas`(2)。

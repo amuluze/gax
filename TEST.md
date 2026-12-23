@@ -46,7 +46,7 @@ gax 的工具链（Go 1.26，命令在仓库根执行；登记于 `AGENTS.md`「
 | 单元 / 组件 | 一次性运行、可并行 | `go test ./...`；竞态 `go test -race ./...` |
 | 构建 | 产物可用于发布 | `go build ./...` |
 | 依赖审计 | 阻断严重漏洞 | `govulncheck ./...`（本仓库未执行过，未登记为验证命令） |
-| 契约 | 由门禁执行 | 无文档门禁（`DOCUMENT.md` §0.3） |
+| 契约 | 由门禁执行 | `./scripts/doc-check.sh`（G1 文档结构门禁，含门禁自测；`DOCUMENT.md` §0.3） |
 
 - 前端 / 组件层与浏览器 / E2E 层：UI 用例经 Viva headless Driver 在 `go test ./...` 内运行（`internal/ui`），不另设前端工具链。
 - lived 用例（PTY / SSH / 浏览器 / seatbelt / 字体）按环境探测自动运行，缺环境时 `t.Skip` 并打印原因；未按 §2.3 用显式环境变量开启，进入 CI 时须改为显式开关。跳过的证据按 §8.1 记 `未执行`。

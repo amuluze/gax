@@ -1,6 +1,7 @@
 # gax 重写方案：axiom → Go + Viva（motty 技术栈）
 
-> 状态：v1（2026-12-21 定稿，Phase 0 进行中）
+> 状态: v1 · 实施至 Phase 6（2026-12-21 完成），遗留项见 §8 末
+> 最后更新: 2026-12-21
 > 前置调研：motty 调研报告（2026-12-21）与 axiom 功能分析结论——可行但属全量重写；
 > 本文档是可落地的实施方案：阶段、映射、验收、风险。
 > 参考实现：axiom `/Users/amu/Desktop/github/axiom`（0.7.10，TS+Rust）；motty（Go+Viva）；Viva v0.7.1（proxy）。
@@ -37,7 +38,9 @@
 
 **Viva 直接复用清单**（免自研）：`components`（271 个 widget）、`markdown`（流式 chat 渲染）、`text`（编辑器引擎 + IME/拼音）、`code_editor`/`code_diff`/`code_merge`、`app` accessibility 节点、`update`、`headless`（无头测试）、`gfx`（画布/离屏光栅化，Phase 5 画布用）。
 
-## 3. 包结构映射（axiom → gax）
+## 3. 包结构映射（axiom → gax；2026-12-21 定稿的初始映射）
+
+当前包地图以 `AGENTS.md` 为准。实施中的落点差异：`internal/design` + `internal/ui/design` → `internal/canvas`；`internal/browser` → `internal/rails`；`internal/ui/terminal` → `internal/term` + `internal/ui/termview.go`；`internal/i18n` 未建。
 
 | axiom（TS/Rust） | gax（Go） | 说明 |
 |---|---|---|
@@ -55,7 +58,7 @@
 
 ## 4. 阶段计划
 
-### Phase 0 — 可运行纵切（本方案当前实施段）
+### Phase 0 — 可运行纵切（已完成，见 §8）
 
 **范围**：单会话最小闭环——Viva 窗口（motty 风格布局）+ 流式 chat + 5 个工具（read/ls/grep/bash/write）+ 逐次审批 + seatbelt 沙箱 + SQLite 持久化 + demo transport（确定性脚本 provider，开发与测试用）+ headless CLI。
 
@@ -102,7 +105,7 @@
 ### Phase 5 — 设计画布（.ax）
 
 - `.ax` 解析器 Go 移植（先对拍 axiom `axParser` 的 round-trip 字节一致性测试）；Viva gfx 无限画布（pan/缩放/点选/页分组）；offscreen 光栅化导出 PNG；扫描验证像素统计管线重建。
-- 验收：parser round-trip byte-for-byte 对拍 `.pen/axiom.ax`；画布 live；导出 PNG 与 axiom 渲染并排人工评审（像素 parity 定义为「布局/字号/色彩 token 一致」而非逐像素相等——DOM 与 gfx 渲染器字形必有差异）。
+- 验收：parser round-trip byte-for-byte 对拍 `internal/canvas/testdata/axiom.ax`；画布 live；导出 PNG 与 axiom 渲染并排人工评审（像素 parity 定义为「布局/字号/色彩 token 一致」而非逐像素相等——DOM 与 gfx 渲染器字形必有差异）。
 - 风险：最高不确定性段。若 token 渲染保真不达标，降级方案：画布只做结构评审（框线/文字/标注），像素级验证走浏览器（保留外部 Chromium 渲染 HTML 投影管线）。
 
 ### Phase 6 — 产品化收尾
@@ -111,6 +114,8 @@
 - 验收：E2E 全绿；签名公证实跑；双主题对比度审计（对齐 axiom WCAG AA 口径）。
 
 ## 5. 关键设计决策
+
+> 本节是行为契约的现居地。界面呈现的现行规范在 `DESIGN.md`；审批与沙箱的界面呈现自 2026-12-23 起已从设计与稿件移除，与下文第 2、5 条冲突，裁决前不改本节（`docs/design-gaps.md` DG-11、DG-14）。
 
 1. **循环语义 1:1 保留**：`while(true)` turn 循环；stopReason ∈ stop/tool_use/length/error/aborted；事件双轨——transport 层 `ModelStreamEvent`（start/text_delta/thinking_*/tool_call_*/diagnostic/done/error）与 UI 投影层 `AssistantMessageEvent`（text_*/thinking_*/toolcall_* 带 contentIndex）；工具批执行到首个 `invalidatesPageState` 调用截断（其余 fail 掉并要求重新观测）。
 2. **审批租约**：标准模式下写/bash 每次调用一张租约（工具执行上下文携带 `approvalLease` + `approvalSource`）；完全访问模式自动签发租约但**沙箱仍默认保留**（比 axiom 更保守：axiom 完全访问免沙箱，gax 把免沙箱做成显式二次确认）。
@@ -221,7 +226,7 @@
 - **JS 兼容编码**（`jsfmt.go`）：`jsNumber` 按 ECMAScript `Number::toString` 自渲染（指数切换点 21/-7 与 Go `'g'` 不同）；`jsString` 按 `JSON.stringify` 转义（控制字符短形式、**不转义** `<>&/` 与非 ASCII、U+2028/2029 原样——抹平 Go encoding/json 的 HTML 转义差异）。
 - **幂等序列化**（`ax.go` + `emit.go`）：顶层 `ax/name/tokens/components/symbols(空省)/pages`；`KEY_ORDER` 50 键 + 文件序殿后；**只重排一层**——slot/children/body 递归重排，props/gradient/shadow 等**嵌套值保持文件序**（`.pen` 实测字节依赖此行为，多递归一层即失败）；页走 `AX_PAGE_KEYS`（tree 恒末位）；2 空格缩进 + 尾换行。
 - **轻校验**：版本头/major≤1 fail-closed、顶层键、页键、节点 kind 白名单、pages 非空（完整九条硬规则诊断随画布视图补齐——axParser.ts 共 1432 行）。
-- **验证**：`parse→serialize` 与 `.pen/axiom.ax`（2.1MB，55k 行，现版写盘器产物）**逐字节一致** + 二次序列化幂等；`axiom-website.ax` 是更早写盘器存的（页键序 group 在 layout 前，归一化必改键序）→ 归入稳定性语料（parse→serialize→parse 稳定 + 输出 canonical 形态断言）；9 个手写模式夹具同；JS 数字/字符串编码语义锚点表驱动；6 条有害输入拒绝。`go test ./...` 10 包全绿，canvas `-race` 通过。
+- **验证**：`parse→serialize` 与 `internal/canvas/testdata/axiom.ax`（2.1MB，55k 行，现版写盘器产物）**逐字节一致** + 二次序列化幂等；`internal/canvas/testdata/axiom-website.ax` 是更早写盘器存的（页键序 group 在 layout 前，归一化必改键序）→ 归入稳定性语料（parse→serialize→parse 稳定 + 输出 canonical 形态断言）；9 个手写模式夹具同；JS 数字/字符串编码语义锚点表驱动；6 条有害输入拒绝。`go test ./...` 10 包全绿，canvas `-race` 通过。
 - 偏离记录：①完整校验诊断（九条硬规则、带节点路径）随 P5b 画布视图补齐；②孤立代理项经 Go decoder 已替换 U+FFFD（well-formed 差异，.ax 实测无此内容）；③website 稿重写盘后（axiom 侧或 gax 保存路径）可升入 parity 语料。
 
 ### Phase 5b — 布局引擎（2026-12-21 完成）

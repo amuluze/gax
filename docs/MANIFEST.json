@@ -1,0 +1,165 @@
+{
+  "version": 1,
+  "entry": "AGENTS.md",
+  "entryMapHeading": "文档地图",
+  "entryCopies": [],
+  "knownCopyNames": ["CLAUDE.md"],
+  "moduleRoots": ["cmd", "internal"],
+  "scanDirs": ["docs"],
+  "skillRoots": [".omp/skills"],
+  "docs": [
+    {
+      "path": "AGENTS.md",
+      "requiredHeadings": ["摘要", "文档地图", "文档健康", "关键目录", "开发命令", "协作工作流", "技术栈", "关键约束"]
+    },
+    {
+      "path": "README.md",
+      "requiredHeadings": ["核心能力", "系统架构概览", "快速开始", "已知限制与未实现项", "文档索引"]
+    },
+    {
+      "path": "DOCUMENT.md",
+      "requiredHeadings": [
+        "0. 规范定位",
+        "1. 文档体系与事实模型",
+        "2. 权威与所有权",
+        "3. 文档类型与最低结构",
+        "4. 新增与迁移文档",
+        "5. 更新与同步",
+        "6. 写作与引用规范",
+        "7. 状态、历史与生命周期",
+        "8. 门禁、证据与验收",
+        "9. 评审清单",
+        "10. 快速决策表"
+      ]
+    },
+    {
+      "path": "TEST.md",
+      "requiredHeadings": [
+        "0. 规范定位",
+        "1. 分层与所有权",
+        "2. 命令与运行环境",
+        "3. 变更到测试矩阵",
+        "4. 测试设计与数据",
+        "5. 分层测试要求",
+        "6. 失败、跳过与不稳定测试",
+        "7. 覆盖率与领域证据",
+        "8. 证据与门禁",
+        "9. 新增与评审清单",
+        "10. 快速参考"
+      ]
+    },
+    {
+      "path": "DESIGN.md",
+      "requiredHeadings": [
+        "0. 阅读导航",
+        "1. 文档定位与分层",
+        "2. 产品面与设计意图",
+        "3. 视觉基调与通用状态",
+        "4. Token 体系*",
+        "5. 页面、布局与组件规格",
+        "6. 文案与语气",
+        "7. 无障碍与响应式",
+        "8. 变更治理与视觉验收",
+        "9. 评审清单"
+      ]
+    },
+    {
+      "path": "docs/design-gaps.md",
+      "requiredHeadings": ["1. 当前缺口", "2. 测量记录", "3. 历史变更记录"]
+    },
+    {
+      "path": "docs/plans/001-mvp-rewrite.md",
+      "requiredHeadings": [
+        "1. 目标与非目标",
+        "2. 技术选型",
+        "3. 包结构映射*",
+        "4. 阶段计划",
+        "5. 关键设计决策",
+        "6. 里程碑",
+        "7. 风险登记册",
+        "8. 实施记录",
+        "遗留项清单*"
+      ]
+    },
+    {
+      "path": "docs/kite-needs.md",
+      "requiredHeadings": [
+        "优先级总览",
+        "P0 — 窗口运行时与最小聊天壳",
+        "P1 — 会话列表 / 设置 / 面板",
+        "P2 — 终端 rail（最大件）",
+        "P3 — 浏览器/画布交互",
+        "gax 侧承诺",
+        "附：viva 符号全量清单"
+      ]
+    },
+    {
+      "path": "docs/upstream-viva-pointer.md",
+      "requiredHeadings": ["现状（已核实 v0.7.1 源码）", "请求（两条任一即可解锁）", "gax 侧已备"]
+    }
+  ],
+  "counts": [
+    {
+      "id": "managed-docs",
+      "source": { "manifestDocs": true },
+      "claims": [{ "doc": "AGENTS.md", "regex": "检查目标：(\\d+)" }]
+    },
+    {
+      "id": "skills",
+      "source": { "dirs": ".omp/skills", "optional": true },
+      "claims": [{ "doc": "AGENTS.md", "regex": "(\\d+) 个工程闭环技能" }]
+    },
+    {
+      "id": "design-tokens-total",
+      "source": { "json": ".pen/gax.ax", "pointer": "/tokens", "count": "keys" },
+      "claims": [{ "doc": "DESIGN.md", "regex": "^## 4\\. Token 体系（(\\d+) 项" }]
+    },
+    {
+      "id": "design-tokens-color",
+      "source": {
+        "json": ".pen/gax.ax",
+        "pointer": "/tokens",
+        "count": "keys",
+        "where": [{ "$type": "color" }]
+      },
+      "claims": [{ "doc": "DESIGN.md", "regex": "^### 4\\.3 色彩 token（(\\d+) 项" }]
+    },
+    {
+      "id": "design-tokens-type",
+      "source": {
+        "json": ".pen/gax.ax",
+        "pointer": "/tokens",
+        "count": "keys",
+        "where": [{ "$type": "fontFamily" }, { "$type": "number", "namePrefix": "text-" }]
+      },
+      "claims": [{ "doc": "DESIGN.md", "regex": "^### 4\\.4 排版 token（(\\d+) 项" }]
+    },
+    {
+      "id": "design-tokens-space",
+      "source": {
+        "json": ".pen/gax.ax",
+        "pointer": "/tokens",
+        "count": "keys",
+        "where": [{ "$type": "number", "namePrefix": "space-" }]
+      },
+      "claims": [{ "doc": "DESIGN.md", "regex": "间距档（(\\d+) 项" }]
+    },
+    {
+      "id": "design-pages",
+      "source": { "json": ".pen/gax.ax", "pointer": "/pages", "count": "array" },
+      "claims": [
+        { "doc": "docs/design-gaps.md", "regex": "（(\\d+) 页）" },
+        { "doc": "AGENTS.md", "regex": "gax\\.ax`（(\\d+) 页" },
+        { "doc": "README.md", "regex": "设计稿（(\\d+) 页" }
+      ]
+    }
+  ],
+  "idSets": [
+    {
+      "id": "design-page-ids",
+      "doc": "DESIGN.md",
+      "regex": "`(pg-[a-z0-9-]+)`",
+      "source": { "json": ".pen/gax.ax", "pointer": "/pages", "field": "id" }
+    }
+  ]
+}
