@@ -327,7 +327,7 @@
                 {"id": "n-tb-term-ic", "kind": "icon", "name": "square-terminal", "width": 16, "height": 16, "fill": "$text-tertiary"}
               ]},
               {"id": "n-tb-hosts", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": 8, "children": [
-                {"id": "n-tb-hosts-ic", "kind": "icon", "name": "server", "width": 16, "height": 16, "fill": "$text-secondary"}
+                {"id": "n-tb-hosts-ic", "kind": "icon", "name": "server", "width": 16, "height": 16, "fill": "$text-tertiary"}
               ]},
               {"id": "n-tb-browser", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": 8, "children": [
                 {"id": "n-tb-browser-ic", "kind": "icon", "name": "globe", "width": 16, "height": 16, "fill": "$text-tertiary"}
@@ -702,7 +702,7 @@
               "alignItems": "center",
               "cornerRadius": 8,
               "children": [
-              {"id": "fr-tb-hosts-ic", "kind": "icon", "name": "server", "width": 16, "height": 16, "fill": "$text-secondary"}
+              {"id": "fr-tb-hosts-ic", "kind": "icon", "name": "server", "width": 16, "height": 16, "fill": "$text-tertiary"}
             ]},
             {
               "id": "fr-tb-browser",
@@ -1873,7 +1873,7 @@
                           {"id": "r-comp-ph", "kind": "frame", "name": "输入文本", "gap": "$space-10", "width": "fill_container", "alignItems": "center",
                             "children": [
                               {"id": "r-comp-ic", "kind": "icon", "name": "text-cursor-input", "width": 15, "height": 15, "fill": "$text-tertiary"},
-                              {"id": "r-comp-t", "kind": "text", "text": "排队一条消息：修复完成后继续跑全量 go test。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                              {"id": "r-comp-t", "kind": "text", "lineHeight": 1.4, "wrap": "width", "textGrowth": "fixed-width", "width": 783, "text": "排队一条消息：修复完成后继续跑全量 go test。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
                             ]},
                           {"id": "r-comp-row", "kind": "frame", "name": "输入底栏", "gap": "$space-14", "width": "fill_container", "alignItems": "center",
                             "children": [
@@ -3990,6 +3990,7 @@
                 "gap": "$space-6",
                 "padding": ["$space-4", "$space-8"],
                 "width": 160,
+                "height": 28,
                 "alignItems": "center",
                 "fill": "$bg-input",
                 "cornerRadius": 6,
@@ -4235,10 +4236,10 @@
       ]},
       {"id": "shh-rail-headdiv", "kind": "rect", "width": "fill_container", "height": 1, "fill": "$border-subtle"},
       {"id": "shh-rail-tool", "kind": "frame", "name": "当前主机", "gap": "$space-8", "padding": ["$space-8", "$space-12"], "width": "fill_container", "alignItems": "center", "children": [
-        {"id": "shh-host", "kind": "frame", "name": "当前主机", "gap": "$space-6", "padding": ["$space-4", "$space-8"], "width": 160, "alignItems": "center", "fill": "$bg-input", "cornerRadius": 6, "children": [
+        {"id": "shh-host", "kind": "frame", "name": "当前主机", "gap": "$space-6", "padding": ["$space-4", "$space-8"], "width": 160, "height": 28, "alignItems": "center", "fill": "$bg-input", "cornerRadius": 6, "children": [
           {"id": "shh-host-ic", "kind": "icon", "name": "server", "width": 12, "height": 12, "fill": "$text-tertiary"},
           {"id": "shh-host-t", "kind": "text", "text": "ci-runner", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"},
-          {"id": "shh-host-chev", "kind": "icon", "name": "chevron-down", "width": 12, "height": 12, "fill": "$text-tertiary"}
+          {"id": "shh-host-chev", "kind": "icon", "name": "chevron-up", "width": 12, "height": 12, "fill": "$text-tertiary"}
         ]},
         {"id": "shh-tool-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []}
       ]},
@@ -4514,7 +4515,7 @@
       ]},
       {"id": "shf-rail-headdiv", "kind": "rect", "width": "fill_container", "height": 1, "fill": "$border-subtle"},
       {"id": "shf-rail-tool", "kind": "frame", "name": "当前主机", "gap": "$space-8", "padding": ["$space-8", "$space-12"], "width": "fill_container", "alignItems": "center", "children": [
-        {"id": "shf-host", "kind": "frame", "name": "当前主机", "gap": "$space-6", "padding": ["$space-4", "$space-8"], "width": 160, "alignItems": "center", "fill": "$bg-input", "cornerRadius": 6, "children": [
+        {"id": "shf-host", "kind": "frame", "name": "当前主机", "gap": "$space-6", "padding": ["$space-4", "$space-8"], "width": 160, "height": 28, "alignItems": "center", "fill": "$bg-input", "cornerRadius": 6, "children": [
           {"id": "shf-host-ic", "kind": "icon", "name": "server", "width": 12, "height": 12, "fill": "$text-tertiary"},
           {"id": "shf-host-t", "kind": "text", "text": "ci-runner", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"},
           {"id": "shf-host-chev", "kind": "icon", "name": "chevron-down", "width": 12, "height": 12, "fill": "$text-tertiary"}
@@ -4791,7 +4792,7 @@
       ]},
       {"id": "she-rail-headdiv", "kind": "rect", "width": "fill_container", "height": 1, "fill": "$border-subtle"},
       {"id": "she-rail-tool", "kind": "frame", "name": "当前主机", "gap": "$space-8", "padding": ["$space-8", "$space-12"], "width": "fill_container", "alignItems": "center", "children": [
-        {"id": "she-host", "kind": "frame", "name": "主机选择", "padding": ["$space-4", "$space-8"], "width": 160, "alignItems": "center", "fill": "$bg-input", "cornerRadius": 6, "children": [
+        {"id": "she-host", "kind": "frame", "name": "主机选择", "padding": ["$space-4", "$space-8"], "width": 160, "height": 28, "alignItems": "center", "fill": "$bg-input", "cornerRadius": 6, "children": [
           {"id": "she-host-t", "kind": "text", "text": "没有已保存的主机", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
         ]}
       ]},
@@ -5007,7 +5008,7 @@
       ]},
       {"id": "shr-rail-headdiv", "kind": "rect", "width": "fill_container", "height": 1, "fill": "$border-subtle"},
       {"id": "shr-rail-tool", "kind": "frame", "name": "当前主机", "gap": "$space-8", "padding": ["$space-8", "$space-12"], "width": "fill_container", "alignItems": "center", "children": [
-        {"id": "shr-host", "kind": "frame", "name": "主机选择位", "padding": ["$space-4", "$space-8"], "width": 160, "alignItems": "center", "fill": "$bg-input", "cornerRadius": 6, "children": [
+        {"id": "shr-host", "kind": "frame", "name": "主机选择位", "padding": ["$space-4", "$space-8"], "width": 160, "height": 28, "alignItems": "center", "fill": "$bg-input", "cornerRadius": 6, "children": [
           {"id": "shr-host-t", "kind": "text", "text": "主机列表不可用", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
         ]}
       ]},
@@ -5233,7 +5234,7 @@
       ]},
       {"id": "shc-rail-headdiv", "kind": "rect", "width": "fill_container", "height": 1, "fill": "$border-subtle"},
       {"id": "shc-rail-tool", "kind": "frame", "name": "当前主机", "gap": "$space-8", "padding": ["$space-8", "$space-12"], "width": "fill_container", "alignItems": "center", "children": [
-        {"id": "shc-host", "kind": "frame", "name": "当前主机", "padding": ["$space-4", "$space-8"], "width": 160, "alignItems": "center", "fill": "$bg-input", "cornerRadius": 6, "children": [
+        {"id": "shc-host", "kind": "frame", "name": "当前主机", "padding": ["$space-4", "$space-8"], "width": 160, "height": 28, "alignItems": "center", "fill": "$bg-input", "cornerRadius": 6, "children": [
           {"id": "shc-host-t", "kind": "text", "text": "连接中…", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
         ]},
         {"id": "shc-tool-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []}
@@ -5512,7 +5513,7 @@
       ]},
       {"id": "scf-rail-headdiv", "kind": "rect", "width": "fill_container", "height": 1, "fill": "$border-subtle"},
       {"id": "scf-rail-tool", "kind": "frame", "name": "当前主机", "gap": "$space-8", "padding": ["$space-8", "$space-12"], "width": "fill_container", "alignItems": "center", "children": [
-        {"id": "scf-host", "kind": "frame", "name": "当前主机", "padding": ["$space-4", "$space-8"], "width": 160, "alignItems": "center", "fill": "$bg-input", "cornerRadius": 6, "children": [
+        {"id": "scf-host", "kind": "frame", "name": "当前主机", "padding": ["$space-4", "$space-8"], "width": 160, "height": 28, "alignItems": "center", "fill": "$bg-input", "cornerRadius": 6, "children": [
           {"id": "scf-host-t", "kind": "text", "text": "未连接", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
         ]},
         {"id": "scf-tool-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []}
@@ -5791,7 +5792,7 @@
       ]},
       {"id": "sxe-rail-headdiv", "kind": "rect", "width": "fill_container", "height": 1, "fill": "$border-subtle"},
       {"id": "sxe-rail-tool", "kind": "frame", "name": "当前主机", "gap": "$space-8", "padding": ["$space-8", "$space-12"], "width": "fill_container", "alignItems": "center", "children": [
-        {"id": "sxe-host", "kind": "frame", "name": "当前主机", "padding": ["$space-4", "$space-8"], "width": 160, "alignItems": "center", "fill": "$bg-input", "cornerRadius": 6, "children": [
+        {"id": "sxe-host", "kind": "frame", "name": "当前主机", "padding": ["$space-4", "$space-8"], "width": 160, "height": 28, "alignItems": "center", "fill": "$bg-input", "cornerRadius": 6, "children": [
           {"id": "sxe-host-t", "kind": "text", "text": "未连接", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
         ]},
         {"id": "sxe-tool-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []}
@@ -6381,35 +6382,35 @@
               {
                 "id": "br-nav-back",
                 "kind": "frame",
-                "width": 26,
-                "height": 26,
+                "width": 28,
+                "height": 28,
                 "justifyContent": "center",
                 "alignItems": "center",
-                "cornerRadius": 6,
+                "cornerRadius": 8,
                 "children": [
-                {"id": "br-nav-back-ic", "kind": "icon", "name": "arrow-left", "width": 14, "height": 14, "fill": "$text-secondary"}
+                {"id": "br-nav-back-ic", "kind": "icon", "name": "arrow-left", "width": 16, "height": 16, "fill": "$text-secondary"}
               ]},
               {
                 "id": "br-nav-fwd",
                 "kind": "frame",
-                "width": 26,
-                "height": 26,
+                "width": 28,
+                "height": 28,
                 "justifyContent": "center",
                 "alignItems": "center",
-                "cornerRadius": 6,
+                "cornerRadius": 8,
                 "children": [
-                {"id": "br-nav-fwd-ic", "kind": "icon", "name": "arrow-right", "width": 14, "height": 14, "fill": "$text-tertiary"}
+                {"id": "br-nav-fwd-ic", "kind": "icon", "name": "arrow-right", "width": 16, "height": 16, "fill": "$text-tertiary"}
               ]},
               {
                 "id": "br-nav-stop",
                 "kind": "frame",
-                "width": 26,
-                "height": 26,
+                "width": 28,
+                "height": 28,
                 "justifyContent": "center",
                 "alignItems": "center",
-                "cornerRadius": 6,
+                "cornerRadius": 8,
                 "children": [
-                {"id": "br-nav-stop-ic", "kind": "icon", "name": "x", "width": 14, "height": 14, "fill": "$text-secondary"}
+                {"id": "br-nav-stop-ic", "kind": "icon", "name": "x", "width": 16, "height": 16, "fill": "$text-secondary"}
               ]},
               {
                 "id": "br-addr",
@@ -6426,10 +6427,20 @@
                 {"id": "br-addr-ic", "kind": "icon", "name": "lock", "width": 12, "height": 12, "fill": "$text-tertiary"},
                 {"id": "br-addr-t", "kind": "text", "text": "127.0.0.1:8765/preview", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-primary"}
               ]},
-              {"id": "br-go", "kind": "frame", "padding": ["$space-4", "$space-10"], "fill": "$bg-input", "cornerRadius": 6, "children": [
-                {"id": "br-go-t", "kind": "text", "text": "前往", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"}
+              {"id": "br-go", "kind": "frame", "padding": ["$space-6", "$space-14"], "alignItems": "center", "fill": "$bg-input", "cornerRadius": 8, "children": [
+                {"id": "br-go-t", "kind": "text", "text": "前往", "fontSize": "$text-sm", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"}
               ]},
-              {"id": "br-reload", "kind": "icon", "name": "rotate-cw", "width": 14, "height": 14, "fill": "$text-secondary"}
+              {
+                "id": "br-reload",
+                "kind": "frame",
+                "width": 28,
+                "height": 28,
+                "justifyContent": "center",
+                "alignItems": "center",
+                "cornerRadius": 8,
+                "children": [
+                {"id": "br-reload-ic", "kind": "icon", "name": "rotate-cw", "width": 16, "height": 16, "fill": "$text-secondary"}
+              ]}
             ]},
             {"id": "br-rail-tooldiv", "kind": "rect", "width": "fill_container", "height": 1, "fill": "$border-subtle"},
             {
@@ -7292,7 +7303,8 @@
                 "id": "cv-pagesel",
                 "kind": "frame",
                 "gap": "$space-6",
-                "padding": ["$space-4", "$space-8"],
+                "padding": ["$space-6", "$space-10"],
+                "height": 28,
                 "alignItems": "center",
                 "fill": "$bg-input",
                 "cornerRadius": 6,
@@ -7861,7 +7873,7 @@
     "fontFamily": "$font-ui", "fill": "$text-primary", "children": []},
     {"id": "rm-d", "kind": "text", "width": 360,
     "text": "只从 gax 移除 DeepSeek 和它的 2 个模型，不影响服务商那边的账号。移除后这些模型不再出现在模型列表里；默认模型在它名下时要重新选一个。之后要用，重新添加服务商即可。", "fontSize": "$text-md",
-    "fontWeight": "normal", "fontFamily": "$font-ui", "lineHeight": 1.4, "wrap": "width", "textGrowth": "fixed-width",
+    "fontWeight": "normal", "fontFamily": "$font-ui", "lineHeight": 1.5, "wrap": "width", "textGrowth": "fixed-width",
     "fill": "$text-secondary", "children": []},
     {"id": "rm-actions", "kind": "frame", "name": "按钮行", "gap": "$space-8", "width": "fill_container", "justifyContent": "end",
     "children": [
@@ -8622,6 +8634,7 @@
       "width": 1180,
       "height": 780,
       "background": "$bg-sidebar",
+      "layout": "vertical",
       "tree": [
         {
           "id": "s-scrim", "kind": "frame", "name": "遮罩", "layout": "vertical",
@@ -8707,13 +8720,12 @@
                       "padding": ["$space-16", "$space-20", "$space-20", "$space-20"],
                       "width": "fill_container", "height": "fill_container",
                       "children": [
-                        {"id": "s-head", "kind": "frame", "width": "fill_container", "alignItems": "center", "children": [
+                        {"id": "s-head", "kind": "frame", "width": "fill_container", "height": 30, "alignItems": "center", "children": [
                           {"id": "s-head-t", "kind": "text", "text": "常规", "fontSize": "$text-lg", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$text-primary"},
                           {"id": "s-head-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                          {"id": "s-head-eye", "kind": "icon", "name": "eye", "width": 14, "height": 14, "fill": "$text-tertiary"},
-                          {"id": "s-head-close", "kind": "frame", "width": 26, "height": 26, "justifyContent": "center", "alignItems": "center", "cornerRadius": 6,
+                          {"id": "s-head-close", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": 8,
                             "children": [
-                              {"id": "s-head-close-ic", "kind": "icon", "name": "x", "width": 14, "height": 14, "fill": "$text-secondary"}
+                              {"id": "s-head-close-ic", "kind": "icon", "name": "x", "width": 16, "height": 16, "fill": "$text-secondary"}
                             ]}
                         ]},
                         {"id": "s-card-ui", "kind": "frame", "name": "界面", "layout": "vertical", "gap": 0,
@@ -8816,6 +8828,7 @@
       "width": 1180,
       "height": 780,
       "background": "$bg-sidebar",
+      "layout": "vertical",
       "tree": [
         {
           "id": "l-scrim", "kind": "frame", "name": "遮罩", "layout": "vertical",
@@ -8901,13 +8914,12 @@
                       "padding": ["$space-16", "$space-20", "$space-20", "$space-20"],
                       "width": "fill_container", "height": "fill_container",
                       "children": [
-                        {"id": "l-head", "kind": "frame", "width": "fill_container", "alignItems": "center", "children": [
+                        {"id": "l-head", "kind": "frame", "width": "fill_container", "height": 30, "alignItems": "center", "children": [
                           {"id": "l-head-t", "kind": "text", "text": "常规", "fontSize": "$text-lg", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$text-primary"},
                           {"id": "l-head-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                          {"id": "l-head-eye", "kind": "icon", "name": "eye", "width": 14, "height": 14, "fill": "$text-tertiary"},
-                          {"id": "l-head-close", "kind": "frame", "width": 26, "height": 26, "justifyContent": "center", "alignItems": "center", "cornerRadius": 6,
+                          {"id": "l-head-close", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": 8,
                             "children": [
-                              {"id": "l-head-close-ic", "kind": "icon", "name": "x", "width": 14, "height": 14, "fill": "$text-secondary"}
+                              {"id": "l-head-close-ic", "kind": "icon", "name": "x", "width": 16, "height": 16, "fill": "$text-secondary"}
                             ]}
                         ]},
                         {"id": "l-card-ui", "kind": "frame", "name": "界面", "layout": "vertical", "gap": 0,
@@ -9020,7 +9032,7 @@
     "fill": "$bg-sidebar",
     "children": [
     {"id": "sm-nav-brand", "kind": "frame", "gap": "$space-8",
-    "padding": ["$space-4", "$space-6", "$space-12", "$space-6"], "width": "fill_container", "alignItems": "center",
+    "padding": ["$space-4", "$space-6", "$space-12", "$space-6"], "alignItems": "center",
     "children": [
     {"id": "sm-brand-mark", "kind": "rect", "width": 18, "height": 18, "fill": "$accent", "cornerRadius": 6, "children": []},
     {"id": "sm-brand-t", "kind": "text", "text": "设置", "fontSize": "$text-lg", "fontWeight": "600",
@@ -9106,7 +9118,7 @@
     "padding": ["$space-16", "$space-20", "$space-20", "$space-20"], "width": "fill_container",
     "height": "fill_container",
     "children": [
-    {"id": "sm-head", "kind": "frame", "width": "fill_container", "alignItems": "center",
+    {"id": "sm-head", "kind": "frame", "width": "fill_container", "height": 30, "alignItems": "center",
     "children": [
     {"id": "sm-head-t", "kind": "text", "text": "模型", "fontSize": "$text-lg", "fontWeight": "600",
     "fontFamily": "$font-ui", "fill": "$text-primary", "children": []},
@@ -9119,11 +9131,10 @@
     "fontFamily": "$font-ui", "fill": "$text-inverse", "children": []}
     ]},
     {"id": "sm-head-gap", "kind": "frame", "width": 12, "height": 8, "children": []},
-    {"id": "sm-head-eye", "kind": "icon", "name": "eye", "width": 14, "height": 14, "fill": "$text-tertiary", "children": []},
-    {"id": "sm-head-close", "kind": "frame", "width": 26, "height": 26, "justifyContent": "center",
-    "alignItems": "center", "cornerRadius": 6,
+    {"id": "sm-head-close", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center",
+    "alignItems": "center", "cornerRadius": 8,
     "children": [
-    {"id": "sm-head-close-ic", "kind": "icon", "name": "x", "width": 14, "height": 14, "fill": "$text-secondary", "children": []}
+    {"id": "sm-head-close-ic", "kind": "icon", "name": "x", "width": 16, "height": 16, "fill": "$text-secondary", "children": []}
     ]}
     ]},
     {"id": "sm-list", "kind": "frame", "name": "服务商", "layout": "vertical", "padding": ["$space-14", "$space-16"],
@@ -9268,7 +9279,7 @@
     {"id": "sm-p1-r1-del", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center",
     "alignItems": "center", "cornerRadius": 8,
     "children": [
-    {"id": "sm-p1-r1-del-i", "kind": "icon", "name": "trash", "width": 13, "height": 13, "fill": "$text-tertiary", "children": []}
+    {"id": "sm-p1-r1-del-i", "kind": "icon", "name": "trash", "width": 15, "height": 15, "fill": "$text-tertiary", "children": []}
     ]}
     ]},
     {"id": "sm-p1-r2", "kind": "frame", "gap": "$space-8", "padding": ["$space-8", 0], "width": "fill_container",
@@ -9298,7 +9309,7 @@
     {"id": "sm-p1-r2-del", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center",
     "alignItems": "center", "cornerRadius": 8,
     "children": [
-    {"id": "sm-p1-r2-del-i", "kind": "icon", "name": "trash", "width": 13, "height": 13, "fill": "$text-tertiary", "children": []}
+    {"id": "sm-p1-r2-del-i", "kind": "icon", "name": "trash", "width": 15, "height": 15, "fill": "$text-tertiary", "children": []}
     ]}
     ]},
     {"id": "sm-p1-r3", "kind": "frame", "gap": "$space-8", "padding": ["$space-8", 0], "width": "fill_container",
@@ -9328,7 +9339,7 @@
     {"id": "sm-p1-r3-del", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center",
     "alignItems": "center", "cornerRadius": 8,
     "children": [
-    {"id": "sm-p1-r3-del-i", "kind": "icon", "name": "trash", "width": 13, "height": 13, "fill": "$text-tertiary", "children": []}
+    {"id": "sm-p1-r3-del-i", "kind": "icon", "name": "trash", "width": 15, "height": 15, "fill": "$text-tertiary", "children": []}
     ]}
     ]},
     {"id": "sm-p1-r4", "kind": "frame", "gap": "$space-8", "padding": ["$space-8", 0], "width": "fill_container",
@@ -9358,7 +9369,7 @@
     {"id": "sm-p1-r4-del", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center",
     "alignItems": "center", "cornerRadius": 8,
     "children": [
-    {"id": "sm-p1-r4-del-i", "kind": "icon", "name": "trash", "width": 13, "height": 13, "fill": "$text-tertiary", "children": []}
+    {"id": "sm-p1-r4-del-i", "kind": "icon", "name": "trash", "width": 15, "height": 15, "fill": "$text-tertiary", "children": []}
     ]}
     ]}
     ]}
@@ -9501,7 +9512,7 @@
     "fill": "$bg-sidebar",
     "children": [
     {"id": "sx-nav-brand", "kind": "frame", "gap": "$space-8",
-    "padding": ["$space-4", "$space-6", "$space-12", "$space-6"], "width": "fill_container", "alignItems": "center",
+    "padding": ["$space-4", "$space-6", "$space-12", "$space-6"], "alignItems": "center",
     "children": [
     {"id": "sx-brand-mark", "kind": "rect", "width": 18, "height": 18, "fill": "$accent", "cornerRadius": 6, "children": []},
     {"id": "sx-brand-t", "kind": "text", "text": "设置", "fontSize": "$text-lg", "fontWeight": "600",
@@ -9587,7 +9598,7 @@
     "padding": ["$space-16", "$space-20", "$space-20", "$space-20"], "width": "fill_container",
     "height": "fill_container",
     "children": [
-    {"id": "sx-head", "kind": "frame", "width": "fill_container", "alignItems": "center",
+    {"id": "sx-head", "kind": "frame", "width": "fill_container", "height": 30, "alignItems": "center",
     "children": [
     {"id": "sx-head-t", "kind": "text", "text": "模型", "fontSize": "$text-lg", "fontWeight": "600",
     "fontFamily": "$font-ui", "fill": "$text-primary", "children": []},
@@ -9600,11 +9611,10 @@
     "fontFamily": "$font-ui", "fill": "$text-inverse", "children": []}
     ]},
     {"id": "sx-head-gap", "kind": "frame", "width": 12, "height": 8, "children": []},
-    {"id": "sx-head-eye", "kind": "icon", "name": "eye", "width": 14, "height": 14, "fill": "$text-tertiary", "children": []},
-    {"id": "sx-head-close", "kind": "frame", "width": 26, "height": 26, "justifyContent": "center",
-    "alignItems": "center", "cornerRadius": 6,
+    {"id": "sx-head-close", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center",
+    "alignItems": "center", "cornerRadius": 8,
     "children": [
-    {"id": "sx-head-close-ic", "kind": "icon", "name": "x", "width": 14, "height": 14, "fill": "$text-secondary", "children": []}
+    {"id": "sx-head-close-ic", "kind": "icon", "name": "x", "width": 16, "height": 16, "fill": "$text-secondary", "children": []}
     ]}
     ]},
     {"id": "sx-list", "kind": "frame", "name": "服务商", "layout": "vertical", "gap": "$space-4",
@@ -9640,7 +9650,7 @@
     "fill": "$bg-sidebar",
     "children": [
     {"id": "nm-nav-brand", "kind": "frame", "gap": "$space-8",
-    "padding": ["$space-4", "$space-6", "$space-12", "$space-6"], "width": "fill_container", "alignItems": "center",
+    "padding": ["$space-4", "$space-6", "$space-12", "$space-6"], "alignItems": "center",
     "children": [
     {"id": "nm-brand-mark", "kind": "rect", "width": 18, "height": 18, "fill": "$accent", "cornerRadius": 6, "children": []},
     {"id": "nm-brand-t", "kind": "text", "text": "设置", "fontSize": "$text-lg", "fontWeight": "600",
@@ -9726,7 +9736,7 @@
     "padding": ["$space-16", "$space-20", "$space-20", "$space-20"], "width": "fill_container",
     "height": "fill_container",
     "children": [
-    {"id": "nm-head", "kind": "frame", "width": "fill_container", "alignItems": "center",
+    {"id": "nm-head", "kind": "frame", "width": "fill_container", "height": 30, "alignItems": "center",
     "children": [
     {"id": "nm-head-t", "kind": "text", "text": "模型", "fontSize": "$text-lg", "fontWeight": "600",
     "fontFamily": "$font-ui", "fill": "$text-primary", "children": []},
@@ -9739,11 +9749,10 @@
     "fontFamily": "$font-ui", "fill": "$text-inverse", "children": []}
     ]},
     {"id": "nm-head-gap", "kind": "frame", "width": 12, "height": 8, "children": []},
-    {"id": "nm-head-eye", "kind": "icon", "name": "eye", "width": 14, "height": 14, "fill": "$text-tertiary", "children": []},
-    {"id": "nm-head-close", "kind": "frame", "width": 26, "height": 26, "justifyContent": "center",
-    "alignItems": "center", "cornerRadius": 6,
+    {"id": "nm-head-close", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center",
+    "alignItems": "center", "cornerRadius": 8,
     "children": [
-    {"id": "nm-head-close-ic", "kind": "icon", "name": "x", "width": 14, "height": 14, "fill": "$text-secondary", "children": []}
+    {"id": "nm-head-close-ic", "kind": "icon", "name": "x", "width": 16, "height": 16, "fill": "$text-secondary", "children": []}
     ]}
     ]},
     {"id": "nm-list", "kind": "frame", "name": "服务商", "layout": "vertical", "padding": ["$space-14", "$space-16"],
@@ -10009,7 +10018,7 @@
     "fill": "$bg-sidebar",
     "children": [
     {"id": "sn-nav-brand", "kind": "frame", "gap": "$space-8",
-    "padding": ["$space-4", "$space-6", "$space-12", "$space-6"], "width": "fill_container", "alignItems": "center",
+    "padding": ["$space-4", "$space-6", "$space-12", "$space-6"], "alignItems": "center",
     "children": [
     {"id": "sn-brand-mark", "kind": "rect", "width": 18, "height": 18, "fill": "$accent", "cornerRadius": 6, "children": []},
     {"id": "sn-brand-t", "kind": "text", "text": "设置", "fontSize": "$text-lg", "fontWeight": "600",
@@ -10095,7 +10104,7 @@
     "padding": ["$space-16", "$space-20", "$space-20", "$space-20"], "width": "fill_container",
     "height": "fill_container",
     "children": [
-    {"id": "sn-head", "kind": "frame", "width": "fill_container", "alignItems": "center",
+    {"id": "sn-head", "kind": "frame", "width": "fill_container", "height": 30, "alignItems": "center",
     "children": [
     {"id": "sn-head-t", "kind": "text", "text": "模型", "fontSize": "$text-lg", "fontWeight": "600",
     "fontFamily": "$font-ui", "fill": "$text-primary", "children": []},
@@ -10108,11 +10117,10 @@
     "fontFamily": "$font-ui", "fill": "$text-inverse", "children": []}
     ]},
     {"id": "sn-head-gap", "kind": "frame", "width": 12, "height": 8, "children": []},
-    {"id": "sn-head-eye", "kind": "icon", "name": "eye", "width": 14, "height": 14, "fill": "$text-tertiary", "children": []},
-    {"id": "sn-head-close", "kind": "frame", "width": 26, "height": 26, "justifyContent": "center",
-    "alignItems": "center", "cornerRadius": 6,
+    {"id": "sn-head-close", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center",
+    "alignItems": "center", "cornerRadius": 8,
     "children": [
-    {"id": "sn-head-close-ic", "kind": "icon", "name": "x", "width": 14, "height": 14, "fill": "$text-secondary", "children": []}
+    {"id": "sn-head-close-ic", "kind": "icon", "name": "x", "width": 16, "height": 16, "fill": "$text-secondary", "children": []}
     ]}
     ]},
     {"id": "sn-list", "kind": "frame", "name": "服务商", "layout": "vertical", "padding": ["$space-14", "$space-16"],
@@ -10389,7 +10397,7 @@
     {"id": "sn-p3-r1-del", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center",
     "alignItems": "center", "cornerRadius": 8,
     "children": [
-    {"id": "sn-p3-r1-del-i", "kind": "icon", "name": "trash", "width": 13, "height": 13, "fill": "$text-tertiary", "children": []}
+    {"id": "sn-p3-r1-del-i", "kind": "icon", "name": "trash", "width": 15, "height": 15, "fill": "$text-tertiary", "children": []}
     ]}
     ]},
     {"id": "sn-p3-r2", "kind": "frame", "gap": "$space-8", "padding": ["$space-8", 0], "width": "fill_container",
@@ -10425,7 +10433,7 @@
     {"id": "sn-p3-r2-del", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center",
     "alignItems": "center", "cornerRadius": 8,
     "children": [
-    {"id": "sn-p3-r2-del-i", "kind": "icon", "name": "trash", "width": 13, "height": 13, "fill": "$text-tertiary", "children": []}
+    {"id": "sn-p3-r2-del-i", "kind": "icon", "name": "trash", "width": 15, "height": 15, "fill": "$text-tertiary", "children": []}
     ]}
     ]}
     ]}
@@ -10454,7 +10462,7 @@
     "fill": "$bg-sidebar",
     "children": [
     {"id": "me-nav-brand", "kind": "frame", "gap": "$space-8",
-    "padding": ["$space-4", "$space-6", "$space-12", "$space-6"], "width": "fill_container", "alignItems": "center",
+    "padding": ["$space-4", "$space-6", "$space-12", "$space-6"], "alignItems": "center",
     "children": [
     {"id": "me-brand-mark", "kind": "rect", "width": 18, "height": 18, "fill": "$accent", "cornerRadius": 6, "children": []},
     {"id": "me-brand-t", "kind": "text", "text": "设置", "fontSize": "$text-lg", "fontWeight": "600",
@@ -10540,7 +10548,7 @@
     "padding": ["$space-16", "$space-20", "$space-20", "$space-20"], "width": "fill_container",
     "height": "fill_container",
     "children": [
-    {"id": "me-head", "kind": "frame", "width": "fill_container", "alignItems": "center",
+    {"id": "me-head", "kind": "frame", "width": "fill_container", "height": 30, "alignItems": "center",
     "children": [
     {"id": "me-head-t", "kind": "text", "text": "模型", "fontSize": "$text-lg", "fontWeight": "600",
     "fontFamily": "$font-ui", "fill": "$text-primary", "children": []},
@@ -10553,11 +10561,10 @@
     "fontFamily": "$font-ui", "fill": "$text-tertiary", "children": []}
     ]},
     {"id": "me-head-gap", "kind": "frame", "width": 12, "height": 8, "children": []},
-    {"id": "me-head-eye", "kind": "icon", "name": "eye", "width": 14, "height": 14, "fill": "$text-tertiary", "children": []},
-    {"id": "me-head-close", "kind": "frame", "width": 26, "height": 26, "justifyContent": "center",
-    "alignItems": "center", "cornerRadius": 6,
+    {"id": "me-head-close", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center",
+    "alignItems": "center", "cornerRadius": 8,
     "children": [
-    {"id": "me-head-close-ic", "kind": "icon", "name": "x", "width": 14, "height": 14, "fill": "$text-secondary", "children": []}
+    {"id": "me-head-close-ic", "kind": "icon", "name": "x", "width": 16, "height": 16, "fill": "$text-secondary", "children": []}
     ]}
     ]},
     {"id": "me-error", "kind": "frame", "name": "读取失败", "gap": "$space-8", "width": "fill_container",
@@ -10614,10 +10621,10 @@
     {"id": "ad-t", "kind": "text", "text": "添加服务商", "fontSize": "$text-lg", "fontWeight": "600",
     "fontFamily": "$font-ui", "fill": "$text-primary", "children": []},
     {"id": "ad-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-    {"id": "ad-close", "kind": "frame", "width": 26, "height": 26, "justifyContent": "center",
-    "alignItems": "center", "cornerRadius": 6,
+    {"id": "ad-close", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center",
+    "alignItems": "center", "cornerRadius": 8,
     "children": [
-    {"id": "ad-close-ic", "kind": "icon", "name": "x", "width": 14, "height": 14, "fill": "$text-secondary", "children": []}
+    {"id": "ad-close-ic", "kind": "icon", "name": "x", "width": 16, "height": 16, "fill": "$text-secondary", "children": []}
     ]}
     ]},
     {"id": "ad-d", "kind": "text", "width": 440, "text": "密钥不在这里填写，只填读取它的环境变量名。", "fontSize": "$text-xs",
@@ -10732,10 +10739,10 @@
     {"id": "ps-t", "kind": "text", "text": "添加服务商", "fontSize": "$text-lg", "fontWeight": "600",
     "fontFamily": "$font-ui", "fill": "$text-primary", "children": []},
     {"id": "ps-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-    {"id": "ps-close", "kind": "frame", "width": 26, "height": 26, "justifyContent": "center",
-    "alignItems": "center", "cornerRadius": 6,
+    {"id": "ps-close", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center",
+    "alignItems": "center", "cornerRadius": 8,
     "children": [
-    {"id": "ps-close-ic", "kind": "icon", "name": "x", "width": 14, "height": 14, "fill": "$text-secondary", "children": []}
+    {"id": "ps-close-ic", "kind": "icon", "name": "x", "width": 16, "height": 16, "fill": "$text-secondary", "children": []}
     ]}
     ]},
     {"id": "ps-d", "kind": "text", "width": 440, "text": "密钥不在这里填写，只填读取它的环境变量名。", "fontSize": "$text-xs",
@@ -11055,20 +11062,19 @@
                 "width": "fill_container",
                 "height": "fill_container",
                 "children": [
-                {"id": "st-head", "kind": "frame", "width": "fill_container", "alignItems": "center", "children": [
+                {"id": "st-head", "kind": "frame", "width": "fill_container", "height": 30, "alignItems": "center", "children": [
                   {"id": "st-head-t", "kind": "text", "text": "终端", "fontSize": "$text-lg", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$text-primary"},
                   {"id": "st-head-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                  {"id": "st-head-eye", "kind": "icon", "name": "eye", "width": 14, "height": 14, "fill": "$text-tertiary"},
                   {
                     "id": "st-head-close",
                     "kind": "frame",
-                    "width": 26,
-                    "height": 26,
+                    "width": 28,
+                    "height": 28,
                     "justifyContent": "center",
                     "alignItems": "center",
-                    "cornerRadius": 6,
+                    "cornerRadius": 8,
                     "children": [
-                    {"id": "st-head-close-ic", "kind": "icon", "name": "x", "width": 14, "height": 14, "fill": "$text-secondary"}
+                    {"id": "st-head-close-ic", "kind": "icon", "name": "x", "width": 16, "height": 16, "fill": "$text-secondary"}
                   ]}
                 ]},
                 {
@@ -11411,20 +11417,19 @@
                 "width": "fill_container",
                 "height": "fill_container",
                 "children": [
-                {"id": "sk-head", "kind": "frame", "width": "fill_container", "alignItems": "center", "children": [
+                {"id": "sk-head", "kind": "frame", "width": "fill_container", "height": 30, "alignItems": "center", "children": [
                   {"id": "sk-head-t", "kind": "text", "text": "快捷键", "fontSize": "$text-lg", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$text-primary"},
                   {"id": "sk-head-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                  {"id": "sk-head-eye", "kind": "icon", "name": "eye", "width": 14, "height": 14, "fill": "$text-tertiary"},
                   {
                     "id": "sk-head-close",
                     "kind": "frame",
-                    "width": 26,
-                    "height": 26,
+                    "width": 28,
+                    "height": 28,
                     "justifyContent": "center",
                     "alignItems": "center",
-                    "cornerRadius": 6,
+                    "cornerRadius": 8,
                     "children": [
-                    {"id": "sk-head-close-ic", "kind": "icon", "name": "x", "width": 14, "height": 14, "fill": "$text-secondary"}
+                    {"id": "sk-head-close-ic", "kind": "icon", "name": "x", "width": 16, "height": 16, "fill": "$text-secondary"}
                   ]}
                 ]},
                 {
@@ -11754,20 +11759,19 @@
                 "width": "fill_container",
                 "height": "fill_container",
                 "children": [
-                {"id": "ss-head", "kind": "frame", "width": "fill_container", "alignItems": "center", "children": [
+                {"id": "ss-head", "kind": "frame", "width": "fill_container", "height": 30, "alignItems": "center", "children": [
                   {"id": "ss-head-t", "kind": "text", "text": "会话", "fontSize": "$text-lg", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$text-primary"},
                   {"id": "ss-head-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                  {"id": "ss-head-eye", "kind": "icon", "name": "eye", "width": 14, "height": 14, "fill": "$text-tertiary"},
                   {
                     "id": "ss-head-close",
                     "kind": "frame",
-                    "width": 26,
-                    "height": 26,
+                    "width": 28,
+                    "height": 28,
                     "justifyContent": "center",
                     "alignItems": "center",
-                    "cornerRadius": 6,
+                    "cornerRadius": 8,
                     "children": [
-                    {"id": "ss-head-close-ic", "kind": "icon", "name": "x", "width": 14, "height": 14, "fill": "$text-secondary"}
+                    {"id": "ss-head-close-ic", "kind": "icon", "name": "x", "width": 16, "height": 16, "fill": "$text-secondary"}
                   ]}
                 ]},
                 {
@@ -12055,20 +12059,19 @@
                 "width": "fill_container",
                 "height": "fill_container",
                 "children": [
-                {"id": "sa-head", "kind": "frame", "width": "fill_container", "alignItems": "center", "children": [
+                {"id": "sa-head", "kind": "frame", "width": "fill_container", "height": 30, "alignItems": "center", "children": [
                   {"id": "sa-head-t", "kind": "text", "text": "关于", "fontSize": "$text-lg", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$text-primary"},
                   {"id": "sa-head-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                  {"id": "sa-head-eye", "kind": "icon", "name": "eye", "width": 14, "height": 14, "fill": "$text-tertiary"},
                   {
                     "id": "sa-head-close",
                     "kind": "frame",
-                    "width": 26,
-                    "height": 26,
+                    "width": 28,
+                    "height": 28,
                     "justifyContent": "center",
                     "alignItems": "center",
-                    "cornerRadius": 6,
+                    "cornerRadius": 8,
                     "children": [
-                    {"id": "sa-head-close-ic", "kind": "icon", "name": "x", "width": 14, "height": 14, "fill": "$text-secondary"}
+                    {"id": "sa-head-close-ic", "kind": "icon", "name": "x", "width": 16, "height": 16, "fill": "$text-secondary"}
                   ]}
                 ]},
                 {
