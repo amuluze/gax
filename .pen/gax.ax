@@ -166,28 +166,28 @@
     "term-bg": {
       "$type": "color",
       "$value": {
-        "light": "#0A0A09",
+        "light": "#EEEDE8",
         "dark": "#0A0A09"
       }
     },
     "term-text": {
       "$type": "color",
       "$value": {
-        "light": "#F2F1EC",
+        "light": "#24231F",
         "dark": "#F2F1EC"
       }
     },
     "term-dim": {
       "$type": "color",
       "$value": {
-        "light": "#9B998F",
+        "light": "#69665E",
         "dark": "#9B998F"
       }
     },
     "term-green": {
       "$type": "color",
       "$value": {
-        "light": "#3FB27F",
+        "light": "#257048",
         "dark": "#3FB27F"
       }
     },
