@@ -13,7 +13,7 @@ axiom 的 Go + Viva 重写：单二进制桌面 Agent 应用（GPU 自绘，无 
 | 审批与沙箱 | `write` / `bash` / `apply_changes` 逐次审批（窗口弹窗；headless 走终端 `y/N`），`-allow-all` 自动批准且沙箱仍保留；`bash` 在 macOS seatbelt 内执行，沙箱不可用即拒绝执行、不回退宿主直跑 |
 | 持久化与恢复 | SQLite（`~/.gax/gax.db`）+ 大结果外置 Artifact（>256 KiB 留 SHA-256 引用）；`-resume` 恢复最近会话，manifest / 检查点哈希漂移即拒绝 |
 | 上下文 | token + 字节双预算压缩、结构化检查点、中断工具幂等重放、分支 / 重试 |
-| 三态 rail | 终端（login shell，PTY）/ SSH（系统 `ssh` ControlMaster + 主机注册表）/ 浏览器（外部 Chromium + CDP 截屏帧）/ 画布（`.ax` 设计稿位图 + PNG 导出） |
+| 四态 rail | 终端（login shell，PTY）/ 主机（SSH，系统 `ssh` ControlMaster + 主机注册表）/ 浏览器（外部 Chromium + CDP 截屏帧）/ 画布（`.ax` 设计稿位图 + PNG 导出） |
 | Provider | openai-compatible / openai-responses / anthropic 三种 SSE 格式 + 确定性 demo transport；429 / 5xx 退避重试（流首事件前可重放） |
 | 界面 | 会话树、⌘K 命令面板、设置（provider profiles）、headless Driver 测试 |
 
@@ -43,7 +43,7 @@ flowchart LR
 - **macOS**：`internal/sandbox` 全部文件带 `//go:build darwin`，`GOOS=linux go build ./...` 实测失败——当前只能在 macOS 上构建与运行。
 - **Go 1.26**：`go.mod` 为 `go 1.26.0`，`GOTOOLCHAIN=auto` 自动拉取。
 - **API key**（非 demo 模式必需）：只从环境变量读，不落盘、不进界面。`-api-key-env` 指定的变量优先，否则按 `GAX_API_KEY` → `OPENAI_API_KEY` → `ANTHROPIC_API_KEY` → `ZHIPU_API_KEY` → `DEEPSEEK_API_KEY` → `MOONSHOT_API_KEY` → `GEMINI_API_KEY` 取第一个非空值。
-- **可选**：浏览器 rail 需要本机 Chromium 系浏览器（`GAX_BROWSER` 可指定路径；指向不存在的文件即报错，不静默回退）；SSH rail 需要系统 `ssh` 与可达主机。
+- **可选**：浏览器 rail 需要本机 Chromium 系浏览器（`GAX_BROWSER` 可指定路径；指向不存在的文件即报错，不静默回退）；主机 rail（SSH）需要系统 `ssh` 与可达主机。
 
 ### 最小冒烟（无网络、无 key）
 
@@ -90,7 +90,7 @@ go test ./...             # lived 用例（PTY / SSH / 浏览器 / seatbelt / �
 - **仅 macOS**：见前置条件；非 macOS 既不能构建，也没有沙箱降级路径。
 - **浏览器 rail 无输入透传**：只显示 CDP screencast 帧，点击 / 滚轮 / 键盘未接（上游阻塞项：[docs/upstream-viva-pointer.md](docs/upstream-viva-pointer.md)）。
 - **画布渲染保真有限**：不渲染 `stroke` / `shadow` / `clip` / `textAlign`，`ellipse` / `icon` 为占位，不展开 symbol，内嵌字体子集缺 19 个字（[docs/design-gaps.md](docs/design-gaps.md) DG-20 / DG-21 / DG-22）。视觉验收以 `DESIGN.md` 文字规格为准，不用画布导出判定形状。
-- **设计稿「拟定」页未确认**：设置各分类、SSH 主机弹窗、服务商列表的行与文案未经确认，不得实现（DG-23）。
+- **设计稿「拟定」内容未确认**：设置各分类、SSH 主机列表与表单、服务商列表的行与文案，以及新会话快速开始行的文案未经确认，不得实现（DG-23）。
 - **审批与沙箱的界面呈现未裁决**：设计与稿件自 2026-12-23 起不再呈现审批，实现仍有审批弹窗与文案（DG-11 / DG-14）。
 - **未实现**：SFTP 目录浏览、快捷键全集、窗口布局持久化、openai-responses 的 reasoning / cache_control 深参数（[重写方案 §8 遗留项](docs/plans/001-mvp-rewrite.md)）。
 - **无 CI**：G1 文档结构门禁 `./scripts/doc-check.sh` 与 G2 事实对账 `./scripts/doc-fact.sh` 已建（均含门禁自测）；G3 执行验证未建，文档变更仍需按 `DOCUMENT.md` §9 人工清单核对。
@@ -108,4 +108,4 @@ go test ./...             # lived 用例（PTY / SSH / 浏览器 / seatbelt / �
 | [docs/kite-needs.md](docs/kite-needs.md) | 向 kite 迁移的组件需求（历史快照） |
 | [docs/upstream-viva-pointer.md](docs/upstream-viva-pointer.md) | 提给 Viva 上游的指针事件路由需求 |
 | [docs/MANIFEST.json](docs/MANIFEST.json) | 文档清单（机器可读）：受管文档与内容契约、声明计数与 id 集合、G2 事实来源；G1 / G2 门禁的数据源 |
-| `.pen/gax.ax` | 设计稿（34 页，设计即代码）；画布 rail 与 PNG 导出的输入 |
+| `.pen/gax.ax` | 设计稿（38 页，设计即代码）；画布 rail 与 PNG 导出的输入 |

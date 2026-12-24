@@ -4,7 +4,7 @@ axiom 的 Go + Viva 重写（motty 技术栈，无 WebView）：单二进制桌�
 
 ## 摘要
 
-gax 由入口 `cmd/gax` 与 `internal/` 下 11 个包组成：`agent`（turn 循环）经 `provider` 调模型、经 `tool` / `sandbox` / `workspace` 执行工具、经 `store` 持久化；`ui` 用 Viva 窗口呈现 chat 流，并挂载三态 rail——终端（含 SSH）与浏览器走 `rails`，.ax 画布走 `canvas`（`DESIGN.md` §5.2）。
+gax 由入口 `cmd/gax` 与 `internal/` 下 11 个包组成：`agent`（turn 循环）经 `provider` 调模型、经 `tool` / `sandbox` / `workspace` 执行工具、经 `store` 持久化；`ui` 用 Viva 窗口呈现 chat 流，并挂载四态 rail——终端、主机（SSH）与浏览器走 `rails`，.ax 画布走 `canvas`（`DESIGN.md` §5.2）。
 
 核心链路：
 
@@ -43,7 +43,7 @@ gax 由入口 `cmd/gax` 与 `internal/` 下 11 个包组成：`agent`（turn 循
 | `internal/` | 全部实现包，职责见下方包地图 |
 | `docs/` | 实现文档：重写方案、上游需求、迁移需求清单 |
 | `scripts/` | 实测脚本（真实 API 验证，不进 CI）与文档门禁 `doc-check.sh`（G1 结构检查）、`doc-fact.sh`（G2 事实对账）；规则实现分别在 `doccheck/`、`docfact/`，共用底座 `docgate/` |
-| `.pen/` | `.ax` 设计稿：单文件 `gax.ax`（34 页，含主窗口 / 设置弹窗 / 输入窗口等，页清单见 `DESIGN.md` §5.1）；画布 rail 与 PNG 导出的输入 |
+| `.pen/` | `.ax` 设计稿：单文件 `gax.ax`（38 页，含主窗口 / 设置弹窗 / 输入窗口等，页清单见 `DESIGN.md` §5.1）；画布 rail 与 PNG 导出的输入 |
 | `.omp/skills/` | 项目级技能（本地、不入库，见 `.gitignore`） |
 | `.specs/`、`.plans/` | Task Spec / Domain Spec / Plan 目录；尚未创建，按需由技能建立 |
 
@@ -62,7 +62,7 @@ gax 由入口 `cmd/gax` 与 `internal/` 下 11 个包组成：`agent`（turn 循
 | `internal/canvas` | .ax 保序解析 + 幂等序列化（字节对拍）、flex 布局、离屏渲染 + PNG |
 | `internal/gfxutil` | 标准库 image → Viva `gfx.Bitmap` 桥接（YCbCr→RGBA、不可变位图），rail 渲染用 |
 | `internal/term` | 终端仿真引擎（Apache-2.0 移植自 motty，见 `internal/term/LICENSE.motty` / `internal/term/NOTICE.motty`） |
-| `internal/ui` | Viva 窗口：chat 流/侧栏树/三态 rail/命令面板/设置/headless Driver 测试 |
+| `internal/ui` | Viva 窗口：chat 流/侧栏树/四态 rail/命令面板/设置/headless Driver 测试 |
 
 项目约定（`DOCUMENT.md` §0.3 的项目取值在此落笔）：
 
