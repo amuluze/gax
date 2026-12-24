@@ -248,7 +248,7 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
 
 ### 5.1 页面地图
 
-分组按界面面划分，稿内页序即下表行序：`session`（会话主窗口的状态流）→ `rail`（右侧 rail 的四种内容）→ `overlay`（命令面板与弹窗）→ `breakpoint`（窗口尺寸断点）→ `settings`（设置弹窗）。
+分组按界面面划分，稿内页序即下表行序：`session`（会话主窗口的状态流）→ `rail`（终端 / 浏览器 / 画布三种单态 rail）→ `hosts`（主机 rail：会话、列表、连接生命周期、表单、空态与错误态）→ `overlay`（命令面板与弹窗）→ `breakpoint`（窗口尺寸断点）→ `settings`（设置弹窗壳与其余分类）→ `settings-model`（设置 · 模型）。
 
 | 分组 | 页 | 稿页 id · 视口 | 用途 | 稿 |
 |------|----|----------------|------|----|
@@ -259,37 +259,37 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
 | session | 会话 · 已停止 | `pg-stopped` · 1180×780 | 用户停止后的消息列：工具卡序列 + 末行「已停止」空心环 | 有 |
 | session | 会话 · 运行失败 | `pg-failed` · 1180×780 | 展开的失败工具卡 + 错误卡 + 状态条摘要（错误态） | 有 |
 | rail | 会话 · 终端 rail | `pg-rail` · 1180×780 | 右侧 rail 卡片 + 收窄的消息列 | 有 |
-| rail | 会话 · 主机 rail | `pg-ssh` · 1180×780 | 主机 rail（与终端 rail 互斥）：工具行只有当前主机按钮，内容区是已连接的 SSH 会话 | 有 |
-| rail | 会话 · 主机 rail · 主机列表 | `pg-ssh-hosts` · 1180×780 | 点当前主机按钮：内容区换成已保存主机列表（名称 + 连接说明 +「使用中」chip + 编辑 / 删除）+ 添加主机 | 有（拟定） |
-| rail | 会话 · 主机 rail · 连接中 | `pg-ssh-connecting` · 1180×780 | 点了主机行：目标行 chip「连接中」、该行编辑 / 删除禁用，主机位「连接中…」，脚注「正在连接 backup…」 | 有（拟定） |
-| rail | 会话 · 主机 rail · 连接失败 | `pg-ssh-connect-failed` · 1180×780 | 目标行 chip「连接失败」，主机位「未连接」，脚注给 ssh 报错原文（`diff-red`），点行重试 | 有（拟定） |
-| rail | 会话 · 主机 rail · 会话已退出 | `pg-ssh-exited` · 1180×780 | 会话结束回到主机列表：退出的那台 chip「已退出」，主机位「未连接」，脚注给退出码 | 有（拟定） |
-| rail | 会话 · 主机 rail · 添加主机 | `pg-ssh-host-form` · 1180×780 | 内容区的添加 / 编辑主机表单 | 有（拟定） |
-| rail | 会话 · 主机 rail · 没有主机 | `pg-ssh-empty` · 1180×780 | 主机 rail 打开但没有已保存的主机：主机位禁用占位，内容区空态 + 添加主机（空态） | 有（拟定） |
-| rail | 会话 · 主机 rail · 主机列表读取失败 | `pg-ssh-hosts-error` · 1180×780 | 注册表损坏：主机位禁用占位 + 错误行 + 修复指引 + 重试，添加主机禁用，列表不回退为空（错误态） | 有（拟定） |
 | rail | 会话 · 浏览器 rail | `pg-browser` · 1180×780 | 导航行 + 页面查看器 | 有 |
 | rail | 会话 · 画布 rail | `pg-canvas` · 1180×780 | 页选择 / 缩放 / 导出 + 位图 | 有 |
+| hosts | 会话 · 主机 rail | `pg-ssh` · 1180×780 | 主机 rail（与终端 rail 互斥）：工具行只有当前主机按钮，内容区是已连接的 SSH 会话 | 有 |
+| hosts | 会话 · 主机 rail · 主机列表 | `pg-ssh-hosts` · 1180×780 | 点当前主机按钮：内容区换成已保存主机列表（名称 + 连接说明 +「使用中」chip + 编辑 / 删除）+ 添加主机 | 有（拟定） |
+| hosts | 会话 · 主机 rail · 连接中 | `pg-ssh-connecting` · 1180×780 | 点了主机行：目标行 chip「连接中」、该行编辑 / 删除禁用，主机位「连接中…」，脚注「正在连接 backup…」 | 有（拟定） |
+| hosts | 会话 · 主机 rail · 连接失败 | `pg-ssh-connect-failed` · 1180×780 | 目标行 chip「连接失败」，主机位「未连接」，脚注给 ssh 报错原文（`diff-red`），点行重试 | 有（拟定） |
+| hosts | 会话 · 主机 rail · 会话已退出 | `pg-ssh-exited` · 1180×780 | 会话结束回到主机列表：退出的那台 chip「已退出」，主机位「未连接」，脚注给退出码 | 有（拟定） |
+| hosts | 会话 · 主机 rail · 添加主机 | `pg-ssh-host-form` · 1180×780 | 内容区的添加 / 编辑主机表单 | 有（拟定） |
+| hosts | 会话 · 主机 rail · 没有主机 | `pg-ssh-empty` · 1180×780 | 主机 rail 打开但没有已保存的主机：主机位禁用占位，内容区空态 + 添加主机（空态） | 有（拟定） |
+| hosts | 会话 · 主机 rail · 主机列表读取失败 | `pg-ssh-hosts-error` · 1180×780 | 注册表损坏：主机位禁用占位 + 错误行 + 修复指引 + 重试，添加主机禁用，列表不回退为空（错误态） | 有（拟定） |
 | overlay | 命令面板 | `pg-palette` · 1180×780 | ⌘K：搜索框 + 命令列表 + 键盘提示 | 有 |
 | overlay | 命令面板 · 无匹配 | `pg-palette-empty` · 1180×780 | 查询无结果 | 有 |
 | overlay | 导出 PNG 弹窗 | `pg-export` · 1180×780 | 短表单弹层（480） | 有 |
 | overlay | 确认弹窗 · 移除工作区 | `pg-confirm` · 1180×780 | 危险操作确认（400） | 有 |
-| overlay | 确认弹窗 · 移除服务商 | `pg-settings-model-remove` · 1180×780 | 危险操作确认（400） | 有（拟定） |
 | overlay | 确认弹窗 · 移除主机 | `pg-hosts-remove` · 1180×780 | 主机列表行内删除：危险操作确认（400） | 有（拟定） |
+| overlay | 确认弹窗 · 移除服务商 | `pg-settings-model-remove` · 1180×780 | 危险操作确认（400） | 有（拟定） |
 | breakpoint | 会话 · 终端 rail · 960×600 | `pg-narrow-rail` · 960×600 | 断点：侧栏折叠、rail 360 | 有 |
 | breakpoint | 会话 · 侧栏折叠 · 800×600 | `pg-min` · 800×600 | 最小支持窗口 | 有 |
 | settings | 设置 · 常规（暗） | `pg-settings` · 1180×780 | 设置弹窗壳 + 常规页 | 有 |
 | settings | 设置 · 常规（亮） | `pg-settings-light` · 1180×780 | 亮色对等校验 | 有 |
-| settings | 设置 · 模型 | `pg-settings-model` · 1180×780 | 已添加服务商的列表卡：每行 = 名称 + 模型数 + 行内操作 + 启用开关，说明行「接口类型 · Endpoint」+ 密钥状态 chip；展开的行下接密钥行与模型表，添加模型表单收起 | 有（拟定） |
-| settings | 设置 · 模型 · 空列表 | `pg-settings-model-empty` · 1180×780 | 没有服务商：一句因果，入口是头行的「添加服务商」（空态） | 有（拟定） |
-| settings | 设置 · 模型 · 服务商还没有模型 | `pg-settings-model-nomodels` · 1180×780 | 刚添加、还没有模型的服务商展开：空模型列表 + 默认展开的添加模型表单（自由输入模型 ID）（空态） | 有（拟定） |
-| settings | 设置 · 模型 · 已添加但缺密钥 | `pg-settings-model-nokey` · 1180×780 | 服务商未设置密钥：说明行 chip「未设置」+ 密钥提示；模型行尾 chip「缺密钥」，单选环禁用 | 有（拟定） |
-| settings | 设置 · 模型 · 读取失败 | `pg-settings-model-error` · 1180×780 | profiles 损坏：错误行 + 重试，添加禁用，列表不回退为空（错误态） | 有 |
-| settings | 设置 · 模型 · 添加服务商 | `pg-settings-model-add` · 1180×780 | 添加服务商弹窗（480）：服务商预设下拉 + 名称 / 接口类型 / Endpoint / 密钥环境变量 | 有（拟定） |
-| settings | 设置 · 模型 · 添加服务商 · 预设展开 | `pg-settings-model-presets` · 1180×780 | 服务商下拉展开：自定义 + 四组内建预设 | 有（拟定） |
 | settings | 设置 · 终端 | `pg-settings-terminal` · 1180×780 | 字体 / 字号 / 回滚 / Shell / 响铃 | 有（拟定） |
 | settings | 设置 · 快捷键 | `pg-settings-keys` · 1180×780 | §7.2 的快捷键表 | 有 |
 | settings | 设置 · 会话 | `pg-settings-sessions` · 1180×780 | 启动时 / 软预算提示 / 自动命名 | 有（拟定） |
 | settings | 设置 · 关于 | `pg-settings-about` · 1180×780 | 版本 / 运行环境 / 致谢 | 有（拟定） |
+| settings-model | 设置 · 模型 | `pg-settings-model` · 1180×780 | 已添加服务商的列表卡：每行 = 名称 + 模型数 + 行内操作 + 启用开关，说明行「接口类型 · Endpoint」+ 密钥状态 chip；展开的行下接密钥行与模型表，添加模型表单收起 | 有（拟定） |
+| settings-model | 设置 · 模型 · 空列表 | `pg-settings-model-empty` · 1180×780 | 没有服务商：一句因果，入口是头行的「添加服务商」（空态） | 有（拟定） |
+| settings-model | 设置 · 模型 · 服务商还没有模型 | `pg-settings-model-nomodels` · 1180×780 | 刚添加、还没有模型的服务商展开：空模型列表 + 默认展开的添加模型表单（自由输入模型 ID）（空态） | 有（拟定） |
+| settings-model | 设置 · 模型 · 已添加但缺密钥 | `pg-settings-model-nokey` · 1180×780 | 服务商未设置密钥：说明行 chip「未设置」+ 密钥提示；模型行尾 chip「缺密钥」，单选环禁用 | 有（拟定） |
+| settings-model | 设置 · 模型 · 读取失败 | `pg-settings-model-error` · 1180×780 | profiles 损坏：错误行 + 重试，添加禁用，列表不回退为空（错误态） | 有 |
+| settings-model | 设置 · 模型 · 添加服务商 | `pg-settings-model-add` · 1180×780 | 添加服务商弹窗（480）：服务商预设下拉 + 名称 / 接口类型 / Endpoint / 密钥环境变量 | 有（拟定） |
+| settings-model | 设置 · 模型 · 添加服务商 · 预设展开 | `pg-settings-model-presets` · 1180×780 | 服务商下拉展开：自定义 + 四组内建预设 | 有（拟定） |
 
 「拟定」= 稿已画、行与文案未经确认（`docs/design-gaps.md` DG-23），未确认前不得实现。稿内其余页面按 token 双主题取值，用 `-export-theme light` 即得亮色版，不逐页另画。
 
@@ -309,7 +309,7 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
 | 区域 | 固定顺序（自上而下 / 自左而右） |
 |------|--------------------------------|
 | 标题栏（高 44，横向内边距 16，gap 10，底 `bg-sidebar`，下方无线） | ① 红绿灯 ×3（12px，间距 8；平台原生） ② 侧栏开关 28×28（`panel-left` 16） ③ 会话标签页（有活动会话时）：`bg-card` r8，内边距 6/10，gap 8 = 标题 `text-md`/500 + 状态点 7 + `x` 12 ④ 新建 28×28（`plus`） ⑤ 弹性空隙 ⑥ rail 组（间距 4）：终端 / 主机 / 浏览器 / 画布 28×28，关闭时图标 `text-secondary`（无会话时 `text-tertiary`），激活时 `bg-active` 底 + `accent` 图标；主机按钮（`server` 16）切换主机 rail（§5.3），与终端 rail 互斥，打开期间为激活态；画布项仅在启用 `-ax` 时出现 ⑦ 搜索、帮助、主题、设置各 28×28，图标 `text-secondary` |
-| 侧栏（宽 264，纵向 gap 4，内边距 0 / 12 / 12 / 12，底 `bg-sidebar`） | ① 品牌行：色标 18×18 `accent` r6 +「gax」`text-2xl`/700 ② 新会话行 r8：`square-pen` 14 +「新会话」`text-md`/500 +「⌘⇧N」`text-xs`；新会话视图下 `accent-soft` 底 + `accent`，否则无底、图标 `text-secondary` ③ 分组标签「工作区」`text-xs`/600 `text-tertiary` ④ 工作区行 r8：`folder` 15 + 名称 `text-md`/500 + 分支 `font-mono` `text-sm` `text-tertiary` + `message-square-plus` 13 + `trash` 13（常显 `text-tertiary`） ⑤ 会话列表（滚动，gap 2）：会话行 r8，内边距 7 / 8 / 7 / 12，全部同一左边距；分支与重试子会话只靠文字 `text-tertiary` 区分，不缩进；「显示更早会话（N）」`text-sm` `text-tertiary` ⑥ 弹性空隙 ⑦ 1px `border-subtle` ⑧ 版本块：「gax 0.1.0」`font-mono` `text-xs`/500 `text-secondary`；「go1.26 · darwin/arm64」`font-mono` `text-2xs` `text-tertiary` |
+| 侧栏（宽 264，纵向 gap 4，内边距 0 / 12 / 12 / 12，底 `bg-sidebar`） | ① 品牌行：色标 18×18 `accent` r6 +「gax」`text-2xl`/700 ② 新会话行 r8：`square-pen` 14 +「新会话」`text-md`/500 +「⌘⇧N」`text-xs`；新会话视图下 `accent-soft` 底 + `accent`，否则无底、图标 `text-secondary` ③ 分组标签「工作区」`text-xs`/600 `text-tertiary` ④ 工作区行 r8：`folder` 15 + 名称 `text-md`/500 + 分支 `font-mono` `text-sm` `text-tertiary` + `message-square-plus` 13 + `trash` 13（常显 `text-tertiary`） ⑤ 会话列表（滚动，gap 2）：会话行 r8，内边距 7 / 8 / 7 / 12，全部同一左边距；分支与重试子会话只靠文字 `text-tertiary` 区分，不缩进；「显示更早会话（N）」`text-sm` `text-tertiary` ⑥ 弹性空隙 ⑦ 版本块（无分割线）：「gax 0.1.0」`font-mono` `text-xs`/500 `text-secondary` |
 | 主卡片（fill，`bg-main`，r12，纵向） | ① 内容区 fill（§5.3） ② 1px `border-subtle` ③ 状态条：内边距 6 / 24，gap 12（§5.3） |
 | rail 卡片（宽 400，960–1179 时 360；`bg-main`，r12，纵向，与主卡片间距 8） | ① 头行 44：类型图标 14 `accent` + 名称 `text-md`/500 + 说明 chip（主机没有）+ 弹性 + 关闭 28×28 ② 1px 线 ③ 工具行（内边距 8 / 12，控件高 28；只有主机 rail 有：当前主机按钮（点击把内容区从会话换成主机列表）；终端 rail 没有工具行，浏览器与画布见 §5.3）+ 1px 线 ④ 内容区 fill ⑤ 1px 线 ⑥ 脚注：内边距 6 / 12，状态 `text-xs` `text-tertiary` + 弹性 + 快捷键提示（只有终端 rail 有「⌘T」） |
 
@@ -380,7 +380,7 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
 
 宽度阶梯只有 400 / 480 / 620 / 760 四档，由内容形态决定（确认：移除工作区、移除服务商、移除主机 / 短表单：导出 PNG 与添加服务商 / 列表：命令面板 / 双栏设置），禁止按页另起宽度。遮罩一律 `scrim`；所有弹层 Esc 关闭，无强制流程。
 
-**设置弹窗**。导航列（`bg-sidebar`，内边距 14 / 10 / 10 / 10）：品牌行（色标 18 +「设置」`text-lg`/600）→ 搜索框（`bg-card` r8，`search` 14 + 占位）→ 分组「应用」（常规 / 模型 / 终端 / 快捷键）与「系统」（会话 / 关于）：分组标签 `text-xs`/600 `text-tertiary`，行高约 30（内边距 7 / 10，gap 10），图标 14，选中行 `bg-card` r8 + `text-primary`/500，未选中图标 `text-tertiary`、文字 `text-secondary` → 弹性 → 底部「v0.1.0」+ `file-braces` 12 +「settings.json」（`font-mono` `text-xs` `text-tertiary`）。内容区：头行（高 30：分类名 `text-lg`/600 + 弹性 + 关闭 28×28）→ 分组卡（`bg-card` r10，内边距 14 / 16：卡标题 `text-md`/600 → 行，行间 1px 线）。行 = 标签块（标题 `text-md`/500 + 说明 `text-xs` `text-tertiary`，行高 1.4，gap 2）+ 控件（宽 180），纵向内边距 10，gap 16。设置以搜索框过滤导航与行；「模型」分类不用分组卡，头行的主按钮插在弹性空隙与关闭之间（间距 12），内容区是下文的单张服务商列表卡。主机不在设置里，走主机 rail 的主机列表（§5.3 与下文「主机列表」）。
+**设置弹窗**。导航列（`bg-sidebar`，内边距 14 / 10 / 10 / 10）：品牌行（色标 18 +「设置」`text-lg`/600）→ 搜索框（`bg-card` r8，`search` 14 + 占位）→ 分组「应用」（常规 / 模型 / 终端 / 快捷键）与「系统」（会话 / 关于）：分组标签 `text-xs`/600 `text-tertiary`，行高约 30（内边距 7 / 10，gap 10），图标 14，选中行 `bg-card` r8 + `text-primary`/500，未选中图标 `text-tertiary`、文字 `text-secondary` → 弹性 → 底部「v0.1.0」+ `file-braces` 12 +「settings.json」（`font-mono` `text-xs` `text-tertiary`）。内容区：头行（高 30：分类名 `text-lg`/600 + 弹性 + 关闭 28×28）→ 分组卡（`bg-card` r10，内边距 14 / 16：卡标题 `text-md`/600 → 行，行间 1px 线）。行 = 标签块（标题 `text-md`/500 + 说明 `text-xs` `text-tertiary`，行高 1.4，gap 2）+ 控件（宽 180），纵向内边距 10，gap 16。单卡分类（终端 / 快捷键 / 会话）的卡不重复分类名作标题，行从卡顶直接开始。设置以搜索框过滤导航与行；「模型」分类不用分组卡，头行的主按钮插在弹性空隙与关闭之间（间距 12），内容区是下文的单张服务商列表卡。主机不在设置里，走主机 rail 的主机列表（§5.3 与下文「主机列表」）。
 
 **命令面板**。打开即聚焦搜索框（占位「输入命令名…」；有词时文字 `text-primary` + `accent` 光标）；行为「名称 `text-md` + 弹性 + 快捷键提示 `text-xs` `text-tertiary`」，行距 34，选中行 `bg-input` r8；底部键盘提示行「↑ ↓ 移动」「Enter 执行」「Esc 关闭」（gap 12，内边距 8 / 12）；↑ ↓ 移动、Enter 执行、Esc 关闭；无匹配时列表位一行居中「没有匹配的命令」（稿 `pg-palette`、`pg-palette-empty`）。rail 同一时间只开一个，命令集随状态增减：未开 rail = 新会话 ⌘⇧N / 打开终端 rail ⌘T / 打开主机 rail / 打开浏览器 rail / 打开画布 rail / 分支选中会话 / 重试选中会话；开着某 rail 时该行变为「关闭 <rail> rail」；画布 rail 打开时追加「导出当前页 PNG」。
 
@@ -402,10 +402,10 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
   - 说明行（左缩进 21 = 展开箭头宽 + 间距，下内边距 10，gap 8）= 接口类型（`text-xs` `text-tertiary`）+「·」+ Endpoint（`font-mono` `text-xs` `text-tertiary`，定宽 280 换行）+ 弹性 + 密钥状态 chip（已设置 / 未设置 / 无需密钥，配色见 §5.5）。接口类型取 `apiFormat` 的显示名：Anthropic / OpenAI Responses / OpenAI 兼容。状态全称放在这一行：列表只列用户添加过的服务商，不会再出现整列「未设置」的噪音。
   - 展开部分（左缩进 21）：1px 线 → 密钥行 → 模型表 → 添加模型表单。
   1. 密钥行（上内边距 10）=「API 密钥」`text-xs`/600 `text-tertiary`（宽 56）+ 变量名（`font-mono` `text-xs` `text-secondary`）+ 弹性 +「从环境变量读取」`text-xs` `text-tertiary`；未设置时下方一行提示：`triangle-exclamation-point` 13 `warn` +「设置这个环境变量后重启 gax，模型才可用。」（`text-xs` `text-secondary`，定宽 290 换行）；变量名就在上一行，提示里不再重复。无需密钥的服务商没有密钥行（稿 `pg-settings-model` 的 Ollama 行）。说明行的「未设置」chip 用中性配色：`warn` 文字在 `bg-main` 上不达标（`docs/design-gaps.md` §2）。
-  2. 模型表（上内边距 10）。表头行 =「模型」`text-xs`/600 `text-tertiary` + 弹性 +「添加模型」次级按钮（带 `plus` 13）。列头 =「默认」（宽 22，压在单选环上方，说明单选环的用途）/「模型」/「上下文」（宽 40，右对齐）/「输出上限」（宽 44，右对齐），`text-2xs` `text-tertiary`。模型行单行（内边距 8 / 0，行间不画线，gap 8）= 单选环 14（默认模型，跨服务商单选）+ 模型名 `text-md`/500（定宽 120，超出换行）+ 模型 ID（`font-mono` `text-xs` `text-tertiary`，定宽 180，超出换行）+ 上下文（`text-secondary`）与输出上限（`text-tertiary`）（`font-mono` `text-xs`，右对齐）+ 删除图标按钮 28。内容宽从 348 放到 520 后，25–30 个字符的真实 ID（`claude-3-5-sonnet-20241022`）与名称、数值列同排仍留在卡内，所以不再独占一行。已保存但密钥未设置的模型：数值列与删除之间加 chip「缺密钥」（`warn-soft` + `warn`，此时 ID 列宽 126），单选环禁用（稿 `pg-settings-model-nokey`）。空态（稿 `pg-settings-model-nomodels`）：列表位「还没有添加 <服务商> 模型」`text-md`/500 +「在下面填入模型 ID 并点「添加」，它会出现在这里。」`text-xs` `text-tertiary`（定宽 300），其下 1px 线接默认展开的添加模型表单。
-  3. 添加模型表单（默认收起；点「添加模型」展开；当前服务商没有模型时默认展开，稿 `pg-settings-model-nomodels`）。展开后接在模型表下（1px 线，上内边距 10，gap 8）：字段「模型」→ 按钮行（弹性 + 取消 → 添加）。「模型」标签行右侧带输入提示：服务商在模型目录内「选择或输入模型 ID」，其余「填入供应商文档里的模型 ID」。模型控件：服务商在模型目录内时为整行下拉（占位「选择模型」，展开后是与列头同形的目录表：模型 / 上下文 / 输出上限）；否则为自由输入（占位「模型 ID」）。稿内画的是自由输入这一种；下拉只在规范里，不单设稿页。
+  2. 模型表（上内边距 10）。表头行 =「模型」`text-xs`/600 `text-tertiary` + 弹性 +「添加模型」次级按钮（带 `plus` 13；表单展开时改「收起」、无图标）。列头 =「默认」（宽 22，压在单选环上方，说明单选环的用途）/「模型」/「上下文」（宽 40，右对齐）/「输出上限」（宽 44，右对齐），`text-2xs` `text-tertiary`。模型行单行（内边距 8 / 0，行间不画线，gap 8）= 单选环 14（默认模型，跨服务商单选）+ 模型名 `text-md`/500（定宽 120，超出换行）+ 模型 ID（`font-mono` `text-xs` `text-tertiary`，定宽 180，超出换行）+ 上下文（`text-secondary`）与输出上限（`text-tertiary`）（`font-mono` `text-xs`，右对齐）+ 删除图标按钮 28。内容宽从 348 放到 520 后，25–30 个字符的真实 ID（`claude-3-5-sonnet-20241022`）与名称、数值列同排仍留在卡内，所以不再独占一行。已保存但密钥未设置的模型：数值列与删除之间加 chip「缺密钥」（`warn-soft` + `warn`，此时 ID 列宽 126），单选环禁用（稿 `pg-settings-model-nokey`）。空态（稿 `pg-settings-model-nomodels`）：列表位「还没有添加 <服务商> 模型」`text-md`/500 +「在下面填入模型 ID 并点「添加」，它会出现在这里。」`text-xs` `text-tertiary`（定宽 300），其下 1px 线接默认展开的添加模型表单。
+  3. 添加模型表单（默认收起；点「添加模型」展开，展开时该按钮改「收起」；当前服务商没有模型时默认展开，稿 `pg-settings-model-nomodels`）。展开后接在模型表下（1px 线，上内边距 10，gap 8）：字段「模型」→ 按钮行（弹性 + 取消 → 添加）。「模型」标签行右侧带输入提示：服务商在模型目录内「选择或输入模型 ID」，其余「填入供应商文档里的模型 ID」。模型控件：服务商在模型目录内时为整行下拉（占位「选择模型」，展开后是与列头同形的目录表：模型 / 上下文 / 输出上限）；否则为自由输入（占位「模型 ID」）。稿内画的是自由输入这一种；下拉只在规范里，不单设稿页。
 - 行内操作的状态。测试连接：点后说明行的 chip 位换成「正在测试…」，结果为 chip「连接正常」（`success-soft` + `diff-green`）或「连接失败」（`danger-soft` + `diff-red`），失败时下一行放原因（`text-xs` `text-secondary`）；密钥未设置时不发请求，直接显示「未设置密钥」。启用开关：关闭后该服务商的模型不出现在输入窗口的模型列表里，也不能设为默认；它名下有默认模型时，默认改到第一个启用服务商的第一个模型（稿 `pg-settings-model` 的 Ollama 行画的是关闭态）。编辑：打开「添加服务商」弹窗的编辑视图。删除：弹确认（400），标题「移除服务商「<名称>」？」，说明「只从 gax 移除 <名称> 和它的 N 个模型，不影响服务商那边的账号。移除后这些模型不再出现在模型列表里；默认模型在它名下时要重新选一个。之后要用，重新添加服务商即可。」，取消 → 危险按钮「移除服务商」（稿 `pg-settings-model-remove`）。测试连接的进行与结果两态只在规范里，不单设稿页。
-- 空列表（稿 `pg-settings-model-empty`）：卡内两行「还没有添加服务商」`text-md`/500 +「点「添加服务商」选一个内建服务商，或者填一个自定义地址；添加后在这里管理它的模型。」（`text-xs` `text-tertiary`，定宽 440），入口是头行的主按钮。
+- 空列表（稿 `pg-settings-model-empty`）：卡内两行「还没有添加服务商」`text-md`/500 +「点「添加服务商」选一个内建服务商，或填自定义地址；添加后在这里管理它的模型。」（`text-xs` `text-tertiary`，定宽 440），入口是头行的主按钮。
 - 「添加服务商」弹窗（宽 480，稿 `pg-settings-model-add`；编辑视图标题「编辑服务商」、预设下拉锁定、按钮「保存」）：标题行（`text-lg`/600 + 弹性 + 关闭 28×28）→ 一句说明「密钥不在这里填写，只填读取它的环境变量名。」（`text-xs` `text-secondary`，定宽 440）→ 字段卡（`bg-card` r10，内边距 14 / 16，gap 12）：服务商（整行下拉，默认「自定义」，标签行右侧提示「内建服务商会预填下面的字段」）→ 名称（占位「我的服务商」）→ 接口类型（下拉：OpenAI 兼容 / Anthropic）→ Endpoint（占位「填服务商文档里的 API 地址」；选了预设则预填，自定义必填）→ 密钥环境变量（`font-mono`，如 `OPENAI_API_KEY`；输入框下一行说明「密钥从这个环境变量读取，不保存到 gax。」）→ 取消 → 添加。
 - 预设下拉展开（稿 `pg-settings-model-presets`）：列表接在「服务商」字段下方、盖住下面的字段；选中项 `bg-input` r8 + `text-primary`/500。列表 = 自定义 + 官方 API（Anthropic / OpenAI / Google Gemini / DeepSeek / 智谱 GLM / Kimi / MiniMax）/ 网关（OpenCode Go / Command Code / OrcaRouter）/ 本地（Ollama）/ 离线（Demo）；分组标签 `text-xs`/600 `text-tertiary`（放在内边距 6 / 10 / 0 / 10 的外框里；gax 画布不计入 text 节点的 padding），预设行高约 29（内边距 5 / 10，r8），`text-md` `text-secondary`。选预设即预填名称、接口类型、Endpoint 与密钥环境变量，四项都仍可改。稿内把列表画在字段卡内、与字段同宽，不画浮层。
 
@@ -439,7 +439,7 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
 | 变体 | 底 | 字 | 几何 | 用途 |
 |------|----|----|------|------|
 | 主 | `accent`（hover `accent-hover`） | `text-inverse` `text-sm`/500 | 内边距 6 / 14，r8 | 保存、导出、添加主机与添加服务商（带 `plus` 13 `text-inverse`）、添加（添加模型表单、添加服务商弹窗） |
-| 次级 | `bg-input` | `text-primary` `text-sm`/400 | 内边距 6 / 14，r8 | 管理（N）、重试、导出 PNG、添加模型（带 `plus` 13 `text-primary`；展开或收起卡内的添加模型表单） |
+| 次级 | `bg-input` | `text-primary` `text-sm`/400 | 内边距 6 / 14，r8 | 管理（N）、重试、导出 PNG、添加模型（带 `plus` 13 `text-primary`；展开或收起卡内的添加模型表单，展开时改「收起」并去掉 `plus`） |
 | 禁用 | `bg-input` | `text-tertiary` `text-sm`/400 | 内边距 6 / 14，r8 | 读取失败时的添加服务商、添加主机 |
 | 幽灵 | 透明 | `text-secondary` | — | 弹窗的关闭文字按钮 |
 | 图标 | 透明 → hover `bg-hover` | 图标 16 `text-secondary` | 28×28，r8 | 标题栏、rail 头行 |
@@ -472,7 +472,7 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
 | 命令块 / 输出块 | `bg-input` r8，内边距 8 / 10，`font-mono` `text-xs` | 超 16 行块内滚动 |
 | 发送 / 停止按钮 | 30 圆 | 发送 `accent` + `arrow-up`（无输入时弱化为 `accent-soft` 底 + `accent` 图标）· 停止 `accent` + `square` |
 | 上下文条 | 2px 轨道 `bg-input` r1 + 填充 r1 | `accent` / `warn` / `diff-red` |
-| 分段控件 | 轨道 `bg-input` r8，内边距 2，gap 2；选中段 `bg-card` r6，内边距 4 / 10，`text-xs`/500 | 2 段 |
+| 分段控件 | 轨道 `bg-input` r8，内边距 2，gap 2；选中段 `bg-card` r6，内边距 4 / 10，`text-xs`/500；未选中段 `text-secondary` | 2 段 |
 | 开关 | 36×20，r10，内边距 2；旋钮 16 | 开 = `accent` 轨 + `text-inverse` 旋钮在右 · 关 = `bg-input` 轨 + `text-secondary` 旋钮在左（轨道与卡面只有 1.17:1，状态靠旋钮位置分辨） · 禁用 |
 | 下拉 / 值框 | `bg-input` r6，内边距 6 / 10，宽 180（模型下拉、添加服务商弹窗的服务商与接口类型下拉整行），`text-md` + `chevron-down` 13（展开后 `chevron-up`） | 默认 · 展开 · 禁用；模型下拉展开后为目录表（模型 / 上下文 / 输出上限），预设下拉展开后为分组列表（§5.4） |
 | 搜索框 | `bg-card` r8，内边距 6 / 10，gap 8，图标 14 | 空（占位 `text-tertiary`）· 有词 |
@@ -537,7 +537,7 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
 | 添加模型表单 | 模型；占位「选择模型」「模型 ID」；取消 / 添加 |
 | 服务商行 | 添加服务商；模型数「N 个模型」；接口类型 Anthropic / OpenAI Responses / OpenAI 兼容；行内操作的提示「测试连接」「编辑」「删除」 |
 | 测试连接 | 正在测试… / 连接正常 / 连接失败：<原因>；密钥未设置时显示「未设置密钥」 |
-| 空服务商列表 | 还没有添加服务商 / 点「添加服务商」选一个内建服务商，或者填一个自定义地址；添加后在这里管理它的模型。 |
+| 空服务商列表 | 还没有添加服务商 / 点「添加服务商」选一个内建服务商，或填自定义地址；添加后在这里管理它的模型。 |
 | 添加服务商弹窗 | 添加服务商 / 编辑服务商；说明「密钥不在这里填写，只填读取它的环境变量名。」；字段：服务商（提示「内建服务商会预填下面的字段」）/ 名称（占位「我的服务商」）/ 接口类型（OpenAI 兼容 / Anthropic）/ Endpoint（占位「填服务商文档里的 API 地址」）/ 密钥环境变量（说明「密钥从这个环境变量读取，不保存到 gax。」）；取消 / 添加 / 保存 |
 | 移除服务商确认 | 标题「移除服务商「<名称>」？」；说明「只从 gax 移除 <名称> 和它的 N 个模型，不影响服务商那边的账号。移除后这些模型不再出现在模型列表里；默认模型在它名下时要重新选一个。之后要用，重新添加服务商即可。」；取消 / 移除服务商 |
 | 主机列表 | 主机行 chip「使用中」；行内操作的提示「编辑」「删除」；按钮「添加主机」；脚注「连接走系统 ssh」 |
@@ -581,7 +581,7 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
 
 改稿 → 回写本文件 → 实现对齐 → 视觉验收 → 行为有变则同步行为契约与实现文档。
 
-新增页面：落在既有分组（`session` / `rail` / `overlay` / `breakpoint` / `settings`，见 §5.1）；复用 §4 token 与 §5.5 组件几何；补齐空 / 加载 / 错误三态；在 §5.1 登记。实现侧：语义色、状态色、间距档、圆角与正文字号必须取 §4 token，组件库主题由 token 表映射得出，不在组件上写死颜色；改弹层、表单、状态 chip 时回到 §5.4、§5.5 对照。
+新增页面：落在既有分组（`session` / `rail` / `hosts` / `overlay` / `breakpoint` / `settings` / `settings-model`，见 §5.1）；复用 §4 token 与 §5.5 组件几何；补齐空 / 加载 / 错误三态；在 §5.1 登记。实现侧：语义色、状态色、间距档、圆角与正文字号必须取 §4 token，组件库主题由 token 表映射得出，不在组件上写死颜色；改弹层、表单、状态 chip 时回到 §5.4、§5.5 对照。
 
 ### 8.2 视觉验收口径
 
