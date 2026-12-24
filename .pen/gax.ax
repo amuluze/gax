@@ -3426,8 +3426,8 @@
                     "gap": 0,
                     "alignItems": "center",
                     "children": [
-                      {"id": "t-term-p1", "kind": "text", "text": "gax $ ", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$term-green"},
-                      {"id": "t-term-c1", "kind": "text", "text": "go test ./internal/canvas/", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$term-text"}
+                      {"id": "t-term-p1", "kind": "text", "text": "gax $ ", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "lineHeight": 1.6, "fill": "$term-green"},
+                      {"id": "t-term-c1", "kind": "text", "text": "go test ./internal/canvas/", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "lineHeight": 1.6, "fill": "$term-text"}
                     ]
                   },
                   {"id": "t-term-l3", "kind": "text", "text": "ok      internal/canvas   0.412s", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "lineHeight": 1.6, "fill": "$term-green"},
@@ -3437,7 +3437,7 @@
                     "gap": 0,
                     "alignItems": "center",
                     "children": [
-                      {"id": "t-term-p2", "kind": "text", "text": "gax $ ", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$term-green"},
+                      {"id": "t-term-p2", "kind": "text", "text": "gax $ ", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "lineHeight": 1.6, "fill": "$term-green"},
                       {"id": "t-term-cursor", "kind": "rect", "width": 7, "height": 13, "fill": "$term-green"}
                     ]
                   }
@@ -3452,7 +3452,7 @@
                 "width": "fill_container",
                 "alignItems": "center",
                 "children": [
-                  {"id": "t-rail-status", "kind": "text", "text": "bash · 80×24 · cwd ~/Desktop/github/gax", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                  {"id": "t-rail-status", "kind": "text", "text": "bash · 80×24 · cwd ~/Desktop/github/gax", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                   {"id": "t-rail-fsp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
                   {"id": "t-rail-kbd", "kind": "text", "text": "⌘T", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
                 ]
@@ -4374,7 +4374,7 @@
               "width": "fill_container",
               "alignItems": "center",
               "children": [
-              {"id": "br-rail-status", "kind": "text", "text": "http://127.0.0.1:8765/preview", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+              {"id": "br-rail-status", "kind": "text", "text": "http://127.0.0.1:8765/preview", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
               {"id": "br-rail-fsp", "kind": "frame", "width": "fill_container", "height": 8, "children": []}
             ]}
           ]}
@@ -5043,7 +5043,7 @@
               "width": "fill_container",
               "alignItems": "center",
               "children": [
-              {"id": "cv-rail-status", "kind": "text", "text": "pg-run · 1180×780 · 适应", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+              {"id": "cv-rail-status", "kind": "text", "text": "pg-run · 1180×780 · 适应", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
               {"id": "cv-rail-fsp", "kind": "frame", "width": "fill_container", "height": 8, "children": []}
             ]}
           ]}
@@ -5585,17 +5585,17 @@
               "children": [
               {"id": "ssh-l1", "kind": "text", "text": "Last login: Tue Dec 23 08:02:11 from 10.0.0.8", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "lineHeight": 1.6, "fill": "$term-dim"},
               {"id": "ssh-l2", "kind": "frame", "gap": 0, "alignItems": "center", "children": [
-                {"id": "ssh-l2-p", "kind": "text", "text": "deploy@ci-runner$ ", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$term-green"},
-                {"id": "ssh-l2-c", "kind": "text", "text": "grep -i error /var/log/app/app.log", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$term-text"}
+                {"id": "ssh-l2-p", "kind": "text", "text": "deploy@ci-runner$ ", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "lineHeight": 1.6, "fill": "$term-green"},
+                {"id": "ssh-l2-c", "kind": "text", "text": "grep -i error /var/log/app/app.log", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "lineHeight": 1.6, "fill": "$term-text"}
               ]},
               {"id": "ssh-l3", "kind": "text", "text": "Dec 23 07:58:41 app[1821]: ERROR db query timeout", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "lineHeight": 1.6, "fill": "$term-text"},
-              {"id": "ssh-l4", "kind": "text", "text": "  stmt=metrics_flush took=30001ms", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$term-dim"},
+              {"id": "ssh-l4", "kind": "text", "text": "  stmt=metrics_flush took=30001ms", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "lineHeight": 1.6, "fill": "$term-dim"},
               {"id": "ssh-l5", "kind": "text", "text": "Dec 23 08:09:17 app[1821]: ERROR upstream reset", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "lineHeight": 1.6, "fill": "$term-text"},
-              {"id": "ssh-l6", "kind": "text", "text": "  host=10.0.0.42:5432 retries=2", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$term-dim"},
+              {"id": "ssh-l6", "kind": "text", "text": "  host=10.0.0.42:5432 retries=2", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "lineHeight": 1.6, "fill": "$term-dim"},
               {"id": "ssh-l7", "kind": "text", "text": "Dec 23 08:31:05 app[1821]: WARN slow handler", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "lineHeight": 1.6, "fill": "$term-text"},
-              {"id": "ssh-l8", "kind": "text", "text": "  route=/api/v1/sessions took=1903ms", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$term-dim"},
+              {"id": "ssh-l8", "kind": "text", "text": "  route=/api/v1/sessions took=1903ms", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "lineHeight": 1.6, "fill": "$term-dim"},
               {"id": "ssh-l9", "kind": "frame", "gap": 0, "alignItems": "center", "children": [
-                {"id": "ssh-l9-p", "kind": "text", "text": "deploy@ci-runner$ ", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$term-green"},
+                {"id": "ssh-l9-p", "kind": "text", "text": "deploy@ci-runner$ ", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "lineHeight": 1.6, "fill": "$term-green"},
                 {"id": "ssh-l9-cur", "kind": "rect", "width": 7, "height": 13, "fill": "$term-green"}
               ]}
             ]},
@@ -5608,7 +5608,7 @@
               "width": "fill_container",
               "alignItems": "center",
               "children": [
-              {"id": "ssh-rail-status", "kind": "text", "text": "zsh · 80×24 · cwd /srv/app", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
+              {"id": "ssh-rail-status", "kind": "text", "text": "zsh · 80×24 · cwd /srv/app", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"}
             ]}
           ]}
         ]}
@@ -8239,12 +8239,12 @@
               "children": [
               {"id": "nw-term-l1", "kind": "text", "text": "Last login: Mon Dec 22 09:14 on ttys004", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "lineHeight": 1.6, "fill": "$term-dim"},
               {"id": "nw-term-l2", "kind": "frame", "gap": 0, "alignItems": "center", "children": [
-                {"id": "nw-term-p1", "kind": "text", "text": "gax $ ", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$term-green"},
-                {"id": "nw-term-c1", "kind": "text", "text": "go test ./internal/canvas/", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$term-text"}
+                {"id": "nw-term-p1", "kind": "text", "text": "gax $ ", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "lineHeight": 1.6, "fill": "$term-green"},
+                {"id": "nw-term-c1", "kind": "text", "text": "go test ./internal/canvas/", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "lineHeight": 1.6, "fill": "$term-text"}
               ]},
               {"id": "nw-term-l3", "kind": "text", "text": "ok      internal/canvas   0.412s", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "lineHeight": 1.6, "fill": "$term-green"},
               {"id": "nw-term-l4", "kind": "frame", "gap": 0, "alignItems": "center", "children": [
-                {"id": "nw-term-p2", "kind": "text", "text": "gax $ ", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$term-green"},
+                {"id": "nw-term-p2", "kind": "text", "text": "gax $ ", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "lineHeight": 1.6, "fill": "$term-green"},
                 {"id": "nw-term-cursor", "kind": "rect", "width": 7, "height": 13, "fill": "$term-green"}
               ]}
             ]},
@@ -8257,7 +8257,7 @@
               "width": "fill_container",
               "alignItems": "center",
               "children": [
-              {"id": "nw-rail-status", "kind": "text", "text": "bash · 80×24 · cwd ~/Desktop/github/gax", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+              {"id": "nw-rail-status", "kind": "text", "text": "bash · 80×24 · cwd ~/Desktop/github/gax", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
               {"id": "nw-rail-fsp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
               {"id": "nw-rail-kbd", "kind": "text", "text": "⌘T", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
             ]}
