@@ -474,7 +474,7 @@
                     "alignItems": "center",
                     "cornerRadius": 8,
                     "children": [
-                      {"id": "n-s4t", "kind": "text", "text": "SSH ControlMaster 清理", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                      {"id": "n-s4t", "kind": "text", "text": "ci-runner 日志排查", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
                     ]
                   },
                   {
@@ -1063,7 +1063,7 @@
             "fill": "$bg-card",
             "cornerRadius": 8,
             "children": [
-            {"id": "ld-tab-t", "kind": "text", "text": "SSH ControlMaster 清理", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+            {"id": "ld-tab-t", "kind": "text", "text": "ci-runner 日志排查", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
             {"id": "ld-tab-x", "kind": "icon", "name": "x", "width": 12, "height": 12, "fill": "$text-tertiary"}
           ]},
           {
@@ -1290,7 +1290,7 @@
                 "fill": "$bg-card",
                 "cornerRadius": 8,
                 "children": [
-                {"id": "ld-s4t", "kind": "text", "text": "SSH ControlMaster 清理", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
+                {"id": "ld-s4t", "kind": "text", "text": "ci-runner 日志排查", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
               ]},
               {
                 "id": "ld-s5",
@@ -1367,7 +1367,7 @@
                   "width": "fill_container",
                   "alignItems": "center",
                   "children": [
-                  {"id": "ld-ctx-pct", "kind": "text", "text": "0%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
+                  {"id": "ld-ctx-pct", "kind": "text", "text": "—", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                   {
                     "id": "ld-ctx-bar",
                     "kind": "frame",
@@ -1418,7 +1418,7 @@
                     ]},
                     {"id": "ld-comp-queue", "kind": "frame", "gap": "$space-4", "alignItems": "center", "children": []},
                     {"id": "ld-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                    {"id": "ld-comp-ctx", "kind": "text", "text": "上下文 0 / 200K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                    {"id": "ld-comp-ctx", "kind": "text", "text": "上下文 — / 200K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
                     {
                       "id": "ld-send",
                       "kind": "frame",
@@ -1480,7 +1480,7 @@
               {"id": "r-tb-toggle-ic", "kind": "icon", "name": "panel-left", "width": 16, "height": 16, "fill": "$text-secondary"}
             ]},
             {"id": "r-tab", "kind": "frame", "name": "会话标签页", "gap": "$space-8", "padding": ["$space-6", "$space-10"], "alignItems": "center", "fill": "$bg-card", "cornerRadius": 8, "children": [
-              {"id": "r-tab-t", "kind": "text", "text": "修复画布 rail 导出 PNG 路径截断", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+              {"id": "r-tab-t", "kind": "text", "text": "画布导出 PNG 路径截断", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
               {"id": "r-tab-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$accent"},
               {"id": "r-tab-x", "kind": "icon", "name": "x", "width": 12, "height": 12, "fill": "$text-tertiary"}
             ]},
@@ -1640,7 +1640,7 @@
                     "alignItems": "center",
                     "cornerRadius": 8,
                     "children": [
-                      {"id": "r-s4t", "kind": "text", "text": "SSH ControlMaster 清理", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                      {"id": "r-s4t", "kind": "text", "text": "ci-runner 日志排查", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
                     ]
                   },
                   {
@@ -1694,7 +1694,6 @@
                 "id": "r-chatwrap",
                 "kind": "frame",
                 "layout": "vertical",
-                "gap": "$space-12",
                 "padding": ["$space-16", "$space-24"],
                 "width": "fill_container",
                 "height": "fill_container",
@@ -1711,12 +1710,14 @@
                       {
                         "id": "r-userrow",
                         "kind": "frame",
+                        "name": "用户消息",
                         "width": "fill_container",
                         "justifyContent": "end",
                         "children": [
                           {
                             "id": "r-userbubble",
                             "kind": "frame",
+                            "name": "气泡",
                             "padding": ["$space-10", "$space-12"],
                             "fill": "$accent-soft",
                             "cornerRadius": 12,
@@ -1729,7 +1730,7 @@
                       {
                         "id": "r-assist1",
                         "kind": "text",
-                        "text": "先复现：工作区相对路径过长时导出文件名被截到 48 字符，页名一起丢失。我会先补一条失败用例，再修 sanitize 与页名处理的顺序，工具卡片按调用 ID 原地更新状态。",
+                        "text": "先复现：工作区相对路径过长时导出文件名被截到 48 字符，页名一起丢失。我会先补一条失败用例，再修 sanitize 与页名处理的顺序。",
                         "width": 840,
                         "fontSize": "$text-md",
                         "fontWeight": "normal",
@@ -1742,6 +1743,7 @@
                       {
                         "id": "r-tool1",
                         "kind": "frame",
+                        "name": "工具卡",
                         "gap": "$space-8",
                         "padding": ["$space-8", "$space-12"],
                         "width": "fill_container",
@@ -1756,13 +1758,14 @@
                           {"id": "r-tool1-chip", "kind": "frame", "padding": ["$space-2", "$space-8"], "fill": "$success-soft", "cornerRadius": 999, "children": [
                             {"id": "r-tool1-chipt", "kind": "text", "text": "完成", "fontSize": "$text-2xs", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$diff-green"}
                           ]},
-                          {"id": "r-tool1-size", "kind": "text", "text": "14.2 KB", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                          {"id": "r-tool1-size", "kind": "text", "text": "14.2 KB", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                           {"id": "r-tool1-chev", "kind": "icon", "name": "chevron-down", "width": 13, "height": 13, "fill": "$text-tertiary"}
                         ]
                       },
                       {
                         "id": "r-tool2",
                         "kind": "frame",
+                        "name": "工具卡",
                         "gap": "$space-8",
                         "padding": ["$space-8", "$space-12"],
                         "width": "fill_container",
@@ -1777,7 +1780,7 @@
                           {"id": "r-tool2-chip", "kind": "frame", "padding": ["$space-2", "$space-8"], "fill": "$danger-soft", "cornerRadius": 999, "children": [
                             {"id": "r-tool2-chipt", "kind": "text", "text": "失败", "fontSize": "$text-2xs", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$diff-red"}
                           ]},
-                          {"id": "r-tool2-dur", "kind": "text", "text": "0.4 s", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                          {"id": "r-tool2-dur", "kind": "text", "text": "0.4 s", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                           {"id": "r-tool2-chev", "kind": "icon", "name": "chevron-down", "width": 13, "height": 13, "fill": "$text-tertiary"}
                         ]
                       },
@@ -1797,6 +1800,7 @@
                       {
                         "id": "r-tool3",
                         "kind": "frame",
+                        "name": "工具卡",
                         "gap": "$space-8",
                         "padding": ["$space-8", "$space-12"],
                         "width": "fill_container",
@@ -1832,6 +1836,7 @@
                       {
                         "id": "r-hint",
                         "kind": "frame",
+                        "name": "运行提示行",
                         "gap": "$space-8",
                         "alignItems": "center",
                         "children": [
@@ -2212,7 +2217,7 @@
                 "alignItems": "center",
                 "cornerRadius": 8,
                 "children": [
-                {"id": "ab-s4t", "kind": "text", "text": "SSH ControlMaster 清理", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                {"id": "ab-s4t", "kind": "text", "text": "ci-runner 日志排查", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
               ]},
               {
                 "id": "ab-s5",
@@ -2301,7 +2306,7 @@
                     {"id": "ab-tool0-chip", "kind": "frame", "padding": ["$space-2", "$space-8"], "fill": "$danger-soft", "cornerRadius": 999, "children": [
                       {"id": "ab-tool0-chip-t", "kind": "text", "text": "失败", "fontSize": "$text-2xs", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$diff-red"}
                     ]},
-                    {"id": "ab-tool0-meta", "kind": "text", "text": "2.1 s", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                    {"id": "ab-tool0-meta", "kind": "text", "text": "2.1 s", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                     {"id": "ab-tool0-chev", "kind": "icon", "name": "chevron-down", "width": 13, "height": 13, "fill": "$text-tertiary"}
                   ]
                 },
@@ -2330,7 +2335,7 @@
                     "children": [
                     {"id": "ab-tool1-chip-t", "kind": "text", "text": "完成", "fontSize": "$text-2xs", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$diff-green"}
                   ]},
-                  {"id": "ab-tool1-meta", "kind": "text", "text": "6.8 KB", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                  {"id": "ab-tool1-meta", "kind": "text", "text": "6.8 KB", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                   {"id": "ab-tool1-chev", "kind": "icon", "name": "chevron-down", "width": 13, "height": 13, "fill": "$text-tertiary"}
                 ]},
                 {"id": "ab-hint2", "kind": "frame", "name": "运行提示行", "gap": "$space-8", "alignItems": "center", "children": [
@@ -2726,7 +2731,7 @@
                 "alignItems": "center",
                 "cornerRadius": 8,
                 "children": [
-                {"id": "er-s4t", "kind": "text", "text": "SSH ControlMaster 清理", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                {"id": "er-s4t", "kind": "text", "text": "ci-runner 日志排查", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
               ]},
               {
                 "id": "er-s5",
@@ -2821,7 +2826,7 @@
                     "children": [
                     {"id": "er-tool1-chip-t", "kind": "text", "text": "完成", "fontSize": "$text-2xs", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$diff-green"}
                   ]},
-                  {"id": "er-tool1-meta", "kind": "text", "text": "14.2 KB", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                  {"id": "er-tool1-meta", "kind": "text", "text": "14.2 KB", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                   {"id": "er-tool1-chev", "kind": "icon", "name": "chevron-down", "width": 13, "height": 13, "fill": "$text-tertiary"}
                 ]},
                 {
@@ -2856,7 +2861,7 @@
                       "children": [
                       {"id": "er-tool2-chip-t", "kind": "text", "text": "失败", "fontSize": "$text-2xs", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$diff-red"}
                     ]},
-                    {"id": "er-tool2-meta", "kind": "text", "text": "0.4 s", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                    {"id": "er-tool2-meta", "kind": "text", "text": "0.4 s", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                     {"id": "er-tool2-chev", "kind": "icon", "name": "chevron-up", "width": 13, "height": 13, "fill": "$text-tertiary"}
                   ]},
                   {
@@ -3034,7 +3039,7 @@
               {"id": "t-tb-toggle-ic", "kind": "icon", "name": "panel-left", "width": 16, "height": 16, "fill": "$text-secondary"}
             ]},
             {"id": "t-tab", "kind": "frame", "name": "会话标签页", "gap": "$space-8", "padding": ["$space-6", "$space-10"], "alignItems": "center", "fill": "$bg-card", "cornerRadius": 8, "children": [
-              {"id": "t-tab-t", "kind": "text", "text": "修复画布 rail 导出 PNG 路径截断", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+              {"id": "t-tab-t", "kind": "text", "text": "画布导出 PNG 路径截断", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
               {"id": "t-tab-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$accent"},
               {"id": "t-tab-x", "kind": "icon", "name": "x", "width": 12, "height": 12, "fill": "$text-tertiary"}
             ]},
@@ -3194,7 +3199,7 @@
                     "alignItems": "center",
                     "cornerRadius": 8,
                     "children": [
-                      {"id": "t-s4t", "kind": "text", "text": "SSH ControlMaster 清理", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                      {"id": "t-s4t", "kind": "text", "text": "ci-runner 日志排查", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
                     ]
                   },
                   {
@@ -3248,7 +3253,6 @@
                 "id": "t-chatwrap",
                 "kind": "frame",
                 "layout": "vertical",
-                "gap": "$space-12",
                 "padding": ["$space-16", "$space-24"],
                 "width": "fill_container",
                 "height": "fill_container",
@@ -3260,17 +3264,19 @@
                     "name": "消息列",
                     "layout": "vertical",
                     "gap": "$space-12",
-                    "width": 440,
+                    "width": 444,
                     "children": [
                       {
                         "id": "t-userrow",
                         "kind": "frame",
+                        "name": "用户消息",
                         "width": "fill_container",
                         "justifyContent": "end",
                         "children": [
                           {
                             "id": "t-userbubble",
                             "kind": "frame",
+                            "name": "气泡",
                             "padding": ["$space-10", "$space-12"],
                             "fill": "$accent-soft",
                             "cornerRadius": 12,
@@ -3284,7 +3290,7 @@
                         "id": "t-assist1",
                         "kind": "text",
                         "text": "已把 go test 移到右侧终端 rail（login shell），输出实时可见。",
-                        "width": 440,
+                        "width": 444,
                         "fontSize": "$text-md",
                         "fontWeight": "normal",
                         "fontFamily": "$font-ui",
@@ -3292,6 +3298,17 @@
                         "wrap": "width",
                         "textGrowth": "fixed-width",
                         "fill": "$text-primary"
+                      },
+                      {
+                        "id": "t-hint",
+                        "kind": "frame",
+                        "name": "运行提示行",
+                        "gap": "$space-8",
+                        "alignItems": "center",
+                        "children": [
+                          {"id": "t-hint-dot", "kind": "ellipse", "width": 8, "height": 8, "fill": "$accent"},
+                          {"id": "t-hint-t", "kind": "text", "text": "正在生成…", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
+                        ]
                       }
                     ]
                   }
@@ -3506,7 +3523,7 @@
             "fill": "$bg-card",
             "cornerRadius": 8,
             "children": [
-            {"id": "ssh-tab-t", "kind": "text", "text": "SSH ControlMaster 清理", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+            {"id": "ssh-tab-t", "kind": "text", "text": "ci-runner 日志排查", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
             {"id": "ssh-tab-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$accent"},
             {"id": "ssh-tab-x", "kind": "icon", "name": "x", "width": 12, "height": 12, "fill": "$text-tertiary"}
           ]},
@@ -3735,7 +3752,7 @@
                 "fill": "$bg-card",
                 "cornerRadius": 8,
                 "children": [
-                {"id": "ssh-s4t", "kind": "text", "text": "SSH ControlMaster 清理", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                {"id": "ssh-s4t", "kind": "text", "text": "ci-runner 日志排查", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
                 {"id": "ssh-s4sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
                 {"id": "ssh-s4tag", "kind": "frame", "padding": ["$space-2", "$space-8"], "fill": "$accent-soft", "cornerRadius": 999, "children": [
                   {"id": "ssh-s4tag-t", "kind": "text", "text": "运行中", "fontSize": "$text-2xs", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$accent"}
@@ -3796,7 +3813,7 @@
               "height": "fill_container",
               "alignItems": "center",
               "children": [
-              {"id": "ssh-chat", "kind": "frame", "name": "消息列", "layout": "vertical", "gap": "$space-12", "width": 440, "children": [
+              {"id": "ssh-chat", "kind": "frame", "name": "消息列", "layout": "vertical", "gap": "$space-12", "width": 444, "children": [
                 {"id": "ssh-userrow", "kind": "frame", "name": "用户消息", "width": "fill_container", "justifyContent": "end", "children": [
                   {
                     "id": "ssh-userrow-bubble",
@@ -3809,7 +3826,7 @@
                     {"id": "ssh-userrow-t", "kind": "text", "text": "看下 ci-runner 上 app 最近的日志，有没有新的报错。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"}
                   ]}
                 ]},
-                {"id": "ssh-assist1", "kind": "text", "width": 440, "text": "已连上 ci-runner，在右侧主机 rail 里看最近 200 行日志。两次报错都指向数据库连接被重置（10.0.0.42:5432），我在核对是不是连接池耗尽。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "lineHeight": 1.5, "wrap": "width", "textGrowth": "fixed-width", "fill": "$text-primary"},
+                {"id": "ssh-assist1", "kind": "text", "width": 444, "text": "已连上 ci-runner，在右侧主机 rail 里看最近 200 行日志。两次报错都指向数据库连接被重置（10.0.0.42:5432），我在核对是不是连接池耗尽。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "lineHeight": 1.5, "wrap": "width", "textGrowth": "fixed-width", "fill": "$text-primary"},
                 {"id": "ssh-hint", "kind": "frame", "name": "运行提示行", "gap": "$space-8", "alignItems": "center", "children": [
                   {"id": "ssh-hint-dot", "kind": "ellipse", "width": 8, "height": 8, "fill": "$accent"},
                   {"id": "ssh-hint-t", "kind": "text", "text": "正在生成…", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
@@ -4042,7 +4059,7 @@
         {"id": "shh-tb-toggle-ic", "kind": "icon", "name": "panel-left", "width": 16, "height": 16, "fill": "$text-secondary"}
       ]},
       {"id": "shh-tab", "kind": "frame", "name": "会话标签页", "gap": "$space-8", "padding": ["$space-6", "$space-10"], "alignItems": "center", "fill": "$bg-card", "cornerRadius": 8, "children": [
-        {"id": "shh-tab-t", "kind": "text", "text": "SSH ControlMaster 清理", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+        {"id": "shh-tab-t", "kind": "text", "text": "ci-runner 日志排查", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
         {"id": "shh-tab-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$accent"},
         {"id": "shh-tab-x", "kind": "icon", "name": "x", "width": 12, "height": 12, "fill": "$text-tertiary"}
       ]},
@@ -4117,7 +4134,7 @@
           {"id": "shh-s3t", "kind": "text", "text": "命令面板随 rail 状态变化", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
         ]},
         {"id": "shh-s4", "kind": "frame", "gap": "$space-8", "padding": ["$space-7", "$space-8", "$space-7", "$space-12"], "width": "fill_container", "alignItems": "center", "fill": "$bg-card", "cornerRadius": 8, "children": [
-          {"id": "shh-s4t", "kind": "text", "text": "SSH ControlMaster 清理", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+          {"id": "shh-s4t", "kind": "text", "text": "ci-runner 日志排查", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
           {"id": "shh-s4sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
           {"id": "shh-s4tag", "kind": "frame", "padding": ["$space-2", "$space-8"], "fill": "$accent-soft", "cornerRadius": 999, "children": [
             {"id": "shh-s4tag-t", "kind": "text", "text": "运行中", "fontSize": "$text-2xs", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$accent"}
@@ -4141,13 +4158,13 @@
       ]},
       {"id": "shh-main", "kind": "frame", "name": "主卡片", "layout": "vertical", "width": "fill_container", "height": "fill_container", "fill": "$bg-main", "cornerRadius": 12, "children": [
       {"id": "shh-chatwrap", "kind": "frame", "layout": "vertical", "padding": ["$space-16", "$space-24"], "width": "fill_container", "height": "fill_container", "alignItems": "center", "children": [
-        {"id": "shh-chat", "kind": "frame", "name": "消息列", "layout": "vertical", "gap": "$space-12", "width": 440, "children": [
+        {"id": "shh-chat", "kind": "frame", "name": "消息列", "layout": "vertical", "gap": "$space-12", "width": 444, "children": [
           {"id": "shh-userrow", "kind": "frame", "name": "用户消息", "width": "fill_container", "justifyContent": "end", "children": [
             {"id": "shh-userrow-bubble", "kind": "frame", "name": "气泡", "padding": ["$space-10", "$space-12"], "fill": "$accent-soft", "cornerRadius": 12, "children": [
               {"id": "shh-userrow-t", "kind": "text", "text": "看下 ci-runner 上 app 最近的日志，有没有新的报错。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"}
             ]}
           ]},
-          {"id": "shh-assist1", "kind": "text", "width": 440,
+          {"id": "shh-assist1", "kind": "text", "width": 444,
           "text": "已连上 ci-runner，在右侧主机 rail 里看最近 200 行日志。两次报错都指向数据库连接被重置（10.0.0.42:5432），我在核对是不是连接池耗尽。",
           "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "lineHeight": 1.5, "wrap": "width", "textGrowth": "fixed-width", "fill": "$text-primary"},
           {"id": "shh-hint", "kind": "frame", "name": "运行提示行", "gap": "$space-8", "alignItems": "center", "children": [
@@ -4321,7 +4338,7 @@
         {"id": "shf-tb-toggle-ic", "kind": "icon", "name": "panel-left", "width": 16, "height": 16, "fill": "$text-secondary"}
       ]},
       {"id": "shf-tab", "kind": "frame", "name": "会话标签页", "gap": "$space-8", "padding": ["$space-6", "$space-10"], "alignItems": "center", "fill": "$bg-card", "cornerRadius": 8, "children": [
-        {"id": "shf-tab-t", "kind": "text", "text": "SSH ControlMaster 清理", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+        {"id": "shf-tab-t", "kind": "text", "text": "ci-runner 日志排查", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
         {"id": "shf-tab-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$accent"},
         {"id": "shf-tab-x", "kind": "icon", "name": "x", "width": 12, "height": 12, "fill": "$text-tertiary"}
       ]},
@@ -4396,7 +4413,7 @@
           {"id": "shf-s3t", "kind": "text", "text": "命令面板随 rail 状态变化", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
         ]},
         {"id": "shf-s4", "kind": "frame", "gap": "$space-8", "padding": ["$space-7", "$space-8", "$space-7", "$space-12"], "width": "fill_container", "alignItems": "center", "fill": "$bg-card", "cornerRadius": 8, "children": [
-          {"id": "shf-s4t", "kind": "text", "text": "SSH ControlMaster 清理", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+          {"id": "shf-s4t", "kind": "text", "text": "ci-runner 日志排查", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
           {"id": "shf-s4sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
           {"id": "shf-s4tag", "kind": "frame", "padding": ["$space-2", "$space-8"], "fill": "$accent-soft", "cornerRadius": 999, "children": [
             {"id": "shf-s4tag-t", "kind": "text", "text": "运行中", "fontSize": "$text-2xs", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$accent"}
@@ -4420,13 +4437,13 @@
       ]},
       {"id": "shf-main", "kind": "frame", "name": "主卡片", "layout": "vertical", "width": "fill_container", "height": "fill_container", "fill": "$bg-main", "cornerRadius": 12, "children": [
       {"id": "shf-chatwrap", "kind": "frame", "layout": "vertical", "padding": ["$space-16", "$space-24"], "width": "fill_container", "height": "fill_container", "alignItems": "center", "children": [
-        {"id": "shf-chat", "kind": "frame", "name": "消息列", "layout": "vertical", "gap": "$space-12", "width": 440, "children": [
+        {"id": "shf-chat", "kind": "frame", "name": "消息列", "layout": "vertical", "gap": "$space-12", "width": 444, "children": [
           {"id": "shf-userrow", "kind": "frame", "name": "用户消息", "width": "fill_container", "justifyContent": "end", "children": [
             {"id": "shf-userrow-bubble", "kind": "frame", "name": "气泡", "padding": ["$space-10", "$space-12"], "fill": "$accent-soft", "cornerRadius": 12, "children": [
               {"id": "shf-userrow-t", "kind": "text", "text": "看下 ci-runner 上 app 最近的日志，有没有新的报错。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"}
             ]}
           ]},
-          {"id": "shf-assist1", "kind": "text", "width": 440,
+          {"id": "shf-assist1", "kind": "text", "width": 444,
           "text": "已连上 ci-runner，在右侧主机 rail 里看最近 200 行日志。两次报错都指向数据库连接被重置（10.0.0.42:5432），我在核对是不是连接池耗尽。",
           "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "lineHeight": 1.5, "wrap": "width", "textGrowth": "fixed-width", "fill": "$text-primary"},
           {"id": "shf-hint", "kind": "frame", "name": "运行提示行", "gap": "$space-8", "alignItems": "center", "children": [
@@ -4598,7 +4615,7 @@
         {"id": "she-tb-toggle-ic", "kind": "icon", "name": "panel-left", "width": 16, "height": 16, "fill": "$text-secondary"}
       ]},
       {"id": "she-tab", "kind": "frame", "name": "会话标签页", "gap": "$space-8", "padding": ["$space-6", "$space-10"], "alignItems": "center", "fill": "$bg-card", "cornerRadius": 8, "children": [
-        {"id": "she-tab-t", "kind": "text", "text": "SSH ControlMaster 清理", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+        {"id": "she-tab-t", "kind": "text", "text": "ci-runner 日志排查", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
         {"id": "she-tab-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$accent"},
         {"id": "she-tab-x", "kind": "icon", "name": "x", "width": 12, "height": 12, "fill": "$text-tertiary"}
       ]},
@@ -4673,7 +4690,7 @@
           {"id": "she-s3t", "kind": "text", "text": "命令面板随 rail 状态变化", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
         ]},
         {"id": "she-s4", "kind": "frame", "gap": "$space-8", "padding": ["$space-7", "$space-8", "$space-7", "$space-12"], "width": "fill_container", "alignItems": "center", "fill": "$bg-card", "cornerRadius": 8, "children": [
-          {"id": "she-s4t", "kind": "text", "text": "SSH ControlMaster 清理", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+          {"id": "she-s4t", "kind": "text", "text": "ci-runner 日志排查", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
           {"id": "she-s4sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
           {"id": "she-s4tag", "kind": "frame", "padding": ["$space-2", "$space-8"], "fill": "$accent-soft", "cornerRadius": 999, "children": [
             {"id": "she-s4tag-t", "kind": "text", "text": "运行中", "fontSize": "$text-2xs", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$accent"}
@@ -4697,13 +4714,13 @@
       ]},
       {"id": "she-main", "kind": "frame", "name": "主卡片", "layout": "vertical", "width": "fill_container", "height": "fill_container", "fill": "$bg-main", "cornerRadius": 12, "children": [
       {"id": "she-chatwrap", "kind": "frame", "layout": "vertical", "padding": ["$space-16", "$space-24"], "width": "fill_container", "height": "fill_container", "alignItems": "center", "children": [
-        {"id": "she-chat", "kind": "frame", "name": "消息列", "layout": "vertical", "gap": "$space-12", "width": 440, "children": [
+        {"id": "she-chat", "kind": "frame", "name": "消息列", "layout": "vertical", "gap": "$space-12", "width": 444, "children": [
           {"id": "she-userrow", "kind": "frame", "name": "用户消息", "width": "fill_container", "justifyContent": "end", "children": [
             {"id": "she-userrow-bubble", "kind": "frame", "name": "气泡", "padding": ["$space-10", "$space-12"], "fill": "$accent-soft", "cornerRadius": 12, "children": [
               {"id": "she-userrow-t", "kind": "text", "text": "看下 ci-runner 上 app 最近的日志，有没有新的报错。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"}
             ]}
           ]},
-          {"id": "she-assist1", "kind": "text", "width": 440,
+          {"id": "she-assist1", "kind": "text", "width": 444,
           "text": "gax 里还没有保存 ci-runner 的 SSH 连接。先在右侧主机 rail 点「添加主机」，填好名称、用户和主机；保存后从主机列表里选它，就能在这里连上查看日志。",
           "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "lineHeight": 1.5, "wrap": "width", "textGrowth": "fixed-width", "fill": "$text-primary"},
           {"id": "she-hint", "kind": "frame", "name": "运行提示行", "gap": "$space-8", "alignItems": "center", "children": [
@@ -4814,7 +4831,7 @@
         {"id": "shr-tb-toggle-ic", "kind": "icon", "name": "panel-left", "width": 16, "height": 16, "fill": "$text-secondary"}
       ]},
       {"id": "shr-tab", "kind": "frame", "name": "会话标签页", "gap": "$space-8", "padding": ["$space-6", "$space-10"], "alignItems": "center", "fill": "$bg-card", "cornerRadius": 8, "children": [
-        {"id": "shr-tab-t", "kind": "text", "text": "SSH ControlMaster 清理", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+        {"id": "shr-tab-t", "kind": "text", "text": "ci-runner 日志排查", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
         {"id": "shr-tab-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$accent"},
         {"id": "shr-tab-x", "kind": "icon", "name": "x", "width": 12, "height": 12, "fill": "$text-tertiary"}
       ]},
@@ -4889,7 +4906,7 @@
           {"id": "shr-s3t", "kind": "text", "text": "命令面板随 rail 状态变化", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
         ]},
         {"id": "shr-s4", "kind": "frame", "gap": "$space-8", "padding": ["$space-7", "$space-8", "$space-7", "$space-12"], "width": "fill_container", "alignItems": "center", "fill": "$bg-card", "cornerRadius": 8, "children": [
-          {"id": "shr-s4t", "kind": "text", "text": "SSH ControlMaster 清理", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+          {"id": "shr-s4t", "kind": "text", "text": "ci-runner 日志排查", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
           {"id": "shr-s4sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
           {"id": "shr-s4tag", "kind": "frame", "padding": ["$space-2", "$space-8"], "fill": "$accent-soft", "cornerRadius": 999, "children": [
             {"id": "shr-s4tag-t", "kind": "text", "text": "运行中", "fontSize": "$text-2xs", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$accent"}
@@ -4913,13 +4930,13 @@
       ]},
       {"id": "shr-main", "kind": "frame", "name": "主卡片", "layout": "vertical", "width": "fill_container", "height": "fill_container", "fill": "$bg-main", "cornerRadius": 12, "children": [
       {"id": "shr-chatwrap", "kind": "frame", "layout": "vertical", "padding": ["$space-16", "$space-24"], "width": "fill_container", "height": "fill_container", "alignItems": "center", "children": [
-        {"id": "shr-chat", "kind": "frame", "name": "消息列", "layout": "vertical", "gap": "$space-12", "width": 440, "children": [
+        {"id": "shr-chat", "kind": "frame", "name": "消息列", "layout": "vertical", "gap": "$space-12", "width": 444, "children": [
           {"id": "shr-userrow", "kind": "frame", "name": "用户消息", "width": "fill_container", "justifyContent": "end", "children": [
             {"id": "shr-userrow-bubble", "kind": "frame", "name": "气泡", "padding": ["$space-10", "$space-12"], "fill": "$accent-soft", "cornerRadius": 12, "children": [
               {"id": "shr-userrow-t", "kind": "text", "text": "看下 ci-runner 上 app 最近的日志，有没有新的报错。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"}
             ]}
           ]},
-          {"id": "shr-assist1", "kind": "text", "width": 440,
+          {"id": "shr-assist1", "kind": "text", "width": 444,
           "text": "已连上 ci-runner，在右侧主机 rail 里看最近 200 行日志。两次报错都指向数据库连接被重置（10.0.0.42:5432），我在核对是不是连接池耗尽。",
           "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "lineHeight": 1.5, "wrap": "width", "textGrowth": "fixed-width", "fill": "$text-primary"},
           {"id": "shr-hint", "kind": "frame", "name": "运行提示行", "gap": "$space-8", "alignItems": "center", "children": [
@@ -5040,7 +5057,7 @@
         {"id": "shc-tb-toggle-ic", "kind": "icon", "name": "panel-left", "width": 16, "height": 16, "fill": "$text-secondary"}
       ]},
       {"id": "shc-tab", "kind": "frame", "name": "会话标签页", "gap": "$space-8", "padding": ["$space-6", "$space-10"], "alignItems": "center", "fill": "$bg-card", "cornerRadius": 8, "children": [
-        {"id": "shc-tab-t", "kind": "text", "text": "SSH ControlMaster 清理", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+        {"id": "shc-tab-t", "kind": "text", "text": "ci-runner 日志排查", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
         {"id": "shc-tab-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$accent"},
         {"id": "shc-tab-x", "kind": "icon", "name": "x", "width": 12, "height": 12, "fill": "$text-tertiary"}
       ]},
@@ -5115,7 +5132,7 @@
           {"id": "shc-s3t", "kind": "text", "text": "命令面板随 rail 状态变化", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
         ]},
         {"id": "shc-s4", "kind": "frame", "gap": "$space-8", "padding": ["$space-7", "$space-8", "$space-7", "$space-12"], "width": "fill_container", "alignItems": "center", "fill": "$bg-card", "cornerRadius": 8, "children": [
-          {"id": "shc-s4t", "kind": "text", "text": "SSH ControlMaster 清理", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+          {"id": "shc-s4t", "kind": "text", "text": "ci-runner 日志排查", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
           {"id": "shc-s4sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
           {"id": "shc-s4tag", "kind": "frame", "padding": ["$space-2", "$space-8"], "fill": "$accent-soft", "cornerRadius": 999, "children": [
             {"id": "shc-s4tag-t", "kind": "text", "text": "运行中", "fontSize": "$text-2xs", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$accent"}
@@ -5139,13 +5156,13 @@
       ]},
       {"id": "shc-main", "kind": "frame", "name": "主卡片", "layout": "vertical", "width": "fill_container", "height": "fill_container", "fill": "$bg-main", "cornerRadius": 12, "children": [
       {"id": "shc-chatwrap", "kind": "frame", "layout": "vertical", "padding": ["$space-16", "$space-24"], "width": "fill_container", "height": "fill_container", "alignItems": "center", "children": [
-        {"id": "shc-chat", "kind": "frame", "name": "消息列", "layout": "vertical", "gap": "$space-12", "width": 440, "children": [
+        {"id": "shc-chat", "kind": "frame", "name": "消息列", "layout": "vertical", "gap": "$space-12", "width": 444, "children": [
           {"id": "shc-userrow", "kind": "frame", "name": "用户消息", "width": "fill_container", "justifyContent": "end", "children": [
             {"id": "shc-userrow-bubble", "kind": "frame", "name": "气泡", "padding": ["$space-10", "$space-12"], "fill": "$accent-soft", "cornerRadius": 12, "children": [
               {"id": "shc-userrow-t", "kind": "text", "text": "看下 ci-runner 上 app 最近的日志，有没有新的报错。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"}
             ]}
           ]},
-          {"id": "shc-assist1", "kind": "text", "width": 440,
+          {"id": "shc-assist1", "kind": "text", "width": 444,
           "text": "已连上 ci-runner，在右侧主机 rail 里看最近 200 行日志。两次报错都指向数据库连接被重置（10.0.0.42:5432），我在核对是不是连接池耗尽。",
           "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "lineHeight": 1.5, "wrap": "width", "textGrowth": "fixed-width", "fill": "$text-primary"},
           {"id": "shc-hint", "kind": "frame", "name": "运行提示行", "gap": "$space-8", "alignItems": "center", "children": [
@@ -5319,7 +5336,7 @@
         {"id": "scf-tb-toggle-ic", "kind": "icon", "name": "panel-left", "width": 16, "height": 16, "fill": "$text-secondary"}
       ]},
       {"id": "scf-tab", "kind": "frame", "name": "会话标签页", "gap": "$space-8", "padding": ["$space-6", "$space-10"], "alignItems": "center", "fill": "$bg-card", "cornerRadius": 8, "children": [
-        {"id": "scf-tab-t", "kind": "text", "text": "SSH ControlMaster 清理", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+        {"id": "scf-tab-t", "kind": "text", "text": "ci-runner 日志排查", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
         {"id": "scf-tab-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$accent"},
         {"id": "scf-tab-x", "kind": "icon", "name": "x", "width": 12, "height": 12, "fill": "$text-tertiary"}
       ]},
@@ -5394,7 +5411,7 @@
           {"id": "scf-s3t", "kind": "text", "text": "命令面板随 rail 状态变化", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
         ]},
         {"id": "scf-s4", "kind": "frame", "gap": "$space-8", "padding": ["$space-7", "$space-8", "$space-7", "$space-12"], "width": "fill_container", "alignItems": "center", "fill": "$bg-card", "cornerRadius": 8, "children": [
-          {"id": "scf-s4t", "kind": "text", "text": "SSH ControlMaster 清理", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+          {"id": "scf-s4t", "kind": "text", "text": "ci-runner 日志排查", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
           {"id": "scf-s4sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
           {"id": "scf-s4tag", "kind": "frame", "padding": ["$space-2", "$space-8"], "fill": "$accent-soft", "cornerRadius": 999, "children": [
             {"id": "scf-s4tag-t", "kind": "text", "text": "运行中", "fontSize": "$text-2xs", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$accent"}
@@ -5418,13 +5435,13 @@
       ]},
       {"id": "scf-main", "kind": "frame", "name": "主卡片", "layout": "vertical", "width": "fill_container", "height": "fill_container", "fill": "$bg-main", "cornerRadius": 12, "children": [
       {"id": "scf-chatwrap", "kind": "frame", "layout": "vertical", "padding": ["$space-16", "$space-24"], "width": "fill_container", "height": "fill_container", "alignItems": "center", "children": [
-        {"id": "scf-chat", "kind": "frame", "name": "消息列", "layout": "vertical", "gap": "$space-12", "width": 440, "children": [
+        {"id": "scf-chat", "kind": "frame", "name": "消息列", "layout": "vertical", "gap": "$space-12", "width": 444, "children": [
           {"id": "scf-userrow", "kind": "frame", "name": "用户消息", "width": "fill_container", "justifyContent": "end", "children": [
             {"id": "scf-userrow-bubble", "kind": "frame", "name": "气泡", "padding": ["$space-10", "$space-12"], "fill": "$accent-soft", "cornerRadius": 12, "children": [
               {"id": "scf-userrow-t", "kind": "text", "text": "看下 ci-runner 上 app 最近的日志，有没有新的报错。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"}
             ]}
           ]},
-          {"id": "scf-assist1", "kind": "text", "width": 440,
+          {"id": "scf-assist1", "kind": "text", "width": 444,
           "text": "已连上 ci-runner，在右侧主机 rail 里看最近 200 行日志。两次报错都指向数据库连接被重置（10.0.0.42:5432），我在核对是不是连接池耗尽。",
           "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "lineHeight": 1.5, "wrap": "width", "textGrowth": "fixed-width", "fill": "$text-primary"},
           {"id": "scf-hint", "kind": "frame", "name": "运行提示行", "gap": "$space-8", "alignItems": "center", "children": [
@@ -5598,7 +5615,7 @@
         {"id": "sxe-tb-toggle-ic", "kind": "icon", "name": "panel-left", "width": 16, "height": 16, "fill": "$text-secondary"}
       ]},
       {"id": "sxe-tab", "kind": "frame", "name": "会话标签页", "gap": "$space-8", "padding": ["$space-6", "$space-10"], "alignItems": "center", "fill": "$bg-card", "cornerRadius": 8, "children": [
-        {"id": "sxe-tab-t", "kind": "text", "text": "SSH ControlMaster 清理", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+        {"id": "sxe-tab-t", "kind": "text", "text": "ci-runner 日志排查", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
         {"id": "sxe-tab-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$accent"},
         {"id": "sxe-tab-x", "kind": "icon", "name": "x", "width": 12, "height": 12, "fill": "$text-tertiary"}
       ]},
@@ -5673,7 +5690,7 @@
           {"id": "sxe-s3t", "kind": "text", "text": "命令面板随 rail 状态变化", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
         ]},
         {"id": "sxe-s4", "kind": "frame", "gap": "$space-8", "padding": ["$space-7", "$space-8", "$space-7", "$space-12"], "width": "fill_container", "alignItems": "center", "fill": "$bg-card", "cornerRadius": 8, "children": [
-          {"id": "sxe-s4t", "kind": "text", "text": "SSH ControlMaster 清理", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+          {"id": "sxe-s4t", "kind": "text", "text": "ci-runner 日志排查", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
           {"id": "sxe-s4sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
           {"id": "sxe-s4tag", "kind": "frame", "padding": ["$space-2", "$space-8"], "fill": "$accent-soft", "cornerRadius": 999, "children": [
             {"id": "sxe-s4tag-t", "kind": "text", "text": "运行中", "fontSize": "$text-2xs", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$accent"}
@@ -5697,13 +5714,13 @@
       ]},
       {"id": "sxe-main", "kind": "frame", "name": "主卡片", "layout": "vertical", "width": "fill_container", "height": "fill_container", "fill": "$bg-main", "cornerRadius": 12, "children": [
       {"id": "sxe-chatwrap", "kind": "frame", "layout": "vertical", "padding": ["$space-16", "$space-24"], "width": "fill_container", "height": "fill_container", "alignItems": "center", "children": [
-        {"id": "sxe-chat", "kind": "frame", "name": "消息列", "layout": "vertical", "gap": "$space-12", "width": 440, "children": [
+        {"id": "sxe-chat", "kind": "frame", "name": "消息列", "layout": "vertical", "gap": "$space-12", "width": 444, "children": [
           {"id": "sxe-userrow", "kind": "frame", "name": "用户消息", "width": "fill_container", "justifyContent": "end", "children": [
             {"id": "sxe-userrow-bubble", "kind": "frame", "name": "气泡", "padding": ["$space-10", "$space-12"], "fill": "$accent-soft", "cornerRadius": 12, "children": [
               {"id": "sxe-userrow-t", "kind": "text", "text": "看下 ci-runner 上 app 最近的日志，有没有新的报错。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"}
             ]}
           ]},
-          {"id": "sxe-assist1", "kind": "text", "width": 440,
+          {"id": "sxe-assist1", "kind": "text", "width": 444,
           "text": "已连上 ci-runner，在右侧主机 rail 里看最近 200 行日志。两次报错都指向数据库连接被重置（10.0.0.42:5432），我在核对是不是连接池耗尽。",
           "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "lineHeight": 1.5, "wrap": "width", "textGrowth": "fixed-width", "fill": "$text-primary"},
           {"id": "sxe-hint", "kind": "frame", "name": "运行提示行", "gap": "$space-8", "alignItems": "center", "children": [
@@ -6137,7 +6154,7 @@
                 "alignItems": "center",
                 "cornerRadius": 8,
                 "children": [
-                {"id": "br-s4t", "kind": "text", "text": "SSH ControlMaster 清理", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                {"id": "br-s4t", "kind": "text", "text": "ci-runner 日志排查", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
               ]},
               {
                 "id": "br-s5",
@@ -6194,7 +6211,7 @@
               "height": "fill_container",
               "alignItems": "center",
               "children": [
-              {"id": "br-chat", "kind": "frame", "name": "消息列", "layout": "vertical", "gap": "$space-12", "width": 440, "children": [
+              {"id": "br-chat", "kind": "frame", "name": "消息列", "layout": "vertical", "gap": "$space-12", "width": 444, "children": [
                 {"id": "br-userrow", "kind": "frame", "name": "用户消息", "width": "fill_container", "justifyContent": "end", "children": [
                   {
                     "id": "br-userrow-bubble",
@@ -6204,10 +6221,10 @@
                     "fill": "$accent-soft",
                     "cornerRadius": 12,
                     "children": [
-                    {"id": "br-userrow-t", "kind": "text", "text": "打开本地预览页，看下导出的 PNG 清单。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"}
+                    {"id": "br-userrow-t", "kind": "text", "text": "打开本地预览页，再告诉我 ⌘K 里现在有哪些命令。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"}
                   ]}
                 ]},
-                {"id": "br-assist1", "kind": "text", "width": 440, "text": "浏览器 rail 已打开 127.0.0.1:8765/preview：26 页里有 3 页还是旧配色，我把它们排在了最前面。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "lineHeight": 1.5, "wrap": "width", "textGrowth": "fixed-width", "fill": "$text-primary"},
+                {"id": "br-assist1", "kind": "text", "width": 444, "text": "浏览器 rail 已打开 127.0.0.1:8765/preview。⌘K 的命令集随 rail 状态变化：这一条已换成「关闭浏览器 rail」，导出类命令只在画布 rail 打开时出现。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "lineHeight": 1.5, "wrap": "width", "textGrowth": "fixed-width", "fill": "$text-primary"},
                 {"id": "br-hint", "kind": "frame", "name": "运行提示行", "gap": "$space-8", "alignItems": "center", "children": [
                   {"id": "br-hint-dot", "kind": "ellipse", "width": 8, "height": 8, "fill": "$accent"},
                   {"id": "br-hint-t", "kind": "text", "text": "正在生成…", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
@@ -6254,7 +6271,7 @@
                     "alignItems": "center",
                     "children": [
                     {"id": "br-comp-ic", "kind": "icon", "name": "text-cursor-input", "width": 15, "height": 15, "fill": "$text-tertiary"},
-                    {"id": "br-comp-t", "kind": "text", "width": 387, "text": "排队一条消息：把旧配色的 3 页重新导出。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "lineHeight": 1.4, "wrap": "width", "textGrowth": "fixed-width", "fill": "$text-secondary"}
+                    {"id": "br-comp-t", "kind": "text", "width": 387, "text": "排队一条消息：再列一次画布 rail 打开时的命令。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "lineHeight": 1.4, "wrap": "width", "textGrowth": "fixed-width", "fill": "$text-secondary"}
                   ]},
                   {
                     "id": "br-comp-row",
@@ -6451,7 +6468,7 @@
                     {"id": "br-page-mark", "kind": "rect", "width": 10, "height": 10, "fill": "$accent", "cornerRadius": 3},
                     {"id": "br-page-t", "kind": "text", "text": "导出页面预览", "fontSize": "$text-md", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$text-primary"},
                     {"id": "br-page-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                    {"id": "br-page-meta", "kind": "text", "text": "gax.ax · 26 页", "fontSize": "$text-2xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"}
+                    {"id": "br-page-meta", "kind": "text", "text": "gax.ax · 38 页", "fontSize": "$text-2xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"}
                   ]},
                   {"id": "br-grid1", "kind": "frame", "gap": "$space-10", "width": "fill_container", "children": [
                     {"id": "br-th1", "kind": "frame", "name": "缩略图", "layout": "vertical", "gap": "$space-6", "width": "fill_container", "children": [
@@ -7047,7 +7064,7 @@
                 "alignItems": "center",
                 "cornerRadius": 8,
                 "children": [
-                {"id": "cv-s4t", "kind": "text", "text": "SSH ControlMaster 清理", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                {"id": "cv-s4t", "kind": "text", "text": "ci-runner 日志排查", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
               ]},
               {
                 "id": "cv-s5",
@@ -7104,7 +7121,7 @@
               "height": "fill_container",
               "alignItems": "center",
               "children": [
-              {"id": "cv-chat", "kind": "frame", "name": "消息列", "layout": "vertical", "gap": "$space-12", "width": 440, "children": [
+              {"id": "cv-chat", "kind": "frame", "name": "消息列", "layout": "vertical", "gap": "$space-12", "width": 444, "children": [
                 {"id": "cv-userrow", "kind": "frame", "name": "用户消息", "width": "fill_container", "justifyContent": "end", "children": [
                   {
                     "id": "cv-userrow-bubble",
@@ -7117,7 +7134,7 @@
                     {"id": "cv-userrow-t", "kind": "text", "text": "打开设计稿，我要看运行中那页。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"}
                   ]}
                 ]},
-                {"id": "cv-assist1", "kind": "text", "width": 440, "text": "画布 rail 已打开 gax.ax，当前显示 pg-run（1180×780，缩放为适应窗口）。要导出就点工具栏的「导出 PNG」，或在 ⌘K 里选「导出当前页 PNG」。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "lineHeight": 1.5, "wrap": "width", "textGrowth": "fixed-width", "fill": "$text-primary"},
+                {"id": "cv-assist1", "kind": "text", "width": 444, "text": "画布 rail 已打开 gax.ax，当前显示 pg-run（1180×780，缩放为适应窗口）。要导出就点工具栏的「导出 PNG」，或在 ⌘K 里选「导出当前页 PNG」。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "lineHeight": 1.5, "wrap": "width", "textGrowth": "fixed-width", "fill": "$text-primary"},
                 {"id": "cv-hint", "kind": "frame", "name": "运行提示行", "gap": "$space-8", "alignItems": "center", "children": [
                   {"id": "cv-hint-dot", "kind": "ellipse", "width": 8, "height": 8, "fill": "$accent"},
                   {"id": "cv-hint-t", "kind": "text", "text": "正在生成…", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
@@ -7937,7 +7954,7 @@
             "fill": "$bg-card",
             "cornerRadius": 8,
             "children": [
-            {"id": "nw-tab-t", "kind": "text", "text": "修复画布 rail 导出 PNG 路径截断", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+            {"id": "nw-tab-t", "kind": "text", "text": "画布导出 PNG 路径截断", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
             {"id": "nw-tab-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$accent"},
             {"id": "nw-tab-x", "kind": "icon", "name": "x", "width": 12, "height": 12, "fill": "$text-tertiary"}
           ]},
@@ -8315,7 +8332,7 @@
             "fill": "$bg-card",
             "cornerRadius": 8,
             "children": [
-            {"id": "mn-tab-t", "kind": "text", "text": "命令面板随 rail 状态变化", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+            {"id": "mn-tab-t", "kind": "text", "text": "核对 DESIGN.md 的 token 表", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
             {"id": "mn-tab-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$accent"},
             {"id": "mn-tab-x", "kind": "icon", "name": "x", "width": 12, "height": 12, "fill": "$text-tertiary"}
           ]},
@@ -8488,7 +8505,7 @@
                     "children": [
                     {"id": "mn-tool1-chip-t", "kind": "text", "text": "完成", "fontSize": "$text-2xs", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$diff-green"}
                   ]},
-                  {"id": "mn-tool1-meta", "kind": "text", "text": "12 处匹配", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                  {"id": "mn-tool1-meta", "kind": "text", "text": "12 处匹配", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                   {"id": "mn-tool1-chev", "kind": "icon", "name": "chevron-down", "width": 13, "height": 13, "fill": "$text-tertiary"}
                 ]},
                 {"id": "mn-hint", "kind": "frame", "name": "运行提示行", "gap": "$space-8", "alignItems": "center", "children": [

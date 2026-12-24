@@ -322,17 +322,17 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
 
 **新会话（会话工作区空态）**。意图：直接说出任务，并知道 gax 在哪里做事。内容区居中列（纵向居中，内边距 40 / 24，gap 32）：问候块（「在 gax 中开始新任务」`text-2xl`/500 + 说明「gax 在当前工作区读代码、改文件、跑命令，每一步都在对话里可见。」`text-md` `text-secondary`，gap 8）→ 输入区（宽 840，纵向 gap 12）= 输入窗口 + 快速开始行。快速开始行左对齐、与输入窗口同宽：标签「试试这样问」`text-xs` `text-tertiary` + 三个 chip（`bg-input` r8，内边距 5 / 10，`text-xs` `text-secondary`），gap 8；点 chip 把文案填入输入行、不直接发送；文案为拟定（`docs/design-gaps.md` DG-23）：「说明当前仓库的模块结构」「修复当前失败的测试」「检查没有测试覆盖的改动」。快速开始行只在会话工作区空态出现，有消息后消失（稿 `pg-new`、`pg-first-run`）。
 
-**会话 · 消息列**。意图：一眼看出 Agent 说了什么、调了什么、是否已停下。列宽 840 居中（rail 时 440），外边距 16 / 24，项间距 12：
+**会话 · 消息列**。意图：一眼看出 Agent 说了什么、调了什么、是否已停下。列宽 840 居中（rail 时 444，与输入窗口同宽），外边距 16 / 24，项间距 12：
 
 | 元素 | 几何（token） | 状态与文案 |
 |------|---------------|------------|
 | 用户消息 | 右对齐气泡：`accent-soft`，r12，内边距 10 / 12，`text-md`；最大宽度为列宽 80% | — |
 | 助手正文 | 无底、整列宽、`text-md`/400、行高 1.5；代码块 `font-mono` `text-xs`，底 `bg-input` r8，内边距 8 / 10 | 流式输出时末尾跟运行提示行 |
-| 工具卡 | 整列宽 `bg-card` r8，内边距 8 / 12，gap 8：图标 13 `accent` + 名称 `font-mono` `text-sm`/600 + 参数 `font-mono` `text-sm` `text-secondary`（单行，超出省略）+ 增删 `+N` / `−N` `font-mono` `text-xs`/600（`diff-green` / `diff-red`）+ 弹性 + 状态 chip + 大小或耗时 `text-xs` `text-tertiary` + `chevron-down` 13 | chip：运行中 / 完成 / 失败。展开后在卡内追加输出块（`bg-input` r8，内边距 8 / 10，`font-mono` `text-xs`，行高 1.6，超 16 行块内滚动） |
+| 工具卡 | 整列宽 `bg-card` r8，内边距 8 / 12，gap 8：图标 13 `accent` + 名称 `font-mono` `text-sm`/600 + 参数 `font-mono` `text-sm` `text-secondary`（单行，超出省略）+ 增删 `+N` / `-N` `font-mono` `text-xs`/600（`diff-green` / `diff-red`）+ 弹性 + 状态 chip + 大小或耗时 `font-mono` `text-xs` `text-tertiary` + `chevron-down` 13 | chip：运行中 / 完成 / 失败。展开后在卡内追加输出块（`bg-input` r8，内边距 8 / 10，`font-mono` `text-xs`，行高 1.6，超 16 行块内滚动） |
 | 运行提示行 | 状态点 8 + 文字 `text-xs` `text-tertiary`，gap 8 | 「正在生成…」（`accent` 呼吸）/「已停止」（空心环 `text-tertiary`） |
 
 - 工具图标映射：`read` → `file-search`；`bash` → `square-terminal`；`apply_changes` / `write` → `file-pen`；`ls` → `folder-open`；`grep` → `text-search`；`delegate` → `users`；表外工具补稿时在此登记，登记前用 `file-search`。工具卡展开后头行的 `chevron-down` 换成 `chevron-up`（稿 `pg-failed`）。
-- 工具卡展开内容：`bash` 显示命令或输出块（`bg-input` r8，内边距 8 / 10，`font-mono` `text-xs` `text-primary`）；`write` / `apply_changes` 显示 `+N −N` 摘要，展开为 diff 块（增行 `diff-green`、删行 `diff-red`）。
+- 工具卡展开内容：`bash` 显示命令或输出块（`bg-input` r8，内边距 8 / 10，`font-mono` `text-xs` `text-primary`）；`write` / `apply_changes` 显示 `+N -N` 摘要，展开为 diff 块（增行 `diff-green`、删行 `diff-red`）。
 
 **会话 · 输入窗口**。意图：任何时刻都能输入，且知道按下去会发生什么。自上而下 gap 4：上下文行 → 窗体（`bg-card` r14，内边距 14 / 16 / 12 / 16，内部 gap 14：输入行 → 底栏）。宽 840 居中，外边距 8 / 24；rail 时随主卡片伸缩。
 
@@ -347,6 +347,7 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
 | 空闲、无输入 | 「向 gax 描述任务，Cmd+回车 发送；运行中输入会排队为后续消息。」/「上下文 0 / 200K」 | `accent-soft` 底 + `accent` `arrow-up`（弱化） |
 | 空闲、有输入 | 同上 | `accent` + `arrow-up` |
 | 运行中 | 运行中提交的输入转为排队消息：原文留在输入行、前缀「排队一条消息：」、颜色降为 `text-secondary` /「输入 12.4K · 输出 3.1K」 | `accent` + `square`（停止） |
+| 载入中 | 占位同空闲；上下文行百分比位「—」、用量「上下文 — / 200K」（会话尚未载入，用量未知，不写 0） | 同空闲 |
 
 **Rail 内容区**。意图：看 Agent 刚才看到的输出，或自己动手。rail 是用户通道，与 Agent 的工具调用分开展示；头行 chip 说明通道类型。
 
@@ -362,7 +363,7 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
 **三态**：
 
 - 空：会话工作区 = 新会话页；会话列表为空时在列表位显示「还没有会话」（`text-xs`/500 `text-secondary`）+「发送第一条任务后会出现在这里。」（`text-xs` `text-tertiary`，定宽 220，gap 2），不再重复入口行——侧栏顶部已有高亮的「新会话 ⌘⇧N」行，任务入口是中央输入窗口（稿 `pg-first-run`）。
-- 加载：切换或恢复会话时消息列保持滚动容器高度，顶部一行「正在载入会话…」`text-xs` `text-tertiary`；不画骨架，输入窗口与状态条照常（稿 `pg-loading`）。
+- 加载：切换或恢复会话时消息列保持滚动容器高度，顶部一行「正在载入会话…」`text-xs` `text-tertiary`；不画骨架，输入窗口与状态条照常（稿 `pg-loading`）。载入期间标题栏标签页不画状态点（运行状态未知），输入窗口的用量位写「—」（上下文行百分比位与底栏用量都写「—」，不写 0）。
 - 错误：一轮运行失败（stopReason=error）在消息列末尾放错误卡（`bg-card` r8，内边距 8 / 12：头行 = `circle-x` 13 `diff-red` +「运行失败」`text-sm`/600 + 弹性 +「重试」次级按钮；下一行为原因 `font-mono` `text-xs` `text-secondary`，定宽换行），标签页状态点与侧栏 chip 转为失败色，状态条同步摘要。失败 chip 标记单个工具，错误卡标记整轮运行（稿 `pg-failed`）。设置读存储失败的错误态见 §5.4。
 
 ### 5.4 弹层体系
@@ -473,7 +474,7 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
 | 开关 | 36×20，r10，内边距 2；旋钮 16 | 开 = `accent` 轨 + `text-inverse` 旋钮在右 · 关 = `bg-input` 轨 + `text-secondary` 旋钮在左（轨道与卡面只有 1.17:1，状态靠旋钮位置分辨） · 禁用 |
 | 下拉 / 值框 | `bg-input` r6，内边距 6 / 10，宽 180（模型下拉、添加服务商弹窗的服务商与接口类型下拉整行），`text-md` + `chevron-down` 13（展开后 `chevron-up`） | 默认 · 展开 · 禁用；模型下拉展开后为目录表（模型 / 上下文 / 输出上限），预设下拉展开后为分组列表（§5.4） |
 | 搜索框 | `bg-card` r8，内边距 6 / 10，gap 8，图标 14 | 空（占位 `text-tertiary`）· 有词 |
-| 会话标签页 | `bg-card` r8，内边距 6 / 10，gap 8 | 运行中 / 失败（状态点 7）/ 已中断（空心环 7） |
+| 会话标签页 | `bg-card` r8，内边距 6 / 10，gap 8 | 运行中 / 失败（状态点 7）/ 已中断（空心环 7）/ 载入中（不画状态点） |
 | 分隔线 | 1px `border-subtle` | — |
 | 命令面板行 | 高 34（内边距 8 / 12），r8 | 默认 · 选中 `bg-input` |
 | 错误卡 | `bg-card` r8，内边距 8 / 12 | 头行（`circle-x` 13 `diff-red` + 标题 + 弹性 + 次级按钮）+ 原因行 |
@@ -562,7 +563,7 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
 |----|------|
 | 设计视口 | 1180×780 |
 | 最小支持宽度 | 800×600；低于时窗口不再缩小（不支持更窄，不横向滚动） |
-| 断点 | ≥ 1180：侧栏 264、消息列与输入窗口 840、rail 400。960–1179：消息列与输入窗口随主卡片伸缩，rail 360。开启 rail 且窗口宽 < 1130（主卡片将不足 440）：侧栏自动折叠。800–959：侧栏默认折叠 |
+| 断点 | ≥ 1180：侧栏 264、消息列与输入窗口 840、rail 400。960–1179：消息列与输入窗口随主卡片伸缩，rail 360。开启 rail 且窗口宽 < 1130（主卡片将不足 444）：侧栏自动折叠。800–959：侧栏默认折叠 |
 | rail 宽度 | 默认 400，最小 300，最大 420，不超过内容区 40% |
 | 最小可点区域 | 图标按钮 28×28；发送按钮 30×30；开关 36×20；行高 ≥ 28；chip 不可点 |
 | 焦点环 | 2px `text-secondary`，外偏移 2，跟随控件圆角；仅键盘焦点呈现 |
