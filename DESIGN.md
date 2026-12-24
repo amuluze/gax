@@ -338,13 +338,13 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
 
 | 部件 | 规格 |
 |------|------|
-| 上下文行 | gap 6：百分比 `font-mono` `text-2xs`/500 `text-tertiary` + 2px 轨道 `bg-input` r1 + 填充 r1；填充宽度 = 轨道宽 × 百分比（取整；0% 不画填充节点）。颜色随预算：未达软预算 `accent`，达软预算 `warn`，达硬预算 `diff-red`（阈值引用行为契约的压缩双预算） |
+| 上下文行 | gap 6：百分比 `font-mono` `text-2xs`/500 `text-tertiary`（定宽 28、高 14，左对齐；轨道起点不随位数移动）+ 2px 轨道 `bg-input` r1 + 填充 r1；填充宽度 = 轨道宽 × 百分比（取整；0% 不画填充节点）。颜色随预算：未达软预算 `accent`，达软预算 `warn`，达硬预算 `diff-red`（阈值引用行为契约的压缩双预算） |
 | 输入行 | `text-cursor-input` 15 `text-tertiary` + 占位 `text-md` `text-secondary`；多行自增高至 8 行后内滚动；⌘回车 发送 |
-| 底栏（高 30） | gap 14：模型 chip（`sparkles` 14 `accent` + 模型名 `text-md`/500 + `chevron-down` 12）· 分支（`git-branch` 12 + `font-mono` `text-xs` `text-tertiary`）· 排队指示（`warn` 点 7 + 条数 `font-mono` `text-xs`）· 弹性 · 用量文字 `text-xs` `text-tertiary` · 发送按钮 30 圆 |
+| 底栏（高 30） | gap 14：模型 chip（`sparkles` 14 `accent` + 模型名 `text-md`/500 + `chevron-down` 12）· 分支（`git-branch` 12 + `font-mono` `text-xs` `text-tertiary`）· 排队指示（`warn` 点 7 + 条数 `font-mono` `text-xs`）· 弹性 · 用量文字 `font-mono` `text-xs` `text-tertiary` · 发送按钮 30 圆 |
 
 | 状态 | 占位 / 用量文字 | 发送按钮 |
 |------|-----------------|----------|
-| 空闲、无输入 | 「向 gax 描述任务，Cmd+回车 发送；运行中输入会排队为后续消息。」/「上下文 0 / 200K」 | `accent-soft` 底 + `accent` `arrow-up`（弱化） |
+| 空闲、无输入 | 「向 gax 描述任务，⌘回车 发送；运行中输入会排队为后续消息。」/「上下文 0 / 200K」 | `accent-soft` 底 + `accent` `arrow-up`（弱化） |
 | 空闲、有输入 | 同上 | `accent` + `arrow-up` |
 | 运行中 | 运行中提交的输入转为排队消息：原文留在输入行、前缀「排队一条消息：」、颜色降为 `text-secondary` /「输入 12.4K · 输出 3.1K」 | `accent` + `square`（停止） |
 | 载入中 | 占位同空闲；上下文行百分比位「—」、用量「上下文 — / 200K」（会话尚未载入，用量未知，不写 0） | 同空闲 |
@@ -519,7 +519,7 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
 |------|------|
 | 新会话问候 | 在 gax 中开始新任务 |
 | 新会话说明 | gax 在当前工作区读代码、改文件、跑命令，每一步都在对话里可见。 |
-| 输入占位 | 向 gax 描述任务，Cmd+回车 发送；运行中输入会排队为后续消息。 |
+| 输入占位 | 向 gax 描述任务，⌘回车 发送；运行中输入会排队为后续消息。 |
 | 运行提示 | 正在生成… |
 | 终端 rail chip | login shell |
 | 状态条 | ⌘K 命令面板 |

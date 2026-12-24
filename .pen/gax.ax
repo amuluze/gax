@@ -554,7 +554,7 @@
                         "children": [
                       {"id": "n-ctx-row", "kind": "frame", "name": "上下文用量", "gap": "$space-6", "width": "fill_container", "alignItems": "center",
                         "children": [
-                          {"id": "n-ctx-pct", "kind": "text", "text": "0%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
+                          {"id": "n-ctx-pct", "kind": "text", "width": 28, "height": 14, "text": "0%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                           {"id": "n-ctx-bar", "kind": "frame", "width": "fill_container", "height": 2, "fill": "$bg-input", "cornerRadius": 1, "children": []}
                         ]},
                       {"id": "n-comp-body", "kind": "frame", "layout": "vertical", "gap": "$space-14",
@@ -564,7 +564,7 @@
                           {"id": "n-comp-ph", "kind": "frame", "name": "输入文本", "gap": "$space-10", "width": "fill_container", "alignItems": "center",
                             "children": [
                               {"id": "n-comp-ic", "kind": "icon", "name": "text-cursor-input", "width": 15, "height": 15, "fill": "$text-tertiary"},
-                              {"id": "n-comp-t", "kind": "text", "text": "向 gax 描述任务，Cmd+回车 发送；运行中输入会排队为后续消息。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                              {"id": "n-comp-t", "kind": "text", "text": "向 gax 描述任务，⌘回车 发送；运行中输入会排队为后续消息。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
                             ]},
                           {"id": "n-comp-row", "kind": "frame", "name": "输入底栏", "gap": "$space-14", "width": "fill_container", "alignItems": "center",
                             "children": [
@@ -583,7 +583,7 @@
                                 "children": [
                                 ]},
                               {"id": "n-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                              {"id": "n-comp-ctx", "kind": "text", "text": "上下文 0 / 200K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                              {"id": "n-comp-ctx", "kind": "text", "text": "上下文 0 / 200K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                               {"id": "n-send", "kind": "frame", "width": 30, "height": 30, "justifyContent": "center", "alignItems": "center", "fill": "$accent-soft", "cornerRadius": 999,
                                 "children": [
                                   {"id": "n-send-ic", "kind": "icon", "name": "arrow-up", "width": 15, "height": 15, "fill": "$accent"}
@@ -912,7 +912,7 @@
                   "width": "fill_container",
                   "alignItems": "center",
                   "children": [
-                  {"id": "fr-ctx-pct", "kind": "text", "text": "0%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
+                  {"id": "fr-ctx-pct", "kind": "text", "width": 28, "height": 14, "text": "0%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                   {
                     "id": "fr-ctx-bar",
                     "kind": "frame",
@@ -942,7 +942,7 @@
                     "alignItems": "center",
                     "children": [
                     {"id": "fr-comp-ic", "kind": "icon", "name": "text-cursor-input", "width": 15, "height": 15, "fill": "$text-tertiary"},
-                    {"id": "fr-comp-t", "kind": "text", "text": "向 gax 描述任务，Cmd+回车 发送；运行中输入会排队为后续消息。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                    {"id": "fr-comp-t", "kind": "text", "text": "向 gax 描述任务，⌘回车 发送；运行中输入会排队为后续消息。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
                   ]},
                   {
                     "id": "fr-comp-row",
@@ -963,7 +963,7 @@
                     ]},
                     {"id": "fr-comp-queue", "kind": "frame", "gap": "$space-4", "alignItems": "center", "children": []},
                     {"id": "fr-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                    {"id": "fr-comp-ctx", "kind": "text", "text": "上下文 0 / 200K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                    {"id": "fr-comp-ctx", "kind": "text", "text": "上下文 0 / 200K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                     {
                       "id": "fr-send",
                       "kind": "frame",
@@ -1361,7 +1361,7 @@
                   "width": "fill_container",
                   "alignItems": "center",
                   "children": [
-                  {"id": "ld-ctx-pct", "kind": "text", "text": "—", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
+                  {"id": "ld-ctx-pct", "kind": "text", "width": 28, "height": 14, "text": "—", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                   {
                     "id": "ld-ctx-bar",
                     "kind": "frame",
@@ -1391,7 +1391,7 @@
                     "alignItems": "center",
                     "children": [
                     {"id": "ld-comp-ic", "kind": "icon", "name": "text-cursor-input", "width": 15, "height": 15, "fill": "$text-tertiary"},
-                    {"id": "ld-comp-t", "kind": "text", "text": "向 gax 描述任务，Cmd+回车 发送；运行中输入会排队为后续消息。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                    {"id": "ld-comp-t", "kind": "text", "text": "向 gax 描述任务，⌘回车 发送；运行中输入会排队为后续消息。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
                   ]},
                   {
                     "id": "ld-comp-row",
@@ -1412,7 +1412,7 @@
                     ]},
                     {"id": "ld-comp-queue", "kind": "frame", "gap": "$space-4", "alignItems": "center", "children": []},
                     {"id": "ld-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                    {"id": "ld-comp-ctx", "kind": "text", "text": "上下文 — / 200K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                    {"id": "ld-comp-ctx", "kind": "text", "text": "上下文 — / 200K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                     {
                       "id": "ld-send",
                       "kind": "frame",
@@ -1853,7 +1853,7 @@
                     "children": [
                       {"id": "r-ctx-row", "kind": "frame", "name": "上下文用量", "gap": "$space-6", "width": "fill_container", "alignItems": "center",
                         "children": [
-                          {"id": "r-ctx-pct", "kind": "text", "text": "12%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
+                          {"id": "r-ctx-pct", "kind": "text", "width": 28, "height": 14, "text": "12%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                           {"id": "r-ctx-bar", "kind": "frame", "width": "fill_container", "height": 2, "fill": "$bg-input", "cornerRadius": 1, "children": [
                             {"id": "r-ctx-fill", "kind": "rect", "width": 99, "height": 2, "fill": "$accent", "cornerRadius": 1}
                           ]}
@@ -1886,7 +1886,7 @@
                                   {"id": "r-q-t", "kind": "text", "text": "1", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"}
                                 ]},
                               {"id": "r-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                              {"id": "r-comp-ctx", "kind": "text", "text": "输入 12.4K · 输出 3.1K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                              {"id": "r-comp-ctx", "kind": "text", "text": "输入 12.4K · 输出 3.1K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                               {"id": "r-send", "kind": "frame", "width": 30, "height": 30, "justifyContent": "center", "alignItems": "center", "fill": "$accent", "cornerRadius": 999,
                                 "children": [
                                   {"id": "r-send-ic", "kind": "icon", "name": "square", "width": 12, "height": 12, "fill": "$text-inverse"}
@@ -2362,7 +2362,7 @@
                   "width": "fill_container",
                   "alignItems": "center",
                   "children": [
-                  {"id": "ab-ctx-pct", "kind": "text", "text": "18%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
+                  {"id": "ab-ctx-pct", "kind": "text", "width": 28, "height": 14, "text": "18%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                   {"id": "ab-ctx-bar", "kind": "frame", "width": "fill_container", "height": 2, "fill": "$bg-input", "cornerRadius": 1, "children": [
                     {"id": "ab-ctx-fill", "kind": "rect", "width": 147, "height": 2, "fill": "$accent", "cornerRadius": 1}
                   ]}
@@ -2407,7 +2407,7 @@
                     ]},
                     {"id": "ab-comp-queue", "kind": "frame", "gap": "$space-4", "alignItems": "center", "children": []},
                     {"id": "ab-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                    {"id": "ab-comp-ctx", "kind": "text", "text": "输入 11.2K · 输出 2.9K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                    {"id": "ab-comp-ctx", "kind": "text", "text": "输入 11.2K · 输出 2.9K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                     {
                       "id": "ab-send",
                       "kind": "frame",
@@ -2861,7 +2861,7 @@
                     "fill": "$bg-input",
                     "cornerRadius": 8,
                     "children": [
-                    {"id": "er-tool2-out-t", "kind": "text", "width": 794, "text": "--- FAIL: TestExportPageName (0.01s)\n    render_test.go:88: file name = \"page-01-GAX________1180x780.png\"\n    render_test.go:91: want page name kept, got 48-byte truncation\nFAIL\nexit status 1", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "lineHeight": 1.6, "wrap": "width", "textGrowth": "fixed-width", "fill": "$text-primary"}
+                    {"id": "er-tool2-out-t", "kind": "text", "width": 796, "text": "--- FAIL: TestExportPageName (0.01s)\n    render_test.go:88: file name = \"page-01-GAX________1180x780.png\"\n    render_test.go:91: want page name kept, got 48-byte truncation\nFAIL\nexit status 1", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "lineHeight": 1.6, "wrap": "width", "textGrowth": "fixed-width", "fill": "$text-primary"}
                   ]}
                 ]},
                 {"id": "er-assist2", "kind": "text", "width": 840, "text": "失败用例已复现截断。开始改 sanitize 之前，这一轮请求被模型服务中断：", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "lineHeight": 1.5, "wrap": "width", "textGrowth": "fixed-width", "fill": "$text-primary"},
@@ -2918,7 +2918,7 @@
                   "width": "fill_container",
                   "alignItems": "center",
                   "children": [
-                  {"id": "er-ctx-pct", "kind": "text", "text": "31%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
+                  {"id": "er-ctx-pct", "kind": "text", "width": 28, "height": 14, "text": "31%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                   {"id": "er-ctx-bar", "kind": "frame", "width": "fill_container", "height": 2, "fill": "$bg-input", "cornerRadius": 1, "children": [
                     {"id": "er-ctx-fill", "kind": "rect", "width": 253, "height": 2, "fill": "$accent", "cornerRadius": 1}
                   ]}
@@ -2942,7 +2942,7 @@
                     "alignItems": "center",
                     "children": [
                     {"id": "er-comp-ic", "kind": "icon", "name": "text-cursor-input", "width": 15, "height": 15, "fill": "$text-tertiary"},
-                    {"id": "er-comp-t", "kind": "text", "text": "向 gax 描述任务，Cmd+回车 发送；运行中输入会排队为后续消息。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                    {"id": "er-comp-t", "kind": "text", "text": "向 gax 描述任务，⌘回车 发送；运行中输入会排队为后续消息。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
                   ]},
                   {
                     "id": "er-comp-row",
@@ -2963,7 +2963,7 @@
                     ]},
                     {"id": "er-comp-queue", "kind": "frame", "gap": "$space-4", "alignItems": "center", "children": []},
                     {"id": "er-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                    {"id": "er-comp-ctx", "kind": "text", "text": "输入 38.9K · 输出 9.4K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                    {"id": "er-comp-ctx", "kind": "text", "text": "输入 38.9K · 输出 9.4K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                     {
                       "id": "er-send",
                       "kind": "frame",
@@ -3313,7 +3313,7 @@
                     "children": [
                       {"id": "t-ctx-row", "kind": "frame", "name": "上下文用量", "gap": "$space-6", "width": "fill_container", "alignItems": "center",
                         "children": [
-                          {"id": "t-ctx-pct", "kind": "text", "text": "8%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
+                          {"id": "t-ctx-pct", "kind": "text", "width": 28, "height": 14, "text": "8%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                           {"id": "t-ctx-bar", "kind": "frame", "width": "fill_container", "height": 2, "fill": "$bg-input", "cornerRadius": 1, "children": [
                             {"id": "t-ctx-fill", "kind": "rect", "width": 35, "height": 2, "fill": "$accent", "cornerRadius": 1}
                           ]}
@@ -3346,7 +3346,7 @@
                                   {"id": "t-q-t", "kind": "text", "text": "1", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"}
                                 ]},
                               {"id": "t-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                              {"id": "t-comp-ctx", "kind": "text", "text": "输入 13.1K · 输出 3.4K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                              {"id": "t-comp-ctx", "kind": "text", "text": "输入 13.1K · 输出 3.4K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                               {"id": "t-send", "kind": "frame", "width": 30, "height": 30, "justifyContent": "center", "alignItems": "center", "fill": "$accent", "cornerRadius": 999,
                                 "children": [
                                   {"id": "t-send-ic", "kind": "icon", "name": "square", "width": 12, "height": 12, "fill": "$text-inverse"}
@@ -3833,7 +3833,7 @@
                   "width": "fill_container",
                   "alignItems": "center",
                   "children": [
-                  {"id": "br-ctx-pct", "kind": "text", "text": "16%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
+                  {"id": "br-ctx-pct", "kind": "text", "width": 28, "height": 14, "text": "16%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                   {"id": "br-ctx-bar", "kind": "frame", "width": "fill_container", "height": 2, "fill": "$bg-input", "cornerRadius": 1, "children": [
                     {"id": "br-ctx-fill", "kind": "rect", "width": 67, "height": 2, "fill": "$accent", "cornerRadius": 1}
                   ]}
@@ -3881,7 +3881,7 @@
                       {"id": "br-q-t", "kind": "text", "text": "1", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"}
                     ]},
                     {"id": "br-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                    {"id": "br-comp-ctx", "kind": "text", "text": "输入 9.3K · 输出 2.8K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                    {"id": "br-comp-ctx", "kind": "text", "text": "输入 9.3K · 输出 2.8K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                     {
                       "id": "br-send",
                       "kind": "frame",
@@ -4751,7 +4751,7 @@
                   "width": "fill_container",
                   "alignItems": "center",
                   "children": [
-                  {"id": "cv-ctx-pct", "kind": "text", "text": "21%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
+                  {"id": "cv-ctx-pct", "kind": "text", "width": 28, "height": 14, "text": "21%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                   {"id": "cv-ctx-bar", "kind": "frame", "width": "fill_container", "height": 2, "fill": "$bg-input", "cornerRadius": 1, "children": [
                     {"id": "cv-ctx-fill", "kind": "rect", "width": 88, "height": 2, "fill": "$accent", "cornerRadius": 1}
                   ]}
@@ -4799,7 +4799,7 @@
                       {"id": "cv-q-t", "kind": "text", "text": "1", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"}
                     ]},
                     {"id": "cv-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                    {"id": "cv-comp-ctx", "kind": "text", "text": "输入 10.1K · 输出 3.5K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                    {"id": "cv-comp-ctx", "kind": "text", "text": "输入 10.1K · 输出 3.5K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                     {
                       "id": "cv-send",
                       "kind": "frame",
@@ -5427,7 +5427,7 @@
                   "width": "fill_container",
                   "alignItems": "center",
                   "children": [
-                  {"id": "ssh-ctx-pct", "kind": "text", "text": "9%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
+                  {"id": "ssh-ctx-pct", "kind": "text", "width": 28, "height": 14, "text": "9%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                   {"id": "ssh-ctx-bar", "kind": "frame", "width": "fill_container", "height": 2, "fill": "$bg-input", "cornerRadius": 1, "children": [
                     {"id": "ssh-ctx-fill", "kind": "rect", "width": 38, "height": 2, "fill": "$accent", "cornerRadius": 1}
                   ]}
@@ -5475,7 +5475,7 @@
                       {"id": "ssh-q-t", "kind": "text", "text": "1", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"}
                     ]},
                     {"id": "ssh-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                    {"id": "ssh-comp-ctx", "kind": "text", "text": "输入 7.6K · 输出 2.2K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                    {"id": "ssh-comp-ctx", "kind": "text", "text": "输入 7.6K · 输出 2.2K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                     {
                       "id": "ssh-send",
                       "kind": "frame",
@@ -5746,7 +5746,7 @@
       {"id": "shh-composerwrap", "kind": "frame", "padding": ["$space-8", "$space-24", "$space-8", "$space-24"], "width": "fill_container", "justifyContent": "center", "children": [
         {"id": "shh-composer", "kind": "frame", "name": "输入窗口", "layout": "vertical", "gap": "$space-4", "width": "fill_container", "children": [
           {"id": "shh-ctx-row", "kind": "frame", "name": "上下文用量", "gap": "$space-6", "width": "fill_container", "alignItems": "center", "children": [
-            {"id": "shh-ctx-pct", "kind": "text", "text": "9%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
+            {"id": "shh-ctx-pct", "kind": "text", "width": 28, "height": 14, "text": "9%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
             {"id": "shh-ctx-bar", "kind": "frame", "width": "fill_container", "height": 2, "fill": "$bg-input", "cornerRadius": 1, "children": [
               {"id": "shh-ctx-fill", "kind": "rect", "width": 38, "height": 2, "fill": "$accent", "cornerRadius": 1}
             ]}
@@ -5774,7 +5774,7 @@
                 {"id": "shh-q-t", "kind": "text", "text": "1", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"}
               ]},
               {"id": "shh-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-              {"id": "shh-comp-ctx", "kind": "text", "text": "输入 7.6K · 输出 2.2K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+              {"id": "shh-comp-ctx", "kind": "text", "text": "输入 7.6K · 输出 2.2K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
               {"id": "shh-send", "kind": "frame", "width": 30, "height": 30, "justifyContent": "center", "alignItems": "center", "fill": "$accent", "cornerRadius": 999, "children": [
                 {"id": "shh-send-ic", "kind": "icon", "name": "square", "width": 12, "height": 12, "fill": "$text-inverse"}
               ]}
@@ -6023,7 +6023,7 @@
       {"id": "shc-composerwrap", "kind": "frame", "padding": ["$space-8", "$space-24", "$space-8", "$space-24"], "width": "fill_container", "justifyContent": "center", "children": [
         {"id": "shc-composer", "kind": "frame", "name": "输入窗口", "layout": "vertical", "gap": "$space-4", "width": "fill_container", "children": [
           {"id": "shc-ctx-row", "kind": "frame", "name": "上下文用量", "gap": "$space-6", "width": "fill_container", "alignItems": "center", "children": [
-            {"id": "shc-ctx-pct", "kind": "text", "text": "9%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
+            {"id": "shc-ctx-pct", "kind": "text", "width": 28, "height": 14, "text": "9%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
             {"id": "shc-ctx-bar", "kind": "frame", "width": "fill_container", "height": 2, "fill": "$bg-input", "cornerRadius": 1, "children": [
               {"id": "shc-ctx-fill", "kind": "rect", "width": 38, "height": 2, "fill": "$accent", "cornerRadius": 1}
             ]}
@@ -6051,7 +6051,7 @@
                 {"id": "shc-q-t", "kind": "text", "text": "1", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"}
               ]},
               {"id": "shc-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-              {"id": "shc-comp-ctx", "kind": "text", "text": "输入 7.6K · 输出 2.2K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+              {"id": "shc-comp-ctx", "kind": "text", "text": "输入 7.6K · 输出 2.2K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
               {"id": "shc-send", "kind": "frame", "width": 30, "height": 30, "justifyContent": "center", "alignItems": "center", "fill": "$accent", "cornerRadius": 999, "children": [
                 {"id": "shc-send-ic", "kind": "icon", "name": "square", "width": 12, "height": 12, "fill": "$text-inverse"}
               ]}
@@ -6300,7 +6300,7 @@
       {"id": "scf-composerwrap", "kind": "frame", "padding": ["$space-8", "$space-24", "$space-8", "$space-24"], "width": "fill_container", "justifyContent": "center", "children": [
         {"id": "scf-composer", "kind": "frame", "name": "输入窗口", "layout": "vertical", "gap": "$space-4", "width": "fill_container", "children": [
           {"id": "scf-ctx-row", "kind": "frame", "name": "上下文用量", "gap": "$space-6", "width": "fill_container", "alignItems": "center", "children": [
-            {"id": "scf-ctx-pct", "kind": "text", "text": "9%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
+            {"id": "scf-ctx-pct", "kind": "text", "width": 28, "height": 14, "text": "9%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
             {"id": "scf-ctx-bar", "kind": "frame", "width": "fill_container", "height": 2, "fill": "$bg-input", "cornerRadius": 1, "children": [
               {"id": "scf-ctx-fill", "kind": "rect", "width": 38, "height": 2, "fill": "$accent", "cornerRadius": 1}
             ]}
@@ -6328,7 +6328,7 @@
                 {"id": "scf-q-t", "kind": "text", "text": "1", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"}
               ]},
               {"id": "scf-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-              {"id": "scf-comp-ctx", "kind": "text", "text": "输入 7.6K · 输出 2.2K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+              {"id": "scf-comp-ctx", "kind": "text", "text": "输入 7.6K · 输出 2.2K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
               {"id": "scf-send", "kind": "frame", "width": 30, "height": 30, "justifyContent": "center", "alignItems": "center", "fill": "$accent", "cornerRadius": 999, "children": [
                 {"id": "scf-send-ic", "kind": "icon", "name": "square", "width": 12, "height": 12, "fill": "$text-inverse"}
               ]}
@@ -6577,7 +6577,7 @@
       {"id": "sxe-composerwrap", "kind": "frame", "padding": ["$space-8", "$space-24", "$space-8", "$space-24"], "width": "fill_container", "justifyContent": "center", "children": [
         {"id": "sxe-composer", "kind": "frame", "name": "输入窗口", "layout": "vertical", "gap": "$space-4", "width": "fill_container", "children": [
           {"id": "sxe-ctx-row", "kind": "frame", "name": "上下文用量", "gap": "$space-6", "width": "fill_container", "alignItems": "center", "children": [
-            {"id": "sxe-ctx-pct", "kind": "text", "text": "9%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
+            {"id": "sxe-ctx-pct", "kind": "text", "width": 28, "height": 14, "text": "9%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
             {"id": "sxe-ctx-bar", "kind": "frame", "width": "fill_container", "height": 2, "fill": "$bg-input", "cornerRadius": 1, "children": [
               {"id": "sxe-ctx-fill", "kind": "rect", "width": 38, "height": 2, "fill": "$accent", "cornerRadius": 1}
             ]}
@@ -6605,7 +6605,7 @@
                 {"id": "sxe-q-t", "kind": "text", "text": "1", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"}
               ]},
               {"id": "sxe-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-              {"id": "sxe-comp-ctx", "kind": "text", "text": "输入 7.6K · 输出 2.2K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+              {"id": "sxe-comp-ctx", "kind": "text", "text": "输入 7.6K · 输出 2.2K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
               {"id": "sxe-send", "kind": "frame", "width": 30, "height": 30, "justifyContent": "center", "alignItems": "center", "fill": "$accent", "cornerRadius": 999, "children": [
                 {"id": "sxe-send-ic", "kind": "icon", "name": "square", "width": 12, "height": 12, "fill": "$text-inverse"}
               ]}
@@ -6852,7 +6852,7 @@
       {"id": "shf-composerwrap", "kind": "frame", "padding": ["$space-8", "$space-24", "$space-8", "$space-24"], "width": "fill_container", "justifyContent": "center", "children": [
         {"id": "shf-composer", "kind": "frame", "name": "输入窗口", "layout": "vertical", "gap": "$space-4", "width": "fill_container", "children": [
           {"id": "shf-ctx-row", "kind": "frame", "name": "上下文用量", "gap": "$space-6", "width": "fill_container", "alignItems": "center", "children": [
-            {"id": "shf-ctx-pct", "kind": "text", "text": "9%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
+            {"id": "shf-ctx-pct", "kind": "text", "width": 28, "height": 14, "text": "9%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
             {"id": "shf-ctx-bar", "kind": "frame", "width": "fill_container", "height": 2, "fill": "$bg-input", "cornerRadius": 1, "children": [
               {"id": "shf-ctx-fill", "kind": "rect", "width": 38, "height": 2, "fill": "$accent", "cornerRadius": 1}
             ]}
@@ -6880,7 +6880,7 @@
                 {"id": "shf-q-t", "kind": "text", "text": "1", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"}
               ]},
               {"id": "shf-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-              {"id": "shf-comp-ctx", "kind": "text", "text": "输入 7.6K · 输出 2.2K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+              {"id": "shf-comp-ctx", "kind": "text", "text": "输入 7.6K · 输出 2.2K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
               {"id": "shf-send", "kind": "frame", "width": 30, "height": 30, "justifyContent": "center", "alignItems": "center", "fill": "$accent", "cornerRadius": 999, "children": [
                 {"id": "shf-send-ic", "kind": "icon", "name": "square", "width": 12, "height": 12, "fill": "$text-inverse"}
               ]}
@@ -7127,7 +7127,7 @@
       {"id": "she-composerwrap", "kind": "frame", "padding": ["$space-8", "$space-24", "$space-8", "$space-24"], "width": "fill_container", "justifyContent": "center", "children": [
         {"id": "she-composer", "kind": "frame", "name": "输入窗口", "layout": "vertical", "gap": "$space-4", "width": "fill_container", "children": [
           {"id": "she-ctx-row", "kind": "frame", "name": "上下文用量", "gap": "$space-6", "width": "fill_container", "alignItems": "center", "children": [
-            {"id": "she-ctx-pct", "kind": "text", "text": "9%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
+            {"id": "she-ctx-pct", "kind": "text", "width": 28, "height": 14, "text": "9%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
             {"id": "she-ctx-bar", "kind": "frame", "width": "fill_container", "height": 2, "fill": "$bg-input", "cornerRadius": 1, "children": [
               {"id": "she-ctx-fill", "kind": "rect", "width": 38, "height": 2, "fill": "$accent", "cornerRadius": 1}
             ]}
@@ -7155,7 +7155,7 @@
                 {"id": "she-q-t", "kind": "text", "text": "1", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"}
               ]},
               {"id": "she-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-              {"id": "she-comp-ctx", "kind": "text", "text": "输入 7.6K · 输出 2.2K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+              {"id": "she-comp-ctx", "kind": "text", "text": "输入 7.6K · 输出 2.2K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
               {"id": "she-send", "kind": "frame", "width": 30, "height": 30, "justifyContent": "center", "alignItems": "center", "fill": "$accent", "cornerRadius": 999, "children": [
                 {"id": "she-send-ic", "kind": "icon", "name": "square", "width": 12, "height": 12, "fill": "$text-inverse"}
               ]}
@@ -7341,7 +7341,7 @@
       {"id": "shr-composerwrap", "kind": "frame", "padding": ["$space-8", "$space-24", "$space-8", "$space-24"], "width": "fill_container", "justifyContent": "center", "children": [
         {"id": "shr-composer", "kind": "frame", "name": "输入窗口", "layout": "vertical", "gap": "$space-4", "width": "fill_container", "children": [
           {"id": "shr-ctx-row", "kind": "frame", "name": "上下文用量", "gap": "$space-6", "width": "fill_container", "alignItems": "center", "children": [
-            {"id": "shr-ctx-pct", "kind": "text", "text": "9%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
+            {"id": "shr-ctx-pct", "kind": "text", "width": 28, "height": 14, "text": "9%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
             {"id": "shr-ctx-bar", "kind": "frame", "width": "fill_container", "height": 2, "fill": "$bg-input", "cornerRadius": 1, "children": [
               {"id": "shr-ctx-fill", "kind": "rect", "width": 38, "height": 2, "fill": "$accent", "cornerRadius": 1}
             ]}
@@ -7369,7 +7369,7 @@
                 {"id": "shr-q-t", "kind": "text", "text": "1", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"}
               ]},
               {"id": "shr-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-              {"id": "shr-comp-ctx", "kind": "text", "text": "输入 7.6K · 输出 2.2K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+              {"id": "shr-comp-ctx", "kind": "text", "text": "输入 7.6K · 输出 2.2K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
               {"id": "shr-send", "kind": "frame", "width": 30, "height": 30, "justifyContent": "center", "alignItems": "center", "fill": "$accent", "cornerRadius": 999, "children": [
                 {"id": "shr-send-ic", "kind": "icon", "name": "square", "width": 12, "height": 12, "fill": "$text-inverse"}
               ]}
@@ -8105,7 +8105,7 @@
                   "width": "fill_container",
                   "alignItems": "center",
                   "children": [
-                  {"id": "nw-ctx-pct", "kind": "text", "text": "8%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
+                  {"id": "nw-ctx-pct", "kind": "text", "width": 28, "height": 14, "text": "8%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                   {"id": "nw-ctx-bar", "kind": "frame", "width": "fill_container", "height": 2, "fill": "$bg-input", "cornerRadius": 1, "children": [
                     {"id": "nw-ctx-fill", "kind": "rect", "width": 41, "height": 2, "fill": "$accent", "cornerRadius": 1}
                   ]}
@@ -8153,7 +8153,7 @@
                       {"id": "nw-q-t", "kind": "text", "text": "1", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"}
                     ]},
                     {"id": "nw-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                    {"id": "nw-comp-ctx", "kind": "text", "text": "输入 13.1K · 输出 3.4K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                    {"id": "nw-comp-ctx", "kind": "text", "text": "输入 13.1K · 输出 3.4K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                     {
                       "id": "nw-send",
                       "kind": "frame",
@@ -8509,7 +8509,7 @@
                   "width": "fill_container",
                   "alignItems": "center",
                   "children": [
-                  {"id": "mn-ctx-pct", "kind": "text", "text": "6%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
+                  {"id": "mn-ctx-pct", "kind": "text", "width": 28, "height": 14, "text": "6%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                   {"id": "mn-ctx-bar", "kind": "frame", "width": "fill_container", "height": 2, "fill": "$bg-input", "cornerRadius": 1, "children": [
                     {"id": "mn-ctx-fill", "kind": "rect", "width": 43, "height": 2, "fill": "$accent", "cornerRadius": 1}
                   ]}
@@ -8557,7 +8557,7 @@
                       {"id": "mn-q-t", "kind": "text", "text": "1", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"}
                     ]},
                     {"id": "mn-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                    {"id": "mn-comp-ctx", "kind": "text", "text": "输入 5.2K · 输出 1.1K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                    {"id": "mn-comp-ctx", "kind": "text", "text": "输入 5.2K · 输出 1.1K", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
                     {
                       "id": "mn-send",
                       "kind": "frame",
