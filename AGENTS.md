@@ -43,7 +43,7 @@ gax 由入口 `cmd/gax` 与 `internal/` 下 11 个包组成：`agent`（turn 循
 | `internal/` | 全部实现包，职责见下方包地图 |
 | `docs/` | 实现文档：重写方案、上游需求、迁移需求清单 |
 | `scripts/` | 实测脚本（真实 API 验证，不进 CI）与文档门禁 `doc-check.sh`（G1 结构检查）、`doc-fact.sh`（G2 事实对账）；规则实现分别在 `doccheck/`、`docfact/`，共用底座 `docgate/` |
-| `.pen/` | `.ax` 设计稿：单文件 `gax.ax`（38 页，含主窗口 / 设置弹窗 / 输入窗口等，页清单见 `DESIGN.md` §5.1）；画布 rail 与 PNG 导出的输入 |
+| `.pen/` | `.ax` 设计稿：单文件 `gax.ax`（20 页，含会话窗口与设置相关页，页清单见 `DESIGN.md` §5.1）；画布 rail 与 PNG 导出的输入 |
 | `.omp/skills/` | 项目级技能（本地、不入库，见 `.gitignore`） |
 | `.specs/`、`.plans/` | Task Spec / Domain Spec / Plan 目录；尚未创建，按需由技能建立 |
 

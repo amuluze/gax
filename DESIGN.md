@@ -131,12 +131,12 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
 | 默认 | 内容直接呈现；选中会话行以 `bg-card` 底标识，不只靠字重 |
 | Hover | 只换表面、不改尺寸与位置：壳面（侧栏行、标题栏图标按钮）用 `bg-hover`，卡面用 `bg-input`；不出现仅 hover 可见的操作按钮；静态稿不表达 hover，稿内暂无 `bg-hover` 实例 |
 | Focus | 仅键盘焦点呈现：2px `text-secondary` 环、外偏移 2、跟随控件圆角（§7.2） |
-| Disabled | `text-tertiary` 文字 + `bg-input` 底；不可用原因由上下文可知（如读取失败时「添加主机」「添加服务商」按钮禁用，稿 `pg-ssh-hosts-error`、`pg-settings-model-error`；缺密钥的模型不能设为默认，行尾 chip「缺密钥」说明原因，稿 `pg-settings-model-nokey`） |
+| Disabled | `text-tertiary` 文字 + `bg-input` 底；不可用原因由上下文可知（如读取失败时「添加服务商」按钮禁用，稿 `pg-settings-model-error`；缺密钥的模型不能设为默认，行尾 chip「缺密钥」说明原因，稿 `pg-settings-model-nokey`） |
 | 运行中 | `accent` 状态点（呼吸，reduced motion 下常亮）+ chip「运行中」；侧栏行与标题栏标签页同步 |
 | Loading | 保留最终布局：流式生成占位为一行「正在生成…」，高度同一行正文；载入历史时消息列保留滚动容器高度（§5.3） |
-| Empty | 标题 + 一句因果 + 入口；不画骨架（§5.3）。稿 `pg-first-run`（入口是侧栏已有的「新会话」行与中央输入窗口）、`pg-ssh-empty`（rail 内容区的主按钮）、`pg-settings-model-empty`（头行的主按钮）、`pg-settings-model-nomodels`（紧随其后的表单） |
+| Empty | 标题 + 一句因果 + 入口；不画骨架（§5.3）。稿 `pg-first-run`（入口是侧栏已有的「新会话」行与中央输入窗口）、`pg-settings-model-empty`（头行的主按钮）、`pg-settings-model-nomodels`（紧随其后的表单）；主机 rail 空态与读取失败态的稿页已删，规则见 `docs/design-gaps.md` DG-32 |
 | Stale / 过期 | 会话被中断：标签页状态点变空心环、侧栏行 chip「已中断」；用户主动停止时消息列末行为「已停止」。中断后不再显示为运行中（判定引用 stopReason=aborted；稿 `pg-stopped`） |
-| Error | 单个工具用失败 chip（`danger-soft` + `diff-red`），整轮运行用错误卡并在状态条同步摘要，都带可定位的原因文字；输入与滚动位保留；fail-closed 报错进状态条、设置内容区顶部、rail 内容区或用户已打开的弹窗内，不另弹窗打断（稿 `pg-failed`、`pg-settings-model-error`、`pg-ssh-hosts-error`） |
+| Error | 单个工具用失败 chip（`danger-soft` + `diff-red`），整轮运行用错误卡并在状态条同步摘要，都带可定位的原因文字；输入与滚动位保留；fail-closed 报错进状态条、设置内容区顶部、rail 内容区或用户已打开的弹窗内，不另弹窗打断（稿 `pg-failed`、`pg-settings-model-error`） |
 | Success | 「完成」chip（`success-soft` + `diff-green`），与失败 chip 同形、只差色与文字 |
 
 状态不只用颜色表达：每个状态点都配 chip 或提示行文字。
@@ -169,7 +169,7 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
 | `bg-card` | `#FFFFFF` | `#232220` | 表面：输入窗口、工具卡、会话标签页、选中会话行、设置分组卡、命令面板 |
 | `bg-input` | `#EEEDE8` | `#2F2E2B` | 输入与次级控件底：命令块、分段控件轨道、次级按钮、开关关闭轨、设置下拉与值框、上下文条轨道、rail 说明 chip；卡面上的 hover 底 |
 | `bg-hover` | `#E6E5E0` | `#2D2C2A` | 壳面 hover：侧栏行、标题栏图标按钮（静态稿不表达瞬时态，稿内暂无实例） |
-| `bg-active` | `#CFCECA` | `#3E3D3B` | 壳面当前态：标题栏激活的 rail 按钮 |
+| `bg-active` | `#CFCECA` | `#3E3D3B` | 壳面当前态：标题栏激活的 rail 按钮（稿内暂无实例，rail 稿页已删，见 `docs/design-gaps.md` DG-32） |
 | `scrim` | `#0A0A0999` | `#0A0A0999` | 弹层遮罩 |
 | `border-subtle` | `#D8D5CD` | `#3A3934` | 1px 分隔线（唯一的线 token；不用于描边卡片） |
 | `text-primary` | `#24231F` | `#F2F1EC` | 标题、正文、选中行文字、命令块文字 |
@@ -185,7 +185,7 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
 | `diff-red` | `#B32B22` | `#F57F79` | 失败与删除：失败 chip 文字、diff 删行、错误图标与错误摘要、危险按钮底 |
 | `danger-soft` | `#C4342B26` | `#F4716B24` | 失败 chip 底 |
 | `traffic-red` / `traffic-yellow` / `traffic-green` | `#FF5F57` / `#FEBC2E` / `#28C840` | 同左 | 窗口红绿灯：平台原生控件，稿内仅为占位表达，实现不绘制 |
-| `term-bg` | `#EEEDE8` | `#0A0A09` | 终端区底：亮色取输入底档、暗色取深底；终端区只用下列 `term-*`（§5.3） |
+| `term-bg` | `#EEEDE8` | `#0A0A09` | 终端区底：亮色取输入底档、暗色取深底；终端区只用下列 `term-*`（§5.3；四色稿内暂无实例，终端稿页已删，见 `docs/design-gaps.md` DG-32） |
 | `term-text` | `#24231F` | `#F2F1EC` | 终端命令与普通输出；亮色与 `text-primary` 同值不同义，仍只引用 `term-*` |
 | `term-dim` | `#69665E` | `#9B998F` | 终端横幅与次要输出；亮色与 `text-tertiary` 同值不同义 |
 | `term-green` | `#257048` | `#3FB27F` | 终端提示符、成功输出与光标；亮色与 `diff-green` 同值不同义 |
@@ -219,9 +219,9 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
 | `space-10` | 10px | 标题栏 gap、用户气泡纵向内边距、设置行纵向内边距 |
 | `space-12` | 12px | 消息间距、状态条 gap、卡片横向内边距、侧栏横向内边距、rail 内容区内边距、输入窗口与快速开始行的间距 |
 | `space-14` | 14px | 输入窗口内 gap 与纵向内边距、设置分组卡内边距、按钮横向内边距 |
-| `space-16` | 16px | 标题栏横向内边距、输入窗口横向内边距、消息列纵向外边距、设置卡横向内边距 |
+| `space-16` | 16px | 标题栏与状态条的横向内边距、输入窗口横向内边距、消息列纵向外边距、设置卡横向内边距 |
 | `space-20` | 20px | 设置内容区 gap 与横向内边距 |
-| `space-24` | 24px | 消息列、输入窗口、状态条的横向外边距 |
+| `space-24` | 24px | 消息列、输入窗口的横向外边距 |
 | `space-32` `space-40` | 32 / 40px | 新会话页块间距、纵向内边距 |
 
 圆角档（稿内为字面量，尚未入 token；登记为 §4.6 预留）：6 控件 · 8 行与卡 · 10 设置分组卡 · 12 主卡片 / rail / 气泡 · 14 输入窗口与弹窗 · 999 pill。
@@ -248,7 +248,9 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
 
 ### 5.1 页面地图
 
-分组按界面面划分，稿内页序即下表行序：`session`（会话主窗口的状态流）→ `rail`（终端 / 浏览器 / 画布三种单态 rail）→ `hosts`（主机 rail：会话、列表、连接生命周期、表单、空态与错误态）→ `overlay`（命令面板与弹窗）→ `breakpoint`（窗口尺寸断点）→ `settings`（设置弹窗壳与其余分类）→ `settings-model`（设置 · 模型）。
+分组按界面面划分，稿内页序即下表行序：`session`（会话主窗口的状态流）→ `settings`（设置弹窗壳与其余分类）→ `settings-model`（设置 · 模型）。
+
+2026-12-26 清理：原 `rail`（终端 / 浏览器 / 画布）、`hosts`（主机 rail 全生命周期）、`overlay`（命令面板、导出 PNG、移除工作区确认）、`breakpoint`（窗口尺寸断点）四组稿页已删，只保留设置相关的 `pg-settings-model-remove`。这些界面的版式规格仍以本文件 §5.2–§5.4 的文字为准（实现见 `internal/rails`、`internal/ui`），缺口登记见 `docs/design-gaps.md` DG-32。
 
 | 分组 | 页 | 稿页 id · 视口 | 用途 | 稿 |
 |------|----|----------------|------|----|
@@ -258,25 +260,6 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
 | session | 会话 · 运行中 | `pg-run` · 1180×780 | 消息列 + 工具卡 + 排队指示 | 有 |
 | session | 会话 · 已停止 | `pg-stopped` · 1180×780 | 用户停止后的消息列：工具卡序列 + 末行「已停止」空心环 | 有 |
 | session | 会话 · 运行失败 | `pg-failed` · 1180×780 | 展开的失败工具卡 + 错误卡 + 状态条摘要（错误态） | 有 |
-| rail | 会话 · 终端 rail | `pg-rail` · 1180×780 | 右侧 rail 卡片 + 收窄的消息列 | 有 |
-| rail | 会话 · 浏览器 rail | `pg-browser` · 1180×780 | 导航行 + 页面查看器 | 有 |
-| rail | 会话 · 画布 rail | `pg-canvas` · 1180×780 | 页选择 / 缩放 / 导出 + 位图 | 有 |
-| hosts | 会话 · 主机 rail | `pg-ssh` · 1180×780 | 主机 rail（与终端 rail 互斥）：工具行只有当前主机按钮，内容区是已连接的 SSH 会话 | 有 |
-| hosts | 会话 · 主机 rail · 主机列表 | `pg-ssh-hosts` · 1180×780 | 点当前主机按钮：内容区换成已保存主机列表（名称 + 连接说明 +「使用中」chip + 编辑 / 删除）+ 添加主机 | 有（拟定） |
-| hosts | 会话 · 主机 rail · 连接中 | `pg-ssh-connecting` · 1180×780 | 点了主机行：目标行 chip「连接中」、该行编辑 / 删除禁用，主机位「连接中…」，脚注「正在连接 backup…」 | 有（拟定） |
-| hosts | 会话 · 主机 rail · 连接失败 | `pg-ssh-connect-failed` · 1180×780 | 目标行 chip「连接失败」，主机位「未连接」，脚注给 ssh 报错原文（`diff-red`），点行重试 | 有（拟定） |
-| hosts | 会话 · 主机 rail · 会话已退出 | `pg-ssh-exited` · 1180×780 | 会话结束回到主机列表：退出的那台 chip「已退出」，主机位「未连接」，脚注给退出码 | 有（拟定） |
-| hosts | 会话 · 主机 rail · 添加主机 | `pg-ssh-host-form` · 1180×780 | 内容区的添加 / 编辑主机表单 | 有（拟定） |
-| hosts | 会话 · 主机 rail · 没有主机 | `pg-ssh-empty` · 1180×780 | 主机 rail 打开但没有已保存的主机：主机位禁用占位，内容区空态 + 添加主机（空态） | 有（拟定） |
-| hosts | 会话 · 主机 rail · 主机列表读取失败 | `pg-ssh-hosts-error` · 1180×780 | 注册表损坏：主机位禁用占位 + 错误行 + 修复指引 + 重试，添加主机禁用，列表不回退为空（错误态） | 有（拟定） |
-| overlay | 命令面板 | `pg-palette` · 1180×780 | ⌘K：搜索框 + 命令列表 + 键盘提示 | 有 |
-| overlay | 命令面板 · 无匹配 | `pg-palette-empty` · 1180×780 | 查询无结果 | 有 |
-| overlay | 导出 PNG 弹窗 | `pg-export` · 1180×780 | 短表单弹层（480） | 有 |
-| overlay | 确认弹窗 · 移除工作区 | `pg-confirm` · 1180×780 | 危险操作确认（400） | 有 |
-| overlay | 确认弹窗 · 移除主机 | `pg-hosts-remove` · 1180×780 | 主机列表行内删除：危险操作确认（400） | 有（拟定） |
-| overlay | 确认弹窗 · 移除服务商 | `pg-settings-model-remove` · 1180×780 | 危险操作确认（400） | 有（拟定） |
-| breakpoint | 会话 · 终端 rail · 960×600 | `pg-narrow-rail` · 960×600 | 断点：侧栏折叠、rail 360 | 有 |
-| breakpoint | 会话 · 侧栏折叠 · 800×600 | `pg-min` · 800×600 | 最小支持窗口 | 有 |
 | settings | 设置 · 常规（暗） | `pg-settings` · 1180×780 | 设置弹窗壳 + 常规页 | 有 |
 | settings | 设置 · 常规（亮） | `pg-settings-light` · 1180×780 | 亮色对等校验 | 有 |
 | settings | 设置 · 终端 | `pg-settings-terminal` · 1180×780 | 字体 / 字号 / 回滚 / Shell / 响铃 | 有（拟定） |
@@ -290,10 +273,13 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
 | settings-model | 设置 · 模型 · 读取失败 | `pg-settings-model-error` · 1180×780 | profiles 损坏：错误行 + 重试，添加禁用，列表不回退为空（错误态） | 有 |
 | settings-model | 设置 · 模型 · 添加服务商 | `pg-settings-model-add` · 1180×780 | 添加服务商弹窗（480）：服务商预设下拉 + 名称 / 接口类型 / Endpoint / 密钥环境变量 | 有（拟定） |
 | settings-model | 设置 · 模型 · 添加服务商 · 预设展开 | `pg-settings-model-presets` · 1180×780 | 服务商下拉展开：自定义 + 四组内建预设 | 有（拟定） |
+| settings-model | 确认弹窗 · 移除服务商 | `pg-settings-model-remove` · 1180×780 | 危险操作确认（400） | 有（拟定） |
 
 「拟定」= 稿已画、行与文案未经确认（`docs/design-gaps.md` DG-23），未确认前不得实现。稿内其余页面按 token 双主题取值，用 `-export-theme light` 即得亮色版，不逐页另画。
 
-稿页 ↔ 窗口状态：单窗口、单路由；稿页 `state` 字段即窗口状态（`view` / `run` / `rail` / `modal` / `tab` / `theme` / `load` / `sessions` / `width` / `sidebar` / `hosts` / `provider` / `key` / `preset` / `profiles` / `conn`），可组合（`pg-rail` = 运行中 + 终端 rail，`pg-narrow-rail` = 运行中 + 终端 rail + 宽 960 + 侧栏折叠，`pg-ssh-hosts` = 运行中 + 主机 rail + 主机列表，`pg-ssh-empty` = 运行中 + 主机 rail + 没有已保存的主机，`pg-settings-model-nokey` = 设置 · 模型 + 展开 DeepSeek + 密钥未设置）。`rail` 取 `terminal` / `hosts` / `browser` / `canvas`（同一时间只开一个），`hosts` 取 `list` / `form` / `empty` / `error`，`modal` 取 `hosts-remove`（移除主机确认），`conn` 取 `connecting` / `failed` / `exited`（SSH 连接生命周期，只在 `hosts` = `list` 时出现）。无深链、无权限回落（本地单用户）。
+稿页 ↔ 窗口状态：单窗口、单路由；稿页 `state` 字段即窗口状态（`view` / `run` / `modal` / `tab` / `theme` / `load` / `sessions` / `provider` / `key` / `preset` / `profiles`），可组合（`pg-settings-model-nokey` = 设置 · 模型 + 展开 DeepSeek + 密钥未设置）。`modal` 取 `settings` / `provider-add` / `confirm`（确认弹窗）。无深链、无权限回落（本地单用户）。
+
+rail（终端 / 浏览器 / 画布）、主机 rail、命令面板、导出弹窗与断点稿页已于 2026-12-26 删除；这些界面的状态取值（`rail` / `hosts` / `conn` / `width` / `sidebar`）与文案规则仍按 §5.2–§5.4 的文字规格保留，但没有稿页可对账，登记见 `docs/design-gaps.md` DG-32。
 
 ### 5.2 布局系统
 
@@ -303,18 +289,21 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
 标题栏 44 ·············································· bg-sidebar
 窗口主体  padding 4 / 8 / 8 / 0 · gap 8
   侧栏 264          主卡片 fill · bg-main · r12 [· rail 400 · bg-main · r12]
-  （纵向）           内容区 fill → 1px 线 → 状态条
+  （纵向）           内容区 fill
+1px 线 ················································ border-subtle
+状态条 ················································ bg-sidebar（窗口级通栏，可隐藏）
 ```
 
 | 区域 | 固定顺序（自上而下 / 自左而右） |
 |------|--------------------------------|
 | 标题栏（高 44，横向内边距 16，gap 10，底 `bg-sidebar`，下方无线） | ① 红绿灯 ×3（12px，间距 8；平台原生） ② 侧栏开关 28×28（`panel-left` 16） ③ 会话标签页（有活动会话时）：`bg-card` r8，内边距 6/10，gap 8 = 标题 `text-md`/500 + 状态点 7 + `x` 12 ④ 新建 28×28（`plus`） ⑤ 弹性空隙 ⑥ rail 组（间距 4）：终端 / 主机 / 浏览器 / 画布 28×28，关闭时图标 `text-secondary`（无会话时 `text-tertiary`），激活时 `bg-active` 底 + `accent` 图标；主机按钮（`server` 16）切换主机 rail（§5.3），与终端 rail 互斥，打开期间为激活态；画布项仅在启用 `-ax` 时出现 ⑦ 搜索、帮助、主题、设置各 28×28，图标 `text-secondary` |
 | 侧栏（宽 264，纵向 gap 4，内边距 0 / 12 / 12 / 12，底 `bg-sidebar`） | ① 品牌行：色标 18×18 `accent` r6 +「gax」`text-2xl`/700 ② 新会话行 r8：`square-pen` 14 +「新会话」`text-md`/500 +「⌘⇧N」`text-xs`；新会话视图下 `accent-soft` 底 + `accent`，否则无底、图标 `text-secondary` ③ 分组标签「工作区」`text-xs`/600 `text-tertiary` ④ 工作区行 r8：`folder` 15 + 名称 `text-md`/500 + 分支 `font-mono` `text-sm` `text-tertiary` + `message-square-plus` 13 + `trash` 13（常显 `text-tertiary`） ⑤ 会话列表（滚动，gap 2）：会话行 r8，内边距 7 / 8 / 7 / 12，全部同一左边距；分支与重试子会话只靠文字 `text-tertiary` 区分，不缩进；「显示更早会话（N）」`text-sm` `text-tertiary` ⑥ 弹性空隙 ⑦ 版本块（无分割线）：「gax 0.1.0」`font-mono` `text-xs`/500 `text-secondary` |
-| 主卡片（fill，`bg-main`，r12，纵向） | ① 内容区 fill（§5.3） ② 1px `border-subtle` ③ 状态条：内边距 6 / 24，gap 12（§5.3） |
+| 主卡片（fill，`bg-main`，r12，纵向） | ① 内容区 fill（§5.3） |
+| 状态条（窗口级，通栏，高约 27，底 `bg-sidebar`，上方 1px `border-subtle` 分隔线） | 内边距 6 / 16，gap 12：① 工作区名 `text-xs`/600 `text-secondary` ②「路径 · 分支」`font-mono` `text-xs` `text-tertiary` ③ 模型 `text-xs` `text-tertiary` ④ 弹性空隙 ⑤「⌘K 命令面板」（§5.3）。脱离主卡片，贯通侧栏与主卡片全宽；与标题栏同壳面、同横向内边距，右端与标题栏右侧按钮组同一竖列；可在设置「常规 → 界面」隐藏（§5.4），隐藏时窗口底部不留空 |
 | rail 卡片（宽 400，960–1179 时 360；`bg-main`，r12，纵向，与主卡片间距 8） | ① 头行 44：类型图标 14 `accent` + 名称 `text-md`/500 + 说明 chip（主机没有）+ 弹性 + 关闭 28×28 ② 1px 线 ③ 工具行（内边距 8 / 12，控件高 28；只有主机 rail 有：当前主机按钮（点击把内容区从会话换成主机列表）；终端 rail 没有工具行，浏览器与画布见 §5.3）+ 1px 线 ④ 内容区 fill ⑤ 1px 线 ⑥ 脚注：内边距 6 / 12，状态 `text-xs` `text-tertiary` + 弹性 + 快捷键提示（只有终端 rail 有「⌘T」）；数据型状态（终端会话、主机会话、浏览器 URL、画布页信息）用 `font-mono`，状态句用界面字体 |
 
 - 会话行：默认标题 `text-md` `text-secondary`；hover `bg-hover`；选中 `bg-card` + `text-primary`/500 + 状态 chip。标题单行，超出省略号；gax 画布不画省略号，稿内 mock 标题取放得下的长度（`docs/design-gaps.md` DG-22）。
-- 侧栏折叠（标题栏开关）：侧栏不占宽，窗口主体左内边距变 8，主卡片占满；会话切换经标题栏标签页与 ⌘K。稿 `pg-narrow-rail`、`pg-min`。
+- 侧栏折叠（标题栏开关）：侧栏不占宽，窗口主体左内边距变 8，主卡片占满；会话切换经标题栏标签页与 ⌘K。断点稿页已删（`docs/design-gaps.md` DG-32）。
 - 固定高度元素（标题栏、rail 头行、状态条）不压缩；只有消息列、会话列表、rail 内容区、设置内容区滚动。
 - 稿内各 session 页逐实例复制标题栏、侧栏、输入窗口、状态条，是有意的逐实例表达，不是缺陷；抽 symbol 的前置条件见 §5.6。
 
@@ -354,13 +343,13 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
 | rail | 头行 chip 与内容区 | 脚注 |
 |------|---------------------|------|
 | 终端 | 「login shell」；没有工具行，只跑本机 shell；内容区底 `term-bg`，内边距 12，gap 6；`font-mono` `text-xs`，每行（含提示符行与续行）`lineHeight` 1.6；提示符与成功输出 `term-green`，命令与普通输出 `term-text`，横幅与次要输出 `term-dim`（终端区只用 `term-*`：亮色主题浅底深字，暗色主题深底浅字，取值见 §4.3）；光标 `term-green` 块 7×13 | 「bash · 80×24 · cwd <路径>」+「⌘T」 |
-| 主机 | 独立的 rail（标题栏主机按钮切换，与终端 rail 互斥）：头行 `server` 14 +「主机」，不放 chip，当前主机只在工具行出现一次；工具行只有当前主机按钮（`bg-input` r6，高 28，定宽 160，显示主机名称，超出省略；点击把内容区从会话换成主机列表，列表里点另一台 = 断开当前会话再连新的——连接时机为拟定，`docs/design-gaps.md` DG-23；内容区是主机列表时箭头换 `chevron-up`，再点回到会话内容区）+ 弹性，工具行不放「添加主机」。内容区五种内容：已连接的 SSH 会话（同终端，稿 `pg-ssh`）、主机列表（稿 `pg-ssh-hosts`）、添加 / 编辑表单（稿 `pg-ssh-host-form`）、没有主机的空态（稿 `pg-ssh-empty`）、读取失败（稿 `pg-ssh-hosts-error`），后四种的规格见 §5.4「SSH 主机列表」；连接中 / 连接失败 / 会话退出三态都停在主机列表，状态写在列表行 chip、主机位与脚注（§5.4「连接生命周期」）。没有已保存的主机时主机位换成禁用占位「没有已保存的主机」，读取失败时换成禁用占位「主机列表不可用」，三态期间换成占位「连接中…」或「未连接」；空态内容区不留终端底，居中放「还没有保存的主机」+「保存后在这里选择主机，连接走系统 ssh。」（定宽 240）与主按钮「添加主机」 | 会话态同终端（等宽）；主机列表与表单态「连接走系统 ssh」；连接中 / 连接失败 / 会话退出三态换成对应状态文字（界面字体，§5.4）；空态与错误态没有脚注 |
+| 主机 | 独立的 rail（标题栏主机按钮切换，与终端 rail 互斥）：头行 `server` 14 +「主机」，不放 chip，当前主机只在工具行出现一次；工具行只有当前主机按钮（`bg-input` r6，高 28，定宽 160，显示主机名称，超出省略；点击把内容区从会话换成主机列表，列表里点另一台 = 断开当前会话再连新的——连接时机为拟定，`docs/design-gaps.md` DG-23；内容区是主机列表时箭头换 `chevron-up`，再点回到会话内容区）+ 弹性，工具行不放「添加主机」。内容区五种内容：已连接的 SSH 会话（同终端）、主机列表、添加 / 编辑表单、没有主机的空态、读取失败，后四种的规格见 §5.4「SSH 主机列表」；连接中 / 连接失败 / 会话退出三态都停在主机列表，状态写在列表行 chip、主机位与脚注（§5.4「连接生命周期」）。没有已保存的主机时主机位换成禁用占位「没有已保存的主机」，读取失败时换成禁用占位「主机列表不可用」，三态期间换成占位「连接中…」或「未连接」；空态内容区不留终端底，居中放「还没有保存的主机」+「保存后在这里选择主机，连接走系统 ssh。」（定宽 240）与主按钮「添加主机」 | 会话态同终端（等宽）；主机列表与表单态「连接走系统 ssh」；连接中 / 连接失败 / 会话退出三态换成对应状态文字（界面字体，§5.4）；空态与错误态没有脚注 |
 | 浏览器 | chip「Chromium · CDP」；工具行：后退 / 前进 / 停止 / 刷新各 28×28 r8（图标 16）+ 地址栏（`bg-input` r8，高 28，`lock` 12 + URL `font-mono` `text-xs`）+「前往」次级按钮；内容区 `bg-input` r8 的页面查看器；指针与键盘透传属上游阻塞项，见 `docs/upstream-viva-pointer.md` | 当前 URL（`font-mono`，超 48 字符省略） |
 | 画布 | chip「<文件名> · ax <版本>」；工具行：页选择（`bg-input` r6，高 28，内边距 6 / 10，`font-mono`）+ 缩放分段「适应 / 50% / 100% / 200%」（`text-xs`）+ 弹性 +「导出 PNG」次级按钮；内容区 `bg-input` r8 容器内居中的位图 | 当前页名 · 尺寸 · 缩放（`font-mono`，超 48 字符省略） |
 
 浏览器页查看器里的缩略图与画布内容区的预览位图是缩略 mock：几何用字面量（间距 2 / 3、圆角 1–4），不取 §4 token，也不对账。
 
-**状态条**。左起：工作区名 `text-xs`/600 `text-secondary` ·「路径 · 分支」`font-mono` `text-xs` `text-tertiary` · 模型 `text-xs` `text-tertiary` · 弹性 ·「⌘K 命令面板」。rail 展开时省略路径，分支改为「`git-branch` 12 + 分支名 `font-mono` `text-xs` `text-tertiary`」接在工作区名之后，与输入窗口底栏的分支同形（稿 `pg-rail`、`pg-ssh`、`pg-browser`、`pg-canvas`、`pg-narrow-rail`、`pg-min`）。fail-closed 报错（profiles、ssh-hosts、工作区注册表损坏）以 `diff-red` 文字替换左起首项并保留原因原文。整轮运行失败时在模型名之后、弹性空隙之前插入 `diff-red` 摘要（如「运行失败：529 overloaded」，稿 `pg-failed`）。
+**状态条**。窗口级底部通栏（不属于主卡片，贯通侧栏与主卡片；底 `bg-sidebar`，上方 1px `border-subtle`），内边距 6 / 16，gap 12。左起：工作区名 `text-xs`/600 `text-secondary` ·「路径 · 分支」`font-mono` `text-xs` `text-tertiary` · 模型 `text-xs` `text-tertiary` · 弹性 ·「⌘K 命令面板」。rail 展开时省略路径，分支改为「`git-branch` 12 + 分支名 `font-mono` `text-xs` `text-tertiary`」接在工作区名之后，与输入窗口底栏的分支同形。fail-closed 报错（profiles、ssh-hosts、工作区注册表损坏）以 `diff-red` 文字替换左起首项并保留原因原文。整轮运行失败时在模型名之后、弹性空隙之前插入 `diff-red` 摘要（如「运行失败：529 overloaded」，稿 `pg-failed`）。设置「常规 → 界面」的「状态条」开关控制显示 / 隐藏（稿 `pg-settings`、`pg-settings-light`）；隐藏时窗口底部不留空，窗口主体直接贴窗口底边。
 
 **三态**：
 
@@ -382,13 +371,13 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
 
 **设置弹窗**。导航列（`bg-sidebar`，内边距 14 / 10 / 10 / 10）：品牌行（色标 18 +「设置」`text-lg`/600）→ 搜索框（`bg-card` r8，`search` 14 + 占位）→ 分组「应用」（常规 / 模型 / 终端 / 快捷键）与「系统」（会话 / 关于）：分组标签 `text-xs`/600 `text-tertiary`，行高约 30（内边距 7 / 10，gap 10），图标 14，选中行 `bg-card` r8 + `text-primary`/500，未选中图标 `text-tertiary`、文字 `text-secondary` → 弹性 → 底部「v0.1.0」+ `file-braces` 12 +「settings.json」（`font-mono` `text-xs` `text-tertiary`）。内容区：头行（高 30：分类名 `text-lg`/600 + 弹性 + 关闭 28×28）→ 分组卡（`bg-card` r10，内边距 14 / 16：卡标题 `text-md`/600 → 行，行间 1px 线）。行 = 标签块（标题 `text-md`/500 + 说明 `text-xs` `text-tertiary`，行高 1.4，gap 2）+ 控件（宽 180），纵向内边距 10，gap 16。单卡分类（终端 / 快捷键 / 会话）的卡不重复分类名作标题，行从卡顶直接开始。设置以搜索框过滤导航与行；「模型」分类不用分组卡，头行的主按钮插在弹性空隙与关闭之间（间距 12），内容区是下文的单张服务商列表卡。主机不在设置里，走主机 rail 的主机列表（§5.3 与下文「主机列表」）。
 
-**命令面板**。打开即聚焦搜索框（占位「输入命令名…」；有词时文字 `text-primary` + `accent` 光标）；行为「名称 `text-md` + 弹性 + 快捷键提示 `text-xs` `text-tertiary`」，行距 34，选中行 `bg-input` r8；底部键盘提示行「↑ ↓ 移动」「Enter 执行」「Esc 关闭」（gap 12，内边距 8 / 12）；↑ ↓ 移动、Enter 执行、Esc 关闭；无匹配时列表位一行居中「没有匹配的命令」（稿 `pg-palette`、`pg-palette-empty`）。rail 同一时间只开一个，命令集随状态增减：未开 rail = 新会话 ⌘⇧N / 打开终端 rail ⌘T / 打开主机 rail / 打开浏览器 rail / 打开画布 rail / 分支选中会话 / 重试选中会话；开着某 rail 时该行变为「关闭 <rail> rail」；画布 rail 打开时追加「导出当前页 PNG」。
+**命令面板**。打开即聚焦搜索框（占位「输入命令名…」；有词时文字 `text-primary` + `accent` 光标）；行为「名称 `text-md` + 弹性 + 快捷键提示 `text-xs` `text-tertiary`」，行距 34，选中行 `bg-input` r8；底部键盘提示行「↑ ↓ 移动」「Enter 执行」「Esc 关闭」（gap 12，内边距 8 / 12）；↑ ↓ 移动、Enter 执行、Esc 关闭；无匹配时列表位一行居中「没有匹配的命令」。rail 同一时间只开一个，命令集随状态增减：未开 rail = 新会话 ⌘⇧N / 打开终端 rail ⌘T / 打开主机 rail / 打开浏览器 rail / 打开画布 rail / 分支选中会话 / 重试选中会话；开着某 rail 时该行变为「关闭 <rail> rail」；画布 rail 打开时追加「导出当前页 PNG」。
 
 **设置各分类**。「拟定」的行未经确认（`docs/design-gaps.md` DG-23），未确认前不得实现：
 
 | 分类 | 分组卡与行 |
 |------|-----------|
-| 常规 | 「界面」：主题（下拉）/ 界面字号（下拉）；「执行」：大结果外置（分段 256 KiB / 1 MiB）；「工作区」：已添加的工作区（「管理（N）」次级按钮）/ 数据目录（值框 + `folder-open`） |
+| 常规 | 「界面」：主题（下拉）/ 界面字号（下拉）/ 状态条（开关，默认开；关掉即隐藏窗口底部状态条）；「执行」：大结果外置（分段 256 KiB / 1 MiB）；「工作区」：已添加的工作区（「管理（N）」次级按钮）/ 数据目录（值框 + `folder-open`） |
 | 模型（拟定） | 头行之下单张服务商列表卡：每行一个已添加的服务商（行内操作 + 启用开关 + 密钥状态），展开的行下接密钥行、模型表与默认收起的「添加模型」表单；头行右侧是主按钮「添加服务商」；见下文「模型分类」 |
 | 终端（拟定） | 字体（下拉）/ 字号（值框，px）/ 回滚行数（值框）/ Shell（下拉）/ 响铃（开关） |
 | 快捷键 | §7.2 的快捷键表：动作 + 键帽；卡下一句「非 macOS 平台把 ⌘ 换成 Ctrl。快捷键暂不可自定义。」 |
@@ -426,15 +415,15 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
 
 `generic-openai-compatible` 与「自定义 · OpenAI 兼容」同形，归入该预设。
 
-**主机列表**。主机管理在主机 rail 里：rail 负责选用与管理（选主机、连接、增改删），标题栏主机按钮切换这条 rail（与终端 rail 互斥），不再有独立弹窗。列表（稿 `pg-ssh-hosts`）：内容区（`bg-main`，内边距 12，gap 12）= 列表卡（`bg-card` r10，内边距 14 / 16）+ 右对齐的主按钮「添加主机」（带 `plus` 13 `text-inverse`）。主机行（gap 8，内边距 10 / 0，行间 1px 线）= 名称块 + 弹性 + 行内操作：名称块第一行是名称 `text-md`/500 与「使用中」chip（gap 8，只在 rail 正连着的那台上出现，rail 没连它时不画），第二行是连接说明（纵向 gap 2）；行内操作是编辑（`file-pen` 15）/ 删除（`trash` 15）图标按钮 28（间距 4）。连接说明是 `font-mono` `text-xs` `text-tertiary`：`user@host`，端口不是 22 时带 `:端口`（与 `internal/rails` 的 `SSHHost.Target()` 同形）→ Identity file → 额外参数，用「·」连接、只列已填的项。行点击 = 连接这台主机（连接时机为拟定，`docs/design-gaps.md` DG-23）。删除走确认弹窗（稿 `pg-hosts-remove`，400）：标题「移除主机「<名称>」？」+ 说明（只从 gax 的主机列表移除 <名称>（<user@host>），不改动远端主机上的任何东西；移除后主机 rail 不再能连它，当前会话会断开；之后要用，重新添加主机即可）+ 取消 → 移除主机。
+**主机列表**。主机管理在主机 rail 里：rail 负责选用与管理（选主机、连接、增改删），标题栏主机按钮切换这条 rail（与终端 rail 互斥），不再有独立弹窗。列表：内容区（`bg-main`，内边距 12，gap 12）= 列表卡（`bg-card` r10，内边距 14 / 16）+ 右对齐的主按钮「添加主机」（带 `plus` 13 `text-inverse`）。主机行（gap 8，内边距 10 / 0，行间 1px 线）= 名称块 + 弹性 + 行内操作：名称块第一行是名称 `text-md`/500 与「使用中」chip（gap 8，只在 rail 正连着的那台上出现，rail 没连它时不画），第二行是连接说明（纵向 gap 2）；行内操作是编辑（`file-pen` 15）/ 删除（`trash` 15）图标按钮 28（间距 4）。连接说明是 `font-mono` `text-xs` `text-tertiary`：`user@host`，端口不是 22 时带 `:端口`（与 `internal/rails` 的 `SSHHost.Target()` 同形）→ Identity file → 额外参数，用「·」连接、只列已填的项。行点击 = 连接这台主机（连接时机为拟定，`docs/design-gaps.md` DG-23）。删除走确认弹窗（400）：标题「移除主机「<名称>」？」+ 说明（只从 gax 的主机列表移除 <名称>（<user@host>），不改动远端主机上的任何东西；移除后主机 rail 不再能连它，当前会话会断开；之后要用，重新添加主机即可）+ 取消 → 移除主机。
 
-**连接生命周期**。三态都停在主机列表（`hosts` = `list`），只改列表行 chip、工具行主机位与脚注；内容区不换页，SSH 会话不存在时内容区从会话回到列表，连上之后才切回会话内容区（稿 `pg-ssh`）。连接中（稿 `pg-ssh-connecting`）：目标行 chip「连接中」（`accent-soft` + `accent`），该行的编辑 / 删除禁用（`text-tertiary`），其余行照常；主机位是占位「连接中…」；脚注「正在连接 <名称>…」。连接失败（稿 `pg-ssh-connect-failed`）：目标行 chip「连接失败」（`danger-soft` + `diff-red`），行内操作恢复；主机位占位「未连接」；脚注写原因「连接 <名称> 失败：<ssh 报错原文>。」（`text-xs` `diff-red`），点该行即重试，不另设按钮。会话退出（稿 `pg-ssh-exited`）：退出那台 chip「已退出」（`bg-input` + `text-secondary`）；主机位占位「未连接」；脚注「<名称> 会话已结束（exit <码>）。点主机行重新连接。」，退出码非 0 时脚注改 `diff-red`。三态期间都不画终端底。三态的 chip 与文案仍为拟定（`docs/design-gaps.md` DG-23、DG-29）。
+**连接生命周期**。三态都停在主机列表（`hosts` = `list`），只改列表行 chip、工具行主机位与脚注；内容区不换页，SSH 会话不存在时内容区从会话回到列表，连上之后才切回会话内容区。连接中：目标行 chip「连接中」（`accent-soft` + `accent`），该行的编辑 / 删除禁用（`text-tertiary`），其余行照常；主机位是占位「连接中…」；脚注「正在连接 <名称>…」。连接失败：目标行 chip「连接失败」（`danger-soft` + `diff-red`），行内操作恢复；主机位占位「未连接」；脚注写原因「连接 <名称> 失败：<ssh 报错原文>。」（`text-xs` `diff-red`），点该行即重试，不另设按钮。会话退出：退出那台 chip「已退出」（`bg-input` + `text-secondary`）；主机位占位「未连接」；脚注「<名称> 会话已结束（exit <码>）。点主机行重新连接。」，退出码非 0 时脚注改 `diff-red`。三态期间都不画终端底。三态的 chip 与文案仍为拟定（`docs/design-gaps.md` DG-23、DG-29）。
 
-空态（稿 `pg-ssh-empty`）：内容区不留终端底，居中放「还没有保存的主机」`text-md`/500 +「保存后在这里选择主机，连接走系统 ssh。」（`text-xs` `text-tertiary`，定宽 240）与主按钮「添加主机」（与说明相隔 12）；工具行主机位是禁用占位「没有已保存的主机」。
+空态：内容区不留终端底，居中放「还没有保存的主机」`text-md`/500 +「保存后在这里选择主机，连接走系统 ssh。」（`text-xs` `text-tertiary`，定宽 240）与主按钮「添加主机」（与说明相隔 12）；工具行主机位是禁用占位「没有已保存的主机」。
 
-添加 / 编辑（稿 `pg-ssh-host-form`）：内容区 = 标题「添加主机」/「编辑主机」`text-md`/600 → 字段卡（`bg-card` r10，内边距 14 / 16，gap 12）→ 取消 → 保存。字段卡内：名称整行 → 用户 | 主机（等分）→ 端口（定宽 96）| Identity file（拉伸）→ 额外参数整行；同一行是一组：名称是标识，用户与主机是连接目标，端口与 Identity file 是连接选项。Identity file 与额外参数带一句说明（「私钥文件路径；留空用 ssh 默认身份。」定宽 212、「原样追加到 ssh 命令尾，如 -J ci-runner。」定宽 344）。主机、端口、Identity file 与额外参数的值用 `font-mono`，名称与用户用界面字体。字段对应 `internal/rails` 的 `SSHHost`（name / user / host / port / identityFile / extraArgs）；Identity file 是私钥文件路径，不是私钥内容。字段与文案仍为拟定（`docs/design-gaps.md` DG-23）。
+添加 / 编辑：内容区 = 标题「添加主机」/「编辑主机」`text-md`/600 → 字段卡（`bg-card` r10，内边距 14 / 16，gap 12）→ 取消 → 保存。字段卡内：名称整行 → 用户 | 主机（等分）→ 端口（定宽 96）| Identity file（拉伸）→ 额外参数整行；同一行是一组：名称是标识，用户与主机是连接目标，端口与 Identity file 是连接选项。Identity file 与额外参数带一句说明（「私钥文件路径；留空用 ssh 默认身份。」定宽 212、「原样追加到 ssh 命令尾，如 -J ci-runner。」定宽 344）。主机、端口、Identity file 与额外参数的值用 `font-mono`，名称与用户用界面字体。字段对应 `internal/rails` 的 `SSHHost`（name / user / host / port / identityFile / extraArgs）；Identity file 是私钥文件路径，不是私钥内容。字段与文案仍为拟定（`docs/design-gaps.md` DG-23）。
 
-读存储失败的错误态（设置页稿 `pg-settings-model-error`，主机列表稿 `pg-ssh-hosts-error`）：设置页在内容区顶部、主机列表在 rail 内容区顶部放错误行 = `circle-x` 14 `diff-red` + 原因（`text-xs` `text-primary`；设置页两句各占一行、各定宽 412，主机列表一句、定宽 280）+「重试」次级按钮靠右；设置页头行的「添加服务商」禁用（`bg-input` + `text-tertiary`），主机列表按钮行的「添加主机」留在原位禁用、工具行主机位换成禁用占位「主机列表不可用」，只留修复指引：设置页三行（「修复或移除这个文件后点「重试」：」/ 文件路径 `font-mono` `text-secondary` /「损坏时不会把它当成空列表，也不会覆盖原文件。」），主机列表在错误行下一句（定宽 376）；服务商列表、模型列表、主机列表与表单都不显示。列表不回退为空，原文件不被覆盖。主机注册表与 profiles 都是本地文件、同步读取，读取失败即进入错误态，没有独立的加载态。
+读存储失败的错误态（设置页稿 `pg-settings-model-error`）：设置页在内容区顶部、主机列表在 rail 内容区顶部放错误行 = `circle-x` 14 `diff-red` + 原因（`text-xs` `text-primary`；设置页两句各占一行、各定宽 412，主机列表一句、定宽 280）+「重试」次级按钮靠右；设置页头行的「添加服务商」禁用（`bg-input` + `text-tertiary`），主机列表按钮行的「添加主机」留在原位禁用、工具行主机位换成禁用占位「主机列表不可用」，只留修复指引：设置页三行（「修复或移除这个文件后点「重试」：」/ 文件路径 `font-mono` `text-secondary` /「损坏时不会把它当成空列表，也不会覆盖原文件。」），主机列表在错误行下一句（定宽 376）；服务商列表、模型列表、主机列表与表单都不显示。列表不回退为空，原文件不被覆盖。主机注册表与 profiles 都是本地文件、同步读取，读取失败即进入错误态，没有独立的加载态。
 
 | 变体 | 底 | 字 | 几何 | 用途 |
 |------|----|----|------|------|
@@ -454,7 +443,7 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
 
 组件基线与色板不单设稿页，只存在于本节；改稿不得引用「基线页」。
 
-图标词表：稿内 `icon.name` 一律取 Lucide 的现行图标名（2026-12-24 对 `lucide-icons/lucide` main 的 `icons/` 目录核对：稿内 39 个名字全部存在，无已弃用别名）；新增图标先在该目录确认现行名，不用 npm 包里仍保留的旧别名（如 `trash-2`、`file-json`、`triangle-alert`）。
+图标词表：稿内 `icon.name` 一律取 Lucide 的现行图标名（2026-12-24 对 `lucide-icons/lucide` main 的 `icons/` 目录核对：当时稿内 39 个名字全部存在，无已弃用别名；2026-12-26 清理 18 页后稿内为 34 个名字）；新增图标先在该目录确认现行名，不用 npm 包里仍保留的旧别名（如 `trash-2`、`file-json`、`triangle-alert`）。
 
 | 组件 | 几何（token） | 变体 / 状态 |
 |------|---------------|-------------|
@@ -581,12 +570,12 @@ gax 是单窗口桌面 Agent：左侧会话、中央对话、右侧四态 rail�
 
 改稿 → 回写本文件 → 实现对齐 → 视觉验收 → 行为有变则同步行为契约与实现文档。
 
-新增页面：落在既有分组（`session` / `rail` / `hosts` / `overlay` / `breakpoint` / `settings` / `settings-model`，见 §5.1）；复用 §4 token 与 §5.5 组件几何；补齐空 / 加载 / 错误三态；在 §5.1 登记。实现侧：语义色、状态色、间距档、圆角与正文字号必须取 §4 token，组件库主题由 token 表映射得出，不在组件上写死颜色；改弹层、表单、状态 chip 时回到 §5.4、§5.5 对照。
+新增页面：落在既有分组（`session` / `settings` / `settings-model`，见 §5.1；原 `rail` / `hosts` / `overlay` / `breakpoint` 四组已随 2026-12-26 清理删除，补稿时按 §5.1 的清理说明重新立组）；复用 §4 token 与 §5.5 组件几何；补齐空 / 加载 / 错误三态；在 §5.1 登记。实现侧：语义色、状态色、间距档、圆角与正文字号必须取 §4 token，组件库主题由 token 表映射得出，不在组件上写死颜色；改弹层、表单、状态 chip 时回到 §5.4、§5.5 对照。
 
 ### 8.2 视觉验收口径
 
 - 对照对象是本文件与稿件，不是实现现状。
-- 视口清单：1180×780（设计视口）、1180×780 + rail 展开、960×600、800×600。页面清单：§5.1 全部页面；明暗两主题各验一遍。
+- 视口清单：1180×780（设计视口）、1180×780 + rail 展开、960×600、800×600（后三类视口的稿页已随 2026-12-26 清理删除，rail 界面按 §5.2–§5.4 文字规格实现）。页面清单：§5.1 全部页面；明暗两主题各验一遍。
 - gax 是 Viva 原生窗口，不是浏览器：验收在真实窗口截图上执行，稿侧用 `-export-pages` 导出同视口 PNG 并排比对。
 - 无窗口环境时标「未完成并说明阻塞」，不得以源码检查冒充截图验收。证据按 `TEST.md` §8.1 四态记录。
 - 视觉验收不替代行为契约的测试。

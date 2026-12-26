@@ -91,6 +91,7 @@ go test ./...             # lived 用例（PTY / SSH / 浏览器 / seatbelt / �
 - **浏览器 rail 无输入透传**：只显示 CDP screencast 帧，点击 / 滚轮 / 键盘未接（上游阻塞项：[docs/upstream-viva-pointer.md](docs/upstream-viva-pointer.md)）。
 - **画布渲染保真有限**：不渲染 `stroke` / `shadow` / `clip` / `textAlign`，`ellipse` / `icon` 为占位，不展开 symbol，内嵌字体子集缺 19 个字（[docs/design-gaps.md](docs/design-gaps.md) DG-20 / DG-21 / DG-22）。视觉验收以 `DESIGN.md` 文字规格为准，不用画布导出判定形状。
 - **设计稿「拟定」内容未确认**：设置各分类、SSH 主机列表与表单、服务商列表的行与文案，以及新会话快速开始行的文案未经确认，不得实现（DG-23）。
+- **设计稿只覆盖会话窗口与设置**：2026-12-26 清理后 `.pen/gax.ax` 只剩 20 页（会话窗口 + 设置），rail（终端 / 浏览器 / 画布）、主机 rail、命令面板、导出弹窗与断点稿页已删，这些界面按 `DESIGN.md` 文字规格实现、无稿可核（DG-32）。
 - **审批与沙箱的界面呈现未裁决**：设计与稿件自 2026-12-23 起不再呈现审批，实现仍有审批弹窗与文案（DG-11 / DG-14）。
 - **未实现**：SFTP 目录浏览、快捷键全集、窗口布局持久化、openai-responses 的 reasoning / cache_control 深参数（[重写方案 §8 遗留项](docs/plans/001-mvp-rewrite.md)）。
 - **无 CI**：G1 文档结构门禁 `./scripts/doc-check.sh` 与 G2 事实对账 `./scripts/doc-fact.sh` 已建（均含门禁自测）；G3 执行验证未建，文档变更仍需按 `DOCUMENT.md` §9 人工清单核对。
@@ -108,4 +109,4 @@ go test ./...             # lived 用例（PTY / SSH / 浏览器 / seatbelt / �
 | [docs/kite-needs.md](docs/kite-needs.md) | 向 kite 迁移的组件需求（历史快照） |
 | [docs/upstream-viva-pointer.md](docs/upstream-viva-pointer.md) | 提给 Viva 上游的指针事件路由需求 |
 | [docs/MANIFEST.json](docs/MANIFEST.json) | 文档清单（机器可读）：受管文档与内容契约、声明计数与 id 集合、G2 事实来源；G1 / G2 门禁的数据源 |
-| `.pen/gax.ax` | 设计稿（38 页，设计即代码）；画布 rail 与 PNG 导出的输入 |
+| `.pen/gax.ax` | 设计稿（20 页，设计即代码；只含会话窗口与设置相关页）；画布 rail 与 PNG 导出的输入 |
