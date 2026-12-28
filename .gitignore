@@ -1,3 +1,4 @@
 /gax
 /gax-export/
 /.omp/
+/.specs/tasks/
