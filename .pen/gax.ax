@@ -559,7 +559,7 @@
                           {"id": "n-comp-ph", "kind": "frame", "name": "输入文本", "gap": "$space-10", "width": "fill_container", "alignItems": "center",
                             "children": [
                               {"id": "n-comp-ic", "kind": "icon", "name": "text-cursor-input", "width": 15, "height": 15, "fill": "$text-tertiary"},
-                              {"id": "n-comp-t", "kind": "text", "text": "向 gax 描述任务，⌘回车 发送；运行中输入会排队为后续消息。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                              {"id": "n-comp-t", "kind": "text", "text": "向 gax 描述任务，⌘回车发送。运行中按当前通道投递。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
                             ]},
                           {"id": "n-comp-row", "kind": "frame", "name": "输入底栏", "gap": "$space-14", "width": "fill_container", "alignItems": "center",
                             "children": [
@@ -853,7 +853,7 @@
                     "alignItems": "center",
                     "children": [
                     {"id": "fr-comp-ic", "kind": "icon", "name": "text-cursor-input", "width": 15, "height": 15, "fill": "$text-tertiary"},
-                    {"id": "fr-comp-t", "kind": "text", "text": "向 gax 描述任务，⌘回车 发送；运行中输入会排队为后续消息。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                    {"id": "fr-comp-t", "kind": "text", "text": "向 gax 描述任务，⌘回车发送。运行中按当前通道投递。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
                   ]},
                   {
                     "id": "fr-comp-row",
@@ -919,6 +919,64 @@
             {"id": "fr-st-ver", "kind": "text", "text": "gax 0.1.0", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-secondary"}
           ]
         }
+      ]
+    },
+    {
+      "id": "pg-first-run-mode",
+      "name": "GAX — 首次启用工程操作 · 1180×780",
+      "group": "session",
+      "state": {"view": "new-chat", "sessions": "empty", "modal": "first-run"},
+      "width": 1180,
+      "height": 780,
+      "background": "$bg-sidebar",
+      "layout": "vertical",
+      "tree": [
+        {"id": "frm-scrim", "kind": "frame", "name": "遮罩", "layout": "vertical", "width": "fill_container", "height": "fill_container", "justifyContent": "center", "alignItems": "center", "fill": "$scrim", "children": [
+          {"id": "frm-modal", "kind": "frame", "name": "首次启用工程操作", "layout": "vertical", "gap": "$space-12", "padding": ["$space-20", "$space-20", "$space-20", "$space-20"], "width": 480, "fill": "$bg-main", "cornerRadius": "$radius-modal", "children": [
+            {"id": "frm-title", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
+              {"id": "frm-title-t", "kind": "text", "text": "启用工程操作", "fontSize": "$text-lg", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$text-primary"},
+              {"id": "frm-title-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
+              {"id": "frm-close-hit", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": "$radius-item", "name": "关闭", "children": [
+                {"id": "frm-close-ic", "kind": "icon", "name": "x", "width": 16, "height": 16, "fill": "$text-secondary"}
+              ]}
+            ]},
+            {"id": "frm-desc", "kind": "text", "text": "gax 将在当前工作区读取代码、修改文件并运行命令。开始前请确认默认审批模式及其影响。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "lineHeight": 1.4, "wrap": "width", "textGrowth": "fixed-width", "width": 440, "fill": "$text-secondary"},
+            {"id": "frm-card", "kind": "frame", "name": "审批模式与影响", "layout": "vertical", "gap": "$space-12", "padding": ["$space-14", "$space-16"], "width": "fill_container", "fill": "$bg-card", "cornerRadius": "$radius-card", "children": [
+              {"id": "frm-mode", "kind": "frame", "layout": "vertical", "gap": "$space-4", "width": "fill_container", "children": [
+                {"id": "frm-mode-label", "kind": "text", "text": "审批模式", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                {"id": "frm-mode-select", "kind": "frame", "height": 30, "gap": "$space-8", "padding": ["$space-6", "$space-10"], "width": "fill_container", "alignItems": "center", "justifyContent": "space-between", "fill": "$bg-input", "cornerRadius": "$radius-control", "children": [
+                  {"id": "frm-mode-v", "kind": "text", "text": "读写自动，执行需确认", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                  {"id": "frm-mode-chev", "kind": "icon", "name": "chevron-down", "width": 13, "height": 13, "fill": "$text-tertiary"}
+                ]},
+                {"id": "frm-mode-hint", "kind": "text", "text": "可在 设置 → 常规 中随时修改。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
+              ]},
+              {"id": "frm-div", "kind": "rect", "width": "fill_container", "height": 1, "fill": "$border-subtle"},
+              {"id": "frm-impact", "kind": "frame", "layout": "vertical", "gap": "$space-6", "width": "fill_container", "children": [
+                {"id": "frm-impact-read", "kind": "frame", "gap": "$space-8", "alignItems": "center", "children": [
+                  {"id": "frm-impact-read-ic", "kind": "icon", "name": "file-search", "width": 13, "height": 13, "fill": "$accent"},
+                  {"id": "frm-impact-read-t", "kind": "text", "text": "读取和搜索工作区文件", "fontSize": "$text-sm", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                ]},
+                {"id": "frm-impact-write", "kind": "frame", "gap": "$space-8", "alignItems": "center", "children": [
+                  {"id": "frm-impact-write-ic", "kind": "icon", "name": "file-pen", "width": 13, "height": 13, "fill": "$accent"},
+                  {"id": "frm-impact-write-t", "kind": "text", "text": "创建、编辑和写入文件", "fontSize": "$text-sm", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                ]},
+                {"id": "frm-impact-exec", "kind": "frame", "gap": "$space-8", "alignItems": "center", "children": [
+                  {"id": "frm-impact-exec-ic", "kind": "icon", "name": "square-terminal", "width": 13, "height": 13, "fill": "$accent"},
+                  {"id": "frm-impact-exec-t", "kind": "text", "text": "运行 shell 命令与测试（每次执行前会请求确认）", "fontSize": "$text-sm", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                ]}
+              ]}
+            ]},
+            {"id": "frm-note", "kind": "text", "text": "项目中的脚本与扩展不会随本次启用自动获得信任。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "lineHeight": 1.4, "wrap": "width", "textGrowth": "fixed-width", "width": 440, "fill": "$text-tertiary"},
+            {"id": "frm-actions", "kind": "frame", "gap": "$space-8", "width": "fill_container", "justifyContent": "end", "children": [
+              {"id": "frm-cancel", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": ["$space-6", "$space-14"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "取消", "children": [
+                {"id": "frm-cancel-t", "kind": "text", "text": "取消", "fontSize": "$text-sm", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"}
+              ]},
+              {"id": "frm-enable", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": ["$space-6", "$space-14"], "cornerRadius": "$radius-item", "fill": "$accent", "name": "启用并继续", "children": [
+                {"id": "frm-enable-t", "kind": "text", "text": "启用并继续", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-inverse"}
+              ]}
+            ]}
+          ]}
+        ]}
       ]
     },
     {"id": "pg-no-workspace", "name": "GAX — 选择工作区 · 1180×780", "group": "session", "state": {"view": "new-chat", "workspace": "none"}, "width": 1180, "height": 780, "background": "$bg-sidebar", "layout": "vertical", "tree": [
@@ -1613,164 +1671,204 @@
         {"id": "load-failed-ld-st-ver", "kind": "text", "text": "gax 0.1.0", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-secondary"}
       ]}
     ]},
-    {"id": "pg-waiting", "name": "GAX — 会话 · 等待调度 · 1180×780", "group": "session", "state": {"view": "session", "queue": "waiting"}, "width": 1180, "height": 780, "background": "$bg-sidebar", "layout": "vertical", "tree": [
-      {"id": "waiting-r-titlebar", "kind": "frame", "name": "标题栏", "gap": "$space-10", "padding": [0, "$space-16"], "width": "fill_container", "height": 44, "alignItems": "center", "children": [
-        {"id": "waiting-r-tl", "kind": "frame", "gap": "$space-8", "alignItems": "center", "children": [
-          {"id": "waiting-r-tl1", "kind": "ellipse", "width": 12, "height": 12, "fill": "$traffic-red"},
-          {"id": "waiting-r-tl2", "kind": "ellipse", "width": 12, "height": 12, "fill": "$traffic-yellow"},
-          {"id": "waiting-r-tl3", "kind": "ellipse", "width": 12, "height": 12, "fill": "$traffic-green"}
-        ]},
-        {"id": "waiting-r-tb-toggle", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": "$radius-item", "children": [
-          {"id": "waiting-r-tb-toggle-ic", "kind": "icon", "name": "panel-left", "width": 16, "height": 16, "fill": "$text-secondary"}
-        ]},
-        {"id": "waiting-r-tab", "kind": "frame", "name": "会话标签页", "gap": "$space-8", "padding": ["$space-2", "$space-10"], "alignItems": "center", "fill": "$bg-card", "cornerRadius": "$radius-item", "children": [
-          {"id": "waiting-r-tab-t", "kind": "text", "text": "画布导出 PNG 路径截断", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
-          {"id": "waiting-r-tab-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$warn"},
-          {"id": "waiting-r-tab-x-hit", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": "$radius-item", "name": "关闭会话", "children": [
-            {"id": "waiting-r-tab-x", "kind": "icon", "name": "x", "width": 12, "height": 12, "fill": "$text-tertiary"}
+    {
+      "id": "pg-waiting",
+      "name": "GAX — 会话 · 等待确认 · 1180×780",
+      "group": "session",
+      "state": {"view": "session", "run": "waiting", "waiting": "approval"},
+      "width": 1180,
+      "height": 780,
+      "background": "$bg-sidebar",
+      "layout": "vertical",
+      "tree": [
+        {"id": "waiting-r-titlebar", "kind": "frame", "name": "标题栏", "gap": "$space-10", "padding": [0, "$space-16"], "width": "fill_container", "height": 44, "alignItems": "center", "children": [
+          {"id": "waiting-r-tl", "kind": "frame", "gap": "$space-8", "alignItems": "center", "children": [
+            {"id": "waiting-r-tl1", "kind": "ellipse", "width": 12, "height": 12, "fill": "$traffic-red"},
+            {"id": "waiting-r-tl2", "kind": "ellipse", "width": 12, "height": 12, "fill": "$traffic-yellow"},
+            {"id": "waiting-r-tl3", "kind": "ellipse", "width": 12, "height": 12, "fill": "$traffic-green"}
+          ]},
+          {"id": "waiting-r-tb-toggle", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": "$radius-item", "children": [
+            {"id": "waiting-r-tb-toggle-ic", "kind": "icon", "name": "panel-left", "width": 16, "height": 16, "fill": "$text-secondary"}
+          ]},
+          {"id": "waiting-r-tab", "kind": "frame", "name": "会话标签页", "gap": "$space-8", "padding": ["$space-2", "$space-10"], "alignItems": "center", "fill": "$bg-card", "cornerRadius": "$radius-item", "children": [
+            {"id": "waiting-r-tab-t", "kind": "text", "text": "画布导出 PNG 路径截断", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+            {"id": "waiting-r-tab-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$warn"},
+            {"id": "waiting-r-tab-x-hit", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": "$radius-item", "name": "关闭会话", "children": [
+              {"id": "waiting-r-tab-x", "kind": "icon", "name": "x", "width": 12, "height": 12, "fill": "$text-tertiary"}
+            ]}
+          ]},
+          {"id": "waiting-r-tab-add", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": "$radius-item", "children": [
+            {"id": "waiting-r-tab-add-ic", "kind": "icon", "name": "plus", "width": 16, "height": 16, "fill": "$text-secondary"}
+          ]},
+          {"id": "waiting-r-tb-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
+          {"id": "waiting-r-tb-term", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": "$radius-item", "children": [
+            {"id": "waiting-r-tb-term-ic", "kind": "icon", "name": "square-terminal", "width": 16, "height": 16, "fill": "$text-secondary"}
+          ]},
+          {"id": "waiting-r-tb-theme", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": "$radius-item", "children": [
+            {"id": "waiting-r-tb-theme-ic", "kind": "icon", "name": "sun-moon", "width": 16, "height": 16, "fill": "$text-secondary"}
+          ]},
+          {"id": "waiting-r-tb-settings", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": "$radius-item", "children": [
+            {"id": "waiting-r-tb-settings-ic", "kind": "icon", "name": "settings", "width": 16, "height": 16, "fill": "$text-secondary"}
           ]}
         ]},
-        {"id": "waiting-r-tab-add", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": "$radius-item", "children": [
-          {"id": "waiting-r-tab-add-ic", "kind": "icon", "name": "plus", "width": 16, "height": 16, "fill": "$text-secondary"}
-        ]},
-        {"id": "waiting-r-tb-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-        {"id": "waiting-r-tb-term", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": "$radius-item", "children": [
-          {"id": "waiting-r-tb-term-ic", "kind": "icon", "name": "square-terminal", "width": 16, "height": 16, "fill": "$text-secondary"}
-        ]},
-        {"id": "waiting-r-tb-theme", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": "$radius-item", "children": [
-          {"id": "waiting-r-tb-theme-ic", "kind": "icon", "name": "sun-moon", "width": 16, "height": 16, "fill": "$text-secondary"}
-        ]},
-        {"id": "waiting-r-tb-settings", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": "$radius-item", "children": [
-          {"id": "waiting-r-tb-settings-ic", "kind": "icon", "name": "settings", "width": 16, "height": 16, "fill": "$text-secondary"}
-        ]}
-      ]},
-      {"id": "waiting-r-body", "kind": "frame", "name": "窗口主体", "gap": "$space-8", "padding": ["$space-4", "$space-8", "$space-8", 0], "width": "fill_container", "height": "fill_container", "children": [
-        {"id": "waiting-r-sidebar", "kind": "frame", "name": "侧栏", "layout": "vertical", "gap": "$space-4", "padding": [0, "$space-12", "$space-12", "$space-12"], "width": 264, "height": "fill_container", "children": [
-          {"id": "waiting-r-brand", "kind": "frame", "name": "品牌", "gap": "$space-8", "padding": ["$space-8", "$space-4", "$space-4", "$space-4"], "width": "fill_container", "alignItems": "center", "children": [
-            {"id": "waiting-r-brand-mark", "kind": "rect", "width": 18, "height": 18, "fill": "$accent", "cornerRadius": "$radius-control"},
-            {"id": "waiting-r-brand-t", "kind": "text", "text": "gax", "fontSize": "$text-2xl", "fontWeight": "700", "fontFamily": "$font-ui", "fill": "$text-primary"}
-          ]},
-          {"id": "waiting-r-sb-wslabel", "kind": "frame", "gap": "$space-8", "padding": ["$space-2", "$space-10"], "width": "fill_container", "alignItems": "center", "children": [
-            {"id": "waiting-r-ws-t", "kind": "text", "text": "工作区", "fontSize": "$text-xs", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
-            {"id": "waiting-r-wslabel-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-            {"id": "waiting-r-wslabel-add-hit", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": "$radius-item", "name": "新增工作区", "children": [
-              {"id": "waiting-r-wslabel-add", "kind": "icon", "name": "square-plus", "width": 15, "height": 15, "fill": "$text-secondary"}
-            ]}
-          ]},
-          {"id": "waiting-r-sb-wsrow", "kind": "frame", "gap": "$space-8", "padding": ["$space-2", "$space-8"], "width": "fill_container", "alignItems": "center", "fill": "$bg-card", "cornerRadius": "$radius-item", "children": [
-            {"id": "waiting-r-ws-ic", "kind": "icon", "name": "folder", "width": 15, "height": 15, "fill": "$text-secondary"},
-            {"id": "waiting-r-ws-name", "kind": "text", "text": "gax", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
-            {"id": "waiting-r-ws-branch-pill", "kind": "frame", "padding": ["$space-2", "$space-8"], "fill": "$bg-sidebar", "cornerRadius": "$radius-pill", "alignItems": "center", "children": [
-              {"id": "waiting-r-ws-branch", "kind": "text", "text": "main", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-secondary"}
+        {"id": "waiting-r-body", "kind": "frame", "name": "窗口主体", "gap": "$space-8", "padding": ["$space-4", "$space-8", "$space-8", 0], "width": "fill_container", "height": "fill_container", "children": [
+          {"id": "waiting-r-sidebar", "kind": "frame", "name": "侧栏", "layout": "vertical", "gap": "$space-4", "padding": [0, "$space-12", "$space-12", "$space-12"], "width": 264, "height": "fill_container", "children": [
+            {"id": "waiting-r-brand", "kind": "frame", "name": "品牌", "gap": "$space-8", "padding": ["$space-8", "$space-4", "$space-4", "$space-4"], "width": "fill_container", "alignItems": "center", "children": [
+              {"id": "waiting-r-brand-mark", "kind": "rect", "width": 18, "height": 18, "fill": "$accent", "cornerRadius": "$radius-control"},
+              {"id": "waiting-r-brand-t", "kind": "text", "text": "gax", "fontSize": "$text-2xl", "fontWeight": "700", "fontFamily": "$font-ui", "fill": "$text-primary"}
             ]},
-            {"id": "waiting-r-ws-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-            {"id": "waiting-r-ws-add-hit", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": "$radius-item", "name": "新会话 ⌘⇧N", "children": [
-              {"id": "waiting-r-ws-add", "kind": "icon", "name": "message-square-plus", "width": 13, "height": 13, "fill": "$text-tertiary"}
-            ]},
-            {"id": "waiting-r-ws-trash-hit", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": "$radius-item", "name": "移除工作区", "children": [
-              {"id": "waiting-r-ws-trash", "kind": "icon", "name": "trash", "width": 13, "height": 13, "fill": "$text-tertiary"}
-            ]}
-          ]},
-          {"id": "waiting-r-sb-list", "kind": "frame", "name": "会话列表", "layout": "vertical", "gap": "$space-2", "padding": ["$space-4", 0, 0, "$space-20"], "width": "fill_container", "children": [
-            {"id": "waiting-r-s1", "kind": "frame", "gap": "$space-8", "padding": ["$space-2", "$space-8", "$space-2", "$space-12"], "width": "fill_container", "alignItems": "center", "fill": "$bg-card", "cornerRadius": "$radius-item", "children": [
-              {"id": "waiting-r-s1t-clip", "kind": "frame", "width": 86, "height": 20, "clip": true, "alignItems": "center", "children": [
-                {"id": "waiting-r-s1t", "kind": "text", "text": "PNG 路径截断", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
-              ]},
-              {"id": "waiting-r-s1sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-              {"id": "waiting-r-s1tag", "kind": "frame", "padding": ["$space-2", "$space-8"], "fill": "$bg-input", "cornerRadius": "$radius-pill", "children": [
-                {"id": "waiting-r-s1tagt", "kind": "text", "text": "等待调度", "fontSize": "$text-2xs", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$text-secondary"}
-              ]},
-              {"id": "waiting-idle-archive-hit", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": "$radius-item", "name": "归档会话", "children": [
-                {"id": "waiting-idle-archive", "kind": "icon", "name": "archive", "width": 13, "height": 13, "fill": "$text-tertiary"}
+            {"id": "waiting-r-sb-wslabel", "kind": "frame", "gap": "$space-8", "padding": ["$space-2", "$space-10"], "width": "fill_container", "alignItems": "center", "children": [
+              {"id": "waiting-r-ws-t", "kind": "text", "text": "工作区", "fontSize": "$text-xs", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+              {"id": "waiting-r-wslabel-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
+              {"id": "waiting-r-wslabel-add-hit", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": "$radius-item", "name": "新增工作区", "children": [
+                {"id": "waiting-r-wslabel-add", "kind": "icon", "name": "square-plus", "width": 15, "height": 15, "fill": "$text-secondary"}
               ]}
             ]},
-            {"id": "waiting-r-s2", "kind": "frame", "gap": "$space-8", "padding": ["$space-7", "$space-8", "$space-7", "$space-12"], "width": "fill_container", "alignItems": "center", "cornerRadius": "$radius-item", "children": [
-              {"id": "waiting-r-s2t", "kind": "text", "text": "重试：529 overloaded", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
+            {"id": "waiting-r-sb-wsrow", "kind": "frame", "gap": "$space-8", "padding": ["$space-2", "$space-8"], "width": "fill_container", "alignItems": "center", "fill": "$bg-card", "cornerRadius": "$radius-item", "children": [
+              {"id": "waiting-r-ws-ic", "kind": "icon", "name": "folder", "width": 15, "height": 15, "fill": "$text-secondary"},
+              {"id": "waiting-r-ws-name", "kind": "text", "text": "gax", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+              {"id": "waiting-r-ws-branch-pill", "kind": "frame", "padding": ["$space-2", "$space-8"], "fill": "$bg-sidebar", "cornerRadius": "$radius-pill", "alignItems": "center", "children": [
+                {"id": "waiting-r-ws-branch", "kind": "text", "text": "main", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-secondary"}
+              ]},
+              {"id": "waiting-r-ws-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
+              {"id": "waiting-r-ws-add-hit", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": "$radius-item", "name": "新会话 ⌘⇧N", "children": [
+                {"id": "waiting-r-ws-add", "kind": "icon", "name": "message-square-plus", "width": 13, "height": 13, "fill": "$text-tertiary"}
+              ]},
+              {"id": "waiting-r-ws-trash-hit", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": "$radius-item", "name": "移除工作区", "children": [
+                {"id": "waiting-r-ws-trash", "kind": "icon", "name": "trash", "width": 13, "height": 13, "fill": "$text-tertiary"}
+              ]}
             ]},
-            {"id": "waiting-r-s3", "kind": "frame", "gap": "$space-8", "padding": ["$space-7", "$space-8", "$space-7", "$space-12"], "width": "fill_container", "alignItems": "center", "cornerRadius": "$radius-item", "children": [
-              {"id": "waiting-r-s3t", "kind": "text", "text": "命令面板随 rail 状态变化", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+            {"id": "waiting-r-sb-list", "kind": "frame", "name": "会话列表", "layout": "vertical", "gap": "$space-2", "padding": ["$space-4", 0, 0, "$space-20"], "width": "fill_container", "children": [
+              {"id": "waiting-r-s1", "kind": "frame", "gap": "$space-8", "padding": ["$space-7", "$space-8", "$space-7", "$space-12"], "width": "fill_container", "alignItems": "center", "fill": "$bg-card", "cornerRadius": "$radius-item", "children": [
+                {"id": "waiting-r-s1t", "kind": "text", "text": "画布导出 PNG 路径截断", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                {"id": "waiting-r-s1sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
+                {"id": "waiting-r-s1tag", "kind": "frame", "padding": ["$space-2", "$space-8"], "fill": "$bg-input", "cornerRadius": "$radius-pill", "children": [
+                  {"id": "waiting-r-s1tagt", "kind": "text", "text": "等待确认", "fontSize": "$text-2xs", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                ]}
+              ]},
+              {"id": "waiting-r-s2", "kind": "frame", "gap": "$space-8", "padding": ["$space-7", "$space-8", "$space-7", "$space-12"], "width": "fill_container", "alignItems": "center", "cornerRadius": "$radius-item", "children": [
+                {"id": "waiting-r-s2t", "kind": "text", "text": "重试：529 overloaded", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
+              ]},
+              {"id": "waiting-r-s3", "kind": "frame", "gap": "$space-8", "padding": ["$space-7", "$space-8", "$space-7", "$space-12"], "width": "fill_container", "alignItems": "center", "cornerRadius": "$radius-item", "children": [
+                {"id": "waiting-r-s3t", "kind": "text", "text": "命令面板随 rail 状态变化", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+              ]},
+              {"id": "waiting-r-s4", "kind": "frame", "gap": "$space-8", "padding": ["$space-7", "$space-8", "$space-7", "$space-12"], "width": "fill_container", "alignItems": "center", "cornerRadius": "$radius-item", "children": [
+                {"id": "waiting-r-s4t", "kind": "text", "text": "ci-runner 日志排查", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+              ]},
+              {"id": "waiting-r-s5", "kind": "frame", "gap": "$space-8", "padding": ["$space-7", "$space-8", "$space-7", "$space-12"], "width": "fill_container", "alignItems": "center", "cornerRadius": "$radius-item", "children": [
+                {"id": "waiting-r-s5t", "kind": "text", "text": "压缩双预算：软预算提前提示", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+              ]},
+              {"id": "waiting-r-s6", "kind": "frame", "gap": "$space-8", "padding": ["$space-7", "$space-8", "$space-7", "$space-12"], "width": "fill_container", "children": [
+                {"id": "waiting-r-s6t", "kind": "text", "text": "显示更早会话（12）", "fontSize": "$text-sm", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
+              ]}
             ]},
-            {"id": "waiting-r-s4", "kind": "frame", "gap": "$space-8", "padding": ["$space-7", "$space-8", "$space-7", "$space-12"], "width": "fill_container", "alignItems": "center", "cornerRadius": "$radius-item", "children": [
-              {"id": "waiting-r-s4t", "kind": "text", "text": "ci-runner 日志排查", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
-            ]},
-            {"id": "waiting-r-s5", "kind": "frame", "gap": "$space-8", "padding": ["$space-7", "$space-8", "$space-7", "$space-12"], "width": "fill_container", "alignItems": "center", "cornerRadius": "$radius-item", "children": [
-              {"id": "waiting-r-s5t", "kind": "text", "text": "压缩双预算：软预算提前提示", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
-            ]},
-            {"id": "waiting-r-s6", "kind": "frame", "gap": "$space-8", "padding": ["$space-7", "$space-8", "$space-7", "$space-12"], "width": "fill_container", "children": [
-              {"id": "waiting-r-s6t", "kind": "text", "text": "显示更早会话（12）", "fontSize": "$text-sm", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
-            ]}
+            {"id": "waiting-r-sb-spring", "kind": "frame", "width": "fill_container", "height": "fill_container", "children": []}
           ]},
-          {"id": "waiting-r-sb-spring", "kind": "frame", "width": "fill_container", "height": "fill_container", "children": []}
-        ]},
-        {"id": "waiting-r-main", "kind": "frame", "name": "主卡片", "layout": "vertical", "width": "fill_container", "height": "fill_container", "fill": "$bg-main", "cornerRadius": "$radius-surface", "children": [
-          {"id": "waiting-r-chatwrap", "kind": "frame", "layout": "vertical", "padding": ["$space-16", "$space-24"], "width": "fill_container", "height": "fill_container", "alignItems": "center", "children": [
-            {"id": "waiting-r-chat", "kind": "frame", "name": "消息列", "layout": "vertical", "gap": "$space-12", "width": 840, "children": [
-              {"id": "waiting-explanation", "kind": "text", "text": "首条任务开始后，对话会显示在这里。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
-            ]}
-          ]},
-          {"id": "waiting-r-composerwrap", "kind": "frame", "padding": ["$space-8", "$space-24", "$space-8", "$space-24"], "width": "fill_container", "justifyContent": "center", "children": [
-            {"id": "waiting-r-composer", "kind": "frame", "name": "输入窗口", "layout": "vertical", "gap": "$space-8", "width": 840, "children": [
-              {"id": "waiting-accepted", "kind": "frame", "width": "fill_container", "layout": "vertical", "gap": "$space-8", "padding": ["$space-10", "$space-12"], "cornerRadius": "$radius-item", "fill": "$bg-card", "name": "待发项 · 非历史消息", "children": [
-                {"id": "waiting-wait-head", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
-                  {"id": "waiting-wait-label", "kind": "frame", "gap": "$space-6", "alignItems": "center", "children": [
-                    {"id": "waiting-wait-label-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$warn"},
-                    {"id": "waiting-wait-label-label", "kind": "text", "text": "等待调度 · 1 条", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-secondary"}
-                  ]},
-                  {"id": "waiting-wait-model", "kind": "text", "text": "gpt-4.1", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-secondary"},
-                  {"id": "waiting-wait-space", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                  {"id": "waiting-pause-wait", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "暂停队列", "children": [
-                    {"id": "waiting-pause-wait-label", "kind": "text", "text": "暂停队列", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
-                  ]},
-                  {"id": "waiting-cancel-wait", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "撤回", "children": [
-                    {"id": "waiting-cancel-wait-label", "kind": "text", "text": "撤回", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
-                  ]},
-                  {"id": "waiting-manage", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "管理队列", "children": [
-                    {"id": "waiting-manage-label", "kind": "text", "text": "管理队列", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
+          {"id": "waiting-r-main", "kind": "frame", "name": "主卡片", "layout": "vertical", "width": "fill_container", "height": "fill_container", "fill": "$bg-main", "cornerRadius": "$radius-surface", "children": [
+            {"id": "waiting-r-chatwrap", "kind": "frame", "layout": "vertical", "padding": ["$space-16", "$space-24"], "width": "fill_container", "height": "fill_container", "alignItems": "center", "children": [
+              {"id": "waiting-r-chat", "kind": "frame", "name": "消息列", "layout": "vertical", "gap": "$space-12", "width": 840, "children": [
+                {"id": "waiting-r-userrow", "kind": "frame", "name": "用户消息", "width": "fill_container", "justifyContent": "end", "children": [
+                  {"id": "waiting-r-userbubble", "kind": "frame", "name": "气泡", "padding": ["$space-10", "$space-12"], "fill": "$accent-soft", "cornerRadius": "$radius-surface", "children": [
+                    {"id": "waiting-r-usert", "kind": "text", "text": "帮我把画布 rail 导出 PNG 的路径截断问题修复，先复现再改。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"}
                   ]}
                 ]},
-                {"id": "waiting-wait-body", "kind": "text", "text": "帮我把画布 rail 导出 PNG 的路径截断问题修复，先复现再改。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"},
-                {"id": "waiting-wait-note", "kind": "text", "text": "已接收，尚未执行。有空闲名额时自动开始。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
-              ]},
-              {"id": "waiting-r-comp-body", "kind": "frame", "layout": "vertical", "gap": "$space-10", "padding": ["$space-10", "$space-16", "$space-12", "$space-16"], "width": "fill_container", "fill": "$bg-card", "cornerRadius": "$radius-modal", "children": [
-                {"id": "waiting-r-ctx-row", "kind": "frame", "name": "上下文用量（悬停显示统计）", "gap": "$space-6", "width": "fill_container", "alignItems": "center", "children": [
-                  {"id": "waiting-r-ctx-pct", "kind": "text", "width": 28, "height": 14, "text": "0%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
-                  {"id": "waiting-r-ctx-bar", "kind": "frame", "width": "fill_container", "height": 2, "fill": "$bg-input", "cornerRadius": 1, "children": []}
+                {"id": "waiting-r-assist1", "kind": "text", "text": "失败用例已复现。接下来要运行测试验证修复，需要你先确认这条命令。", "width": 840, "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "lineHeight": 1.5, "wrap": "width", "textGrowth": "fixed-width", "fill": "$text-primary"},
+                {"id": "waiting-r-tool", "kind": "frame", "name": "工具卡", "gap": "$space-8", "padding": ["$space-8", "$space-12"], "width": "fill_container", "alignItems": "center", "fill": "$bg-card", "cornerRadius": "$radius-item", "children": [
+                  {"id": "waiting-r-tool-ic", "kind": "icon", "name": "square-terminal", "width": 13, "height": 13, "fill": "$accent"},
+                  {"id": "waiting-r-tool-name", "kind": "text", "text": "bash", "fontSize": "$text-sm", "fontWeight": "600", "fontFamily": "$font-mono", "fill": "$text-primary"},
+                  {"id": "waiting-r-tool-arg", "kind": "text", "text": "go test ./internal/canvas/ -run TestExport", "fontSize": "$text-sm", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-secondary"},
+                  {"id": "waiting-r-tool-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
+                  {"id": "waiting-r-tool-chip", "kind": "frame", "padding": ["$space-2", "$space-8"], "fill": "$bg-input", "cornerRadius": "$radius-pill", "children": [
+                    {"id": "waiting-r-tool-chipt", "kind": "text", "text": "等待确认", "fontSize": "$text-2xs", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                  ]}
                 ]},
-                {"id": "waiting-r-comp-ph", "kind": "frame", "name": "输入文本", "gap": "$space-10", "width": "fill_container", "alignItems": "center", "children": [
-                  {"id": "waiting-r-comp-ic", "kind": "icon", "name": "text-cursor-input", "width": 15, "height": 15, "fill": "$text-tertiary"},
-                  {"id": "waiting-r-comp-t", "kind": "text", "lineHeight": 1.4, "wrap": "width", "textGrowth": "fixed-width", "width": 783, "text": "输入后续任务，⌘回车 加入队列。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                {"id": "waiting-r-approval", "kind": "frame", "name": "审批请求", "layout": "vertical", "gap": "$space-8", "padding": ["$space-12", "$space-14"], "width": "fill_container", "fill": "$bg-card", "cornerRadius": "$radius-card", "children": [
+                  {"id": "waiting-r-approval-head", "kind": "frame", "gap": "$space-8", "alignItems": "center", "children": [
+                    {"id": "waiting-r-approval-ic", "kind": "icon", "name": "triangle-exclamation-point", "width": 13, "height": 13, "fill": "$warn"},
+                    {"id": "waiting-r-approval-t", "kind": "text", "text": "需要确认：执行命令", "fontSize": "$text-md", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                    {"id": "waiting-r-approval-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
+                    {"id": "waiting-r-approval-mode-chip", "kind": "frame", "padding": ["$space-2", "$space-8"], "fill": "$warn-soft", "cornerRadius": "$radius-pill", "children": [
+                      {"id": "waiting-r-approval-mode-chipt", "kind": "text", "text": "全局默认", "fontSize": "$text-2xs", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$warn"}
+                    ]}
+                  ]},
+                  {"id": "waiting-r-approval-meta", "kind": "frame", "layout": "vertical", "gap": "$space-2", "width": "fill_container", "children": [
+                    {"id": "waiting-r-approval-source", "kind": "text", "text": "来源：gax / 画布导出 PNG 路径截断 · 工作区 gax", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
+                    {"id": "waiting-r-approval-policy", "kind": "text", "text": "审批模式：读写自动，执行需确认", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
+                    {"id": "waiting-r-approval-impact", "kind": "text", "text": "影响：在当前工作区运行测试命令；不会修改工作区外的文件。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                  ]},
+                  {"id": "waiting-r-approval-params-label", "kind": "text", "text": "最终参数", "fontSize": "$text-xs", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                  {"id": "waiting-r-approval-params", "kind": "frame", "layout": "vertical", "gap": "$space-2", "padding": ["$space-8", "$space-10"], "width": "fill_container", "fill": "$bg-input", "cornerRadius": "$radius-item", "children": [
+                    {"id": "waiting-r-approval-cmd", "kind": "text", "text": "go test ./internal/canvas/ -run TestExport", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-primary"},
+                    {"id": "waiting-r-approval-cwd", "kind": "text", "text": "cwd ~/Desktop/github/gax", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"}
+                  ]},
+                  {"id": "waiting-r-approval-actions", "kind": "frame", "gap": "$space-8", "width": "fill_container", "alignItems": "center", "children": [
+                    {"id": "waiting-r-approval-hint", "kind": "text", "text": "请求过期或运行撤销后不能再应答。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                    {"id": "waiting-r-approval-sp2", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
+                    {"id": "waiting-r-deny", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-14"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "拒绝", "children": [
+                      {"id": "waiting-r-deny-t", "kind": "text", "text": "拒绝", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
+                    ]},
+                    {"id": "waiting-r-allow", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-14"], "cornerRadius": "$radius-item", "fill": "$accent", "name": "允许", "children": [
+                      {"id": "waiting-r-allow-t", "kind": "text", "text": "允许", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-inverse"}
+                    ]}
+                  ]}
                 ]},
-                {"id": "waiting-r-comp-row", "kind": "frame", "name": "输入底栏", "gap": "$space-14", "width": "fill_container", "alignItems": "center", "children": [
-                  {"id": "waiting-r-chip-model", "kind": "frame", "gap": "$space-7", "alignItems": "center", "children": [
-                    {"id": "waiting-r-chip-m-ic", "kind": "icon", "name": "sparkles", "width": 14, "height": 14, "fill": "$accent"},
-                    {"id": "waiting-r-chip-m-t", "kind": "text", "text": "gpt-4.1", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
-                    {"id": "waiting-r-chip-m-chev", "kind": "icon", "name": "chevron-down", "width": 12, "height": 12, "fill": "$text-tertiary"}
+                {"id": "waiting-r-hint", "kind": "frame", "name": "运行提示行", "gap": "$space-8", "alignItems": "center", "children": [
+                  {"id": "waiting-r-hint-dot", "kind": "ellipse", "width": 8, "height": 8, "fill": "$warn"},
+                  {"id": "waiting-r-hint-t", "kind": "text", "text": "等待确认 · 允许或拒绝后继续", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                  {"id": "waiting-r-hint-model", "kind": "text", "text": "gpt-4.1", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-secondary"}
+                ]}
+              ]}
+            ]},
+            {"id": "waiting-r-composerwrap", "kind": "frame", "padding": ["$space-8", "$space-24", "$space-8", "$space-24"], "width": "fill_container", "justifyContent": "center", "children": [
+              {"id": "waiting-r-composer", "kind": "frame", "name": "输入窗口", "layout": "vertical", "gap": "$space-4", "width": 840, "children": [
+                {"id": "waiting-r-comp-body", "kind": "frame", "layout": "vertical", "gap": "$space-10", "padding": ["$space-10", "$space-16", "$space-12", "$space-16"], "width": "fill_container", "fill": "$bg-card", "cornerRadius": "$radius-modal", "children": [
+                  {"id": "waiting-r-ctx-row", "kind": "frame", "name": "上下文用量（悬停显示统计）", "gap": "$space-6", "width": "fill_container", "alignItems": "center", "children": [
+                    {"id": "waiting-r-ctx-pct", "kind": "text", "width": 28, "height": 14, "text": "12%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
+                    {"id": "waiting-r-ctx-bar", "kind": "frame", "width": "fill_container", "height": 2, "fill": "$bg-input", "cornerRadius": 1, "children": [
+                      {"id": "waiting-r-ctx-fill", "kind": "rect", "width": 93, "height": 2, "fill": "$accent", "cornerRadius": 1}
+                    ]}
                   ]},
-                  {"id": "waiting-r-comp-branch", "kind": "frame", "gap": "$space-4", "alignItems": "center", "children": [
-                    {"id": "waiting-r-br-ic", "kind": "icon", "name": "git-branch", "width": 12, "height": 12, "fill": "$text-tertiary"},
-                    {"id": "waiting-r-br-t", "kind": "text", "text": "main", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"}
+                  {"id": "waiting-r-comp-ph", "kind": "frame", "name": "输入文本", "gap": "$space-10", "width": "fill_container", "alignItems": "center", "children": [
+                    {"id": "waiting-r-comp-ic", "kind": "icon", "name": "text-cursor-input", "width": 15, "height": 15, "fill": "$text-tertiary"},
+                    {"id": "waiting-r-comp-t", "kind": "text", "text": "等待确认期间可补充信息，或停止当前运行。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
                   ]},
-                  {"id": "waiting-r-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                  {"id": "waiting-r-send", "kind": "frame", "width": 30, "height": 30, "justifyContent": "center", "alignItems": "center", "fill": "$accent-soft", "cornerRadius": "$radius-pill", "name": "加入队列（空草稿）", "children": [
-                    {"id": "waiting-r-send-ic", "kind": "icon", "name": "arrow-up", "width": 15, "height": 15, "fill": "$accent"}
+                  {"id": "waiting-r-comp-row", "kind": "frame", "name": "输入底栏", "gap": "$space-14", "width": "fill_container", "alignItems": "center", "children": [
+                    {"id": "waiting-r-chip-model", "kind": "frame", "gap": "$space-7", "alignItems": "center", "children": [
+                      {"id": "waiting-r-chip-m-ic", "kind": "icon", "name": "sparkles", "width": 14, "height": 14, "fill": "$accent"},
+                      {"id": "waiting-r-chip-m-t", "kind": "text", "text": "gpt-4.1", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                      {"id": "waiting-r-chip-m-chev", "kind": "icon", "name": "chevron-down", "width": 12, "height": 12, "fill": "$text-tertiary"}
+                    ]},
+                    {"id": "waiting-r-comp-branch", "kind": "frame", "gap": "$space-4", "alignItems": "center", "children": [
+                      {"id": "waiting-r-br-ic", "kind": "icon", "name": "git-branch", "width": 12, "height": 12, "fill": "$text-tertiary"},
+                      {"id": "waiting-r-br-t", "kind": "text", "text": "main", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"}
+                    ]},
+                    {"id": "waiting-r-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
+                    {"id": "waiting-r-channel", "kind": "frame", "height": 28, "gap": "$space-4", "alignItems": "center", "padding": [0, "$space-8"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "选择投递通道", "children": [
+                      {"id": "waiting-r-channel-t", "kind": "text", "text": "调整方向", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-secondary"},
+                      {"id": "waiting-r-channel-chev", "kind": "icon", "name": "chevron-down", "width": 12, "height": 12, "fill": "$text-tertiary"}
+                    ]},
+                    {"id": "waiting-r-comp-row-action", "kind": "text", "text": "⌘回车 投递", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
+                    {"id": "waiting-r-send", "kind": "frame", "width": 30, "height": 30, "justifyContent": "center", "alignItems": "center", "fill": "$accent", "cornerRadius": "$radius-pill", "name": "停止", "children": [
+                      {"id": "waiting-r-send-ic", "kind": "icon", "name": "square", "width": 12, "height": 12, "fill": "$text-inverse"}
+                    ]}
                   ]}
                 ]}
               ]}
             ]}
           ]}
+        ]},
+        {"id": "waiting-r-statusbar", "kind": "frame", "name": "状态条", "gap": "$space-12", "padding": ["$space-6", "$space-16"], "width": "fill_container", "alignItems": "center", "children": [
+          {"id": "waiting-r-st-path", "kind": "text", "text": "~/Desktop/github/gax · main", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
+          {"id": "waiting-r-st-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
+          {"id": "waiting-r-st-ver", "kind": "text", "text": "gax 0.1.0", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-secondary"}
         ]}
-      ]},
-      {"id": "waiting-r-statusbar", "kind": "frame", "name": "状态条", "gap": "$space-12", "padding": ["$space-6", "$space-16"], "width": "fill_container", "alignItems": "center", "children": [
-        {"id": "waiting-r-st-path", "kind": "text", "text": "~/Desktop/github/gax · main", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
-        {"id": "waiting-r-st-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-        {"id": "waiting-r-st-ver", "kind": "text", "text": "gax 0.1.0", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-secondary"}
-      ]}
-    ]},
+      ]
+    },
     {
       "id": "pg-run",
       "name": "GAX — 会话 · 运行中 · 1180×780",
       "group": "session",
-      "state": {"view": "session", "run": "running", "queue": "active"},
+      "state": {"view": "session", "run": "running", "pending": "channels"},
       "width": 1180,
       "height": 780,
       "background": "$bg-sidebar",
@@ -2143,22 +2241,19 @@
                     "id": "r-composer", "kind": "frame", "name": "输入窗口", "layout": "vertical", "gap": "$space-8",
                     "width": 840,
                     "children": [
-                      {"id": "run-queue-strip", "kind": "frame", "width": "fill_container", "layout": "vertical", "gap": "$space-4", "padding": ["$space-8", "$space-12"], "cornerRadius": "$radius-item", "fill": "$bg-card", "name": "待发队列", "children": [
+                      {"id": "run-queue-strip", "kind": "frame", "width": "fill_container", "layout": "vertical", "gap": "$space-4", "padding": ["$space-8", "$space-12"], "cornerRadius": "$radius-item", "fill": "$bg-card", "name": "待发摘要", "children": [
                         {"id": "run-queue-top", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
                           {"id": "run-queue-state", "kind": "frame", "gap": "$space-6", "alignItems": "center", "children": [
                             {"id": "run-queue-state-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$warn"},
                             {"id": "run-queue-state-label", "kind": "text", "text": "待发 3 条", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-secondary"}
                           ]},
-                          {"id": "run-queue-why", "kind": "text", "text": "当前任务结束后依次执行", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
+                          {"id": "run-queue-why", "kind": "text", "text": "调整方向 1 · 补充信息 1 · 后续消息 1", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
                           {"id": "run-queue-space", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                          {"id": "run-queue-control", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "暂停队列", "children": [
-                            {"id": "run-queue-control-label", "kind": "text", "text": "暂停队列", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
-                          ]},
-                          {"id": "run-queue-manage", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "管理队列", "children": [
-                            {"id": "run-queue-manage-label", "kind": "text", "text": "管理队列", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
+                          {"id": "run-queue-manage", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "管理待发", "children": [
+                            {"id": "run-queue-manage-label", "kind": "text", "text": "管理待发", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
                           ]}
                         ]},
-                        {"id": "run-queue-next", "kind": "text", "text": "下一条：修复完成后继续跑全量 go test。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                        {"id": "run-queue-next", "kind": "text", "text": "下一条 · 后续消息：修复完成后继续跑全量 go test。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
                       ]},
                       {"id": "r-comp-body", "kind": "frame", "layout": "vertical", "gap": "$space-10",
                         "padding": ["$space-10", "$space-16", "$space-12", "$space-16"],
@@ -2181,7 +2276,7 @@
                               {"id": "r-chip-model", "kind": "frame", "gap": "$space-7", "alignItems": "center",
                                 "children": [
                                   {"id": "r-chip-m-ic", "kind": "icon", "name": "sparkles", "width": 14, "height": 14, "fill": "$accent"},
-                                  {"id": "r-chip-m-t", "kind": "text", "text": "下一条：gpt-4.1", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                                  {"id": "r-chip-m-t", "kind": "text", "text": "gpt-4.1", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
                                   {"id": "r-chip-m-chev", "kind": "icon", "name": "chevron-down", "width": 12, "height": 12, "fill": "$text-tertiary"}
                                 ]},
                               {"id": "r-comp-branch", "kind": "frame", "gap": "$space-4", "alignItems": "center",
@@ -2190,7 +2285,11 @@
                                   {"id": "r-br-t", "kind": "text", "text": "main", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"}
                                 ]},
                               {"id": "r-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                              {"id": "r-comp-row-action", "kind": "text", "text": "⌘回车 加入队列", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
+                              {"id": "r-channel", "kind": "frame", "height": 28, "gap": "$space-4", "alignItems": "center", "padding": [0, "$space-8"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "选择投递通道", "children": [
+                                {"id": "r-channel-t", "kind": "text", "text": "调整方向", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-secondary"},
+                                {"id": "r-channel-chev", "kind": "icon", "name": "chevron-down", "width": 12, "height": 12, "fill": "$text-tertiary"}
+                              ]},
+                              {"id": "r-comp-row-action", "kind": "text", "text": "⌘回车 投递", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
                               {"id": "r-send", "kind": "frame", "width": 30, "height": 30, "justifyContent": "center", "alignItems": "center", "fill": "$accent", "cornerRadius": "$radius-pill",
                                 "children": [
                                   {"id": "r-send-ic", "kind": "icon", "name": "square", "width": 12, "height": 12, "fill": "$text-inverse"}
@@ -2221,7 +2320,7 @@
         }
       ]
     },
-    {"id": "pg-canceling", "name": "GAX — 会话 · 正在停止 · 1180×780", "group": "session", "state": {"view": "session", "run": "canceling", "queue": "paused"}, "width": 1180, "height": 780, "background": "$bg-sidebar", "layout": "vertical", "tree": [
+    {"id": "pg-canceling", "name": "GAX — 会话 · 正在停止 · 1180×780", "group": "session", "state": {"view": "session", "run": "stopping", "pending": "channels"}, "width": 1180, "height": 780, "background": "$bg-sidebar", "layout": "vertical", "tree": [
       {"id": "canceling-r-titlebar", "kind": "frame", "name": "标题栏", "gap": "$space-10", "padding": [0, "$space-16"], "width": "fill_container", "height": 44, "alignItems": "center", "children": [
         {"id": "canceling-r-tl", "kind": "frame", "gap": "$space-8", "alignItems": "center", "children": [
           {"id": "canceling-r-tl1", "kind": "ellipse", "width": 12, "height": 12, "fill": "$traffic-red"},
@@ -2369,18 +2468,19 @@
           ]},
           {"id": "canceling-r-composerwrap", "kind": "frame", "padding": ["$space-8", "$space-24", "$space-8", "$space-24"], "width": "fill_container", "justifyContent": "center", "children": [
             {"id": "canceling-r-composer", "kind": "frame", "name": "输入窗口", "layout": "vertical", "gap": "$space-8", "width": 840, "children": [
-              {"id": "canceling-queue-strip", "kind": "frame", "width": "fill_container", "layout": "vertical", "gap": "$space-4", "padding": ["$space-8", "$space-12"], "cornerRadius": "$radius-item", "fill": "$bg-card", "name": "待发队列", "children": [
+              {"id": "canceling-queue-strip", "kind": "frame", "width": "fill_container", "layout": "vertical", "gap": "$space-4", "padding": ["$space-8", "$space-12"], "cornerRadius": "$radius-item", "fill": "$bg-card", "name": "待发摘要", "children": [
                 {"id": "canceling-queue-top", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
                   {"id": "canceling-queue-state", "kind": "frame", "gap": "$space-6", "alignItems": "center", "children": [
                     {"id": "canceling-queue-state-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$warn"},
-                    {"id": "canceling-queue-state-label", "kind": "text", "text": "队列已暂停 · 3 条", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                    {"id": "canceling-queue-state-label", "kind": "text", "text": "待发 3 条", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-secondary"}
                   ]},
+                  {"id": "canceling-queue-why", "kind": "text", "text": "调整方向 1 · 补充信息 1 · 后续消息 1", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
                   {"id": "canceling-queue-space", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                  {"id": "canceling-queue-manage", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "管理队列", "children": [
-                    {"id": "canceling-queue-manage-label", "kind": "text", "text": "管理队列", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
+                  {"id": "canceling-queue-manage", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "管理待发", "children": [
+                    {"id": "canceling-queue-manage-label", "kind": "text", "text": "管理待发", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
                   ]}
                 ]},
-                {"id": "canceling-queue-next", "kind": "text", "text": "下一条：修复完成后继续跑全量 go test。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                {"id": "canceling-queue-next", "kind": "text", "text": "下一条 · 后续消息：修复完成后继续跑全量 go test。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
               ]},
               {"id": "canceling-r-comp-body", "kind": "frame", "layout": "vertical", "gap": "$space-10", "padding": ["$space-10", "$space-16", "$space-12", "$space-16"], "width": "fill_container", "fill": "$bg-card", "cornerRadius": "$radius-modal", "children": [
                 {"id": "canceling-r-ctx-row", "kind": "frame", "name": "上下文用量（悬停显示统计）", "gap": "$space-6", "width": "fill_container", "alignItems": "center", "children": [
@@ -2396,7 +2496,7 @@
                 {"id": "canceling-r-comp-row", "kind": "frame", "name": "输入底栏", "gap": "$space-14", "width": "fill_container", "alignItems": "center", "children": [
                   {"id": "canceling-r-chip-model", "kind": "frame", "gap": "$space-7", "alignItems": "center", "children": [
                     {"id": "canceling-r-chip-m-ic", "kind": "icon", "name": "sparkles", "width": 14, "height": 14, "fill": "$accent"},
-                    {"id": "canceling-r-chip-m-t", "kind": "text", "text": "下一条：gpt-4.1", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                    {"id": "canceling-r-chip-m-t", "kind": "text", "text": "gpt-4.1", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
                     {"id": "canceling-r-chip-m-chev", "kind": "icon", "name": "chevron-down", "width": 12, "height": 12, "fill": "$text-tertiary"}
                   ]},
                   {"id": "canceling-r-comp-branch", "kind": "frame", "gap": "$space-4", "alignItems": "center", "children": [
@@ -2424,7 +2524,7 @@
       "id": "pg-stopped",
       "name": "GAX — 会话 · 已停止 · 1180×780",
       "group": "session",
-      "state": {"view": "session", "run": "aborted", "abort": "stopped", "queue": "paused"},
+      "state": {"view": "session", "run": "stopped", "abort": "stopped", "pending": "staged"},
       "width": 1180,
       "height": 780,
       "background": "$bg-sidebar",
@@ -2774,22 +2874,19 @@
               "justifyContent": "center",
               "children": [
               {"id": "ab-composer", "kind": "frame", "name": "输入窗口", "layout": "vertical", "gap": "$space-8", "width": 840, "children": [
-                {"id": "stopped-queue-strip", "kind": "frame", "width": "fill_container", "layout": "vertical", "gap": "$space-4", "padding": ["$space-8", "$space-12"], "cornerRadius": "$radius-item", "fill": "$bg-card", "name": "待发队列", "children": [
+                {"id": "stopped-queue-strip", "kind": "frame", "width": "fill_container", "layout": "vertical", "gap": "$space-4", "padding": ["$space-8", "$space-12"], "cornerRadius": "$radius-item", "fill": "$bg-card", "name": "暂存摘要", "children": [
                   {"id": "stopped-queue-top", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
                     {"id": "stopped-queue-state", "kind": "frame", "gap": "$space-6", "alignItems": "center", "children": [
-                      {"id": "stopped-queue-state-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$warn"},
-                      {"id": "stopped-queue-state-label", "kind": "text", "text": "队列已暂停 · 3 条", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                      {"id": "stopped-queue-state-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$text-tertiary"},
+                      {"id": "stopped-queue-state-label", "kind": "text", "text": "暂存 3 条", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-secondary"}
                     ]},
-                    {"id": "stopped-queue-why", "kind": "text", "text": "停止后不会自动执行", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
+                    {"id": "stopped-queue-why", "kind": "text", "text": "停止后未投递，不自动发送", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
                     {"id": "stopped-queue-space", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                    {"id": "stopped-queue-control", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "恢复队列", "children": [
-                      {"id": "stopped-queue-control-label", "kind": "text", "text": "恢复队列", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
-                    ]},
-                    {"id": "stopped-queue-manage", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "管理队列", "children": [
-                      {"id": "stopped-queue-manage-label", "kind": "text", "text": "管理队列", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
+                    {"id": "stopped-queue-manage", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "管理待发", "children": [
+                      {"id": "stopped-queue-manage-label", "kind": "text", "text": "管理待发", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
                     ]}
                   ]},
-                  {"id": "stopped-queue-next", "kind": "text", "text": "下一条：修复完成后继续跑全量 go test。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                  {"id": "stopped-queue-next", "kind": "text", "text": "最近暂存：修复完成后继续跑全量 go test。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
                 ]},
                 {
                   "id": "ab-comp-body",
@@ -2835,7 +2932,7 @@
                     "children": [
                       {"id": "ab-chip-model", "kind": "frame", "gap": "$space-7", "alignItems": "center", "children": [
                       {"id": "ab-chip-m-ic", "kind": "icon", "name": "sparkles", "width": 14, "height": 14, "fill": "$accent"},
-                      {"id": "ab-chip-m-t", "kind": "text", "text": "下一条：gpt-4.1", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                      {"id": "ab-chip-m-t", "kind": "text", "text": "gpt-4.1", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
                       {"id": "ab-chip-m-chev", "kind": "icon", "name": "chevron-down", "width": 12, "height": 12, "fill": "$text-tertiary"}
                     ]},
                       {"id": "ab-comp-branch", "kind": "frame", "gap": "$space-4", "alignItems": "center", "children": [
@@ -2843,8 +2940,8 @@
                       {"id": "ab-br-t", "kind": "text", "text": "main", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"}
                     ]},
                       {"id": "ab-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                      {"id": "ab-comp-row-action", "kind": "text", "text": "⌘回车 追加到暂停队列", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
-                      {"id": "ab-send", "kind": "frame", "width": 30, "height": 30, "justifyContent": "center", "alignItems": "center", "fill": "$accent", "cornerRadius": "$radius-pill", "name": "加入队列", "children": [
+                      {"id": "ab-comp-row-action", "kind": "text", "text": "⌘回车 发送", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
+                      {"id": "ab-send", "kind": "frame", "width": 30, "height": 30, "justifyContent": "center", "alignItems": "center", "fill": "$accent", "cornerRadius": "$radius-pill", "name": "发送", "children": [
                       {"id": "ab-send-ic", "kind": "icon", "name": "arrow-up", "width": 15, "height": 15, "fill": "$text-inverse"}
                     ]}
                     ]}
@@ -2873,7 +2970,7 @@
       "id": "pg-interrupted",
       "name": "GAX — 会话 · 已中断 · 1180×780",
       "group": "session",
-      "state": {"view": "session", "run": "aborted", "abort": "interrupted", "queue": "paused"},
+      "state": {"view": "session", "run": "stopped", "abort": "interrupted", "pending": "staged"},
       "width": 1180,
       "height": 780,
       "background": "$bg-sidebar",
@@ -3067,22 +3164,19 @@
             ]},
             {"id": "it-composerwrap", "kind": "frame", "padding": ["$space-8", "$space-24", "$space-8", "$space-24"], "width": "fill_container", "justifyContent": "center", "children": [
               {"id": "it-composer", "kind": "frame", "name": "输入窗口", "layout": "vertical", "gap": "$space-8", "width": 840, "children": [
-                {"id": "interrupted-queue-strip", "kind": "frame", "width": "fill_container", "layout": "vertical", "gap": "$space-4", "padding": ["$space-8", "$space-12"], "cornerRadius": "$radius-item", "fill": "$bg-card", "name": "待发队列", "children": [
+                {"id": "interrupted-queue-strip", "kind": "frame", "width": "fill_container", "layout": "vertical", "gap": "$space-4", "padding": ["$space-8", "$space-12"], "cornerRadius": "$radius-item", "fill": "$bg-card", "name": "暂存摘要", "children": [
                   {"id": "interrupted-queue-top", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
                     {"id": "interrupted-queue-state", "kind": "frame", "gap": "$space-6", "alignItems": "center", "children": [
-                      {"id": "interrupted-queue-state-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$warn"},
-                      {"id": "interrupted-queue-state-label", "kind": "text", "text": "队列已暂停 · 3 条", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                      {"id": "interrupted-queue-state-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$text-tertiary"},
+                      {"id": "interrupted-queue-state-label", "kind": "text", "text": "暂存 3 条", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-secondary"}
                     ]},
-                    {"id": "interrupted-queue-why", "kind": "text", "text": "中断后不会自动执行", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
+                    {"id": "interrupted-queue-why", "kind": "text", "text": "中断后未投递，不自动发送", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
                     {"id": "interrupted-queue-space", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                    {"id": "interrupted-queue-control", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "恢复队列", "children": [
-                      {"id": "interrupted-queue-control-label", "kind": "text", "text": "恢复队列", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
-                    ]},
-                    {"id": "interrupted-queue-manage", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "管理队列", "children": [
-                      {"id": "interrupted-queue-manage-label", "kind": "text", "text": "管理队列", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
+                    {"id": "interrupted-queue-manage", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "管理待发", "children": [
+                      {"id": "interrupted-queue-manage-label", "kind": "text", "text": "管理待发", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
                     ]}
                   ]},
-                  {"id": "interrupted-queue-next", "kind": "text", "text": "下一条：修复完成后继续跑全量 go test。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                  {"id": "interrupted-queue-next", "kind": "text", "text": "最近暂存：修复完成后继续跑全量 go test。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
                 ]},
                 {"id": "it-comp-body", "kind": "frame", "layout": "vertical", "gap": "$space-10", "padding": ["$space-10", "$space-16", "$space-12", "$space-16"], "width": "fill_container", "fill": "$bg-card", "cornerRadius": "$radius-modal", "children": [
                   {"id": "it-ctx-row", "kind": "frame", "name": "上下文用量（悬停显示统计）", "gap": "$space-6", "width": "fill_container", "alignItems": "center", "children": [
@@ -3098,7 +3192,7 @@
                   {"id": "it-comp-row", "kind": "frame", "name": "输入底栏", "gap": "$space-14", "width": "fill_container", "alignItems": "center", "children": [
                     {"id": "it-chip-model", "kind": "frame", "gap": "$space-7", "alignItems": "center", "children": [
                       {"id": "it-chip-m-ic", "kind": "icon", "name": "sparkles", "width": 14, "height": 14, "fill": "$accent"},
-                      {"id": "it-chip-m-t", "kind": "text", "text": "下一条：gpt-4.1", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                      {"id": "it-chip-m-t", "kind": "text", "text": "gpt-4.1", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
                       {"id": "it-chip-m-chev", "kind": "icon", "name": "chevron-down", "width": 12, "height": 12, "fill": "$text-tertiary"}
                     ]},
                     {"id": "it-comp-branch", "kind": "frame", "gap": "$space-4", "alignItems": "center", "children": [
@@ -3106,8 +3200,8 @@
                       {"id": "it-br-t", "kind": "text", "text": "main", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"}
                     ]},
                     {"id": "it-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                    {"id": "it-comp-row-action", "kind": "text", "text": "⌘回车 追加到暂停队列", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
-                    {"id": "it-send", "kind": "frame", "width": 30, "height": 30, "justifyContent": "center", "alignItems": "center", "fill": "$accent", "cornerRadius": "$radius-pill", "name": "加入队列", "children": [
+                    {"id": "it-comp-row-action", "kind": "text", "text": "⌘回车 发送", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
+                    {"id": "it-send", "kind": "frame", "width": 30, "height": 30, "justifyContent": "center", "alignItems": "center", "fill": "$accent", "cornerRadius": "$radius-pill", "name": "发送", "children": [
                       {"id": "it-send-ic", "kind": "icon", "name": "arrow-up", "width": 15, "height": 15, "fill": "$text-inverse"}
                     ]}
                   ]}
@@ -3290,7 +3384,7 @@
                 ]},
                 {"id": "completed-r-comp-ph", "kind": "frame", "name": "输入文本", "gap": "$space-10", "width": "fill_container", "alignItems": "center", "children": [
                   {"id": "completed-r-comp-ic", "kind": "icon", "name": "text-cursor-input", "width": 15, "height": 15, "fill": "$text-tertiary"},
-                  {"id": "completed-r-comp-t", "kind": "text", "lineHeight": 1.4, "wrap": "width", "textGrowth": "fixed-width", "width": 783, "text": "继续描述任务，⌘回车 发送。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                  {"id": "completed-r-comp-t", "kind": "text", "lineHeight": 1.4, "wrap": "width", "textGrowth": "fixed-width", "width": 783, "text": "向 gax 描述任务，⌘回车发送。运行中按当前通道投递。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
                 ]},
                 {"id": "completed-r-comp-row", "kind": "frame", "name": "输入底栏", "gap": "$space-14", "width": "fill_container", "alignItems": "center", "children": [
                   {"id": "completed-r-chip-model", "kind": "frame", "gap": "$space-7", "alignItems": "center", "children": [
@@ -3322,7 +3416,7 @@
       "id": "pg-failed",
       "name": "GAX — 会话 · 运行失败 · 1180×780",
       "group": "session",
-      "state": {"run": "failed"},
+      "state": {"view": "session", "run": "failed"},
       "width": 1180,
       "height": 780,
       "background": "$bg-sidebar",
@@ -3748,7 +3842,7 @@
                     "alignItems": "center",
                     "children": [
                     {"id": "er-comp-ic", "kind": "icon", "name": "text-cursor-input", "width": 15, "height": 15, "fill": "$text-tertiary"},
-                    {"id": "er-comp-t", "kind": "text", "text": "向 gax 描述任务，⌘回车 发送；运行中输入会排队为后续消息。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                    {"id": "er-comp-t", "kind": "text", "text": "向 gax 描述任务，⌘回车发送。运行中按当前通道投递。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
                   ]},
                   {
                     "id": "er-comp-row",
@@ -3803,143 +3897,168 @@
         }
       ]
     },
-    {"id": "pg-queue", "name": "GAX — 管理队列 · 1180×780", "group": "session", "state": {"view": "session", "modal": "queue", "run": "running", "queue": "active"}, "width": 1180, "height": 780, "background": "$bg-sidebar", "layout": "vertical", "tree": [
-      {"id": "queue-rm-scrim", "kind": "frame", "name": "遮罩", "layout": "vertical", "width": "fill_container", "height": "fill_container", "justifyContent": "center", "alignItems": "center", "fill": "$scrim", "children": [
-        {"id": "queue-rm-modal", "kind": "frame", "name": "管理队列", "layout": "vertical", "gap": "$space-12", "padding": ["$space-20", "$space-20", "$space-20", "$space-20"], "width": 480, "fill": "$bg-main", "cornerRadius": "$radius-modal", "children": [
-          {"id": "queue-modal-title", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
-            {"id": "queue-dialog-label", "kind": "text", "text": "管理队列", "fontSize": "$text-lg", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$text-primary"},
-            {"id": "queue-close-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-            {"id": "queue-close-ic-hit", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": "$radius-item", "name": "关闭", "children": [
-              {"id": "queue-close-ic", "kind": "icon", "name": "x", "width": 16, "height": 16, "fill": "$text-tertiary"}
-            ]}
-          ]},
-          {"id": "queue-summary", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
-            {"id": "queue-queue-count", "kind": "frame", "gap": "$space-6", "alignItems": "center", "children": [
-              {"id": "queue-queue-count-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$warn"},
-              {"id": "queue-queue-count-label", "kind": "text", "text": "待发 3 条", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-secondary"}
-            ]},
-            {"id": "queue-queue-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-            {"id": "queue-manage", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "暂停队列", "children": [
-              {"id": "queue-manage-label", "kind": "text", "text": "暂停队列", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
-            ]}
-          ]},
-          {"id": "queue-why", "kind": "text", "text": "当前任务结束后按顺序执行。暂停队列不会停止当前任务。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
-          {"id": "queue-queue-items", "kind": "frame", "width": "fill_container", "layout": "vertical", "gap": "$space-8", "padding": ["$space-10", "$space-12"], "cornerRadius": "$radius-item", "fill": "$bg-card", "children": [
-            {"id": "queue-item0", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
-              {"id": "queue-info0", "kind": "frame", "layout": "vertical", "gap": "$space-4", "children": [
-                {"id": "queue-body0", "kind": "text", "text": "修复完成后继续跑全量 go test。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"},
-                {"id": "queue-bind0", "kind": "text", "text": "OpenAI / gpt-4.1", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-secondary"}
-              ]},
-              {"id": "queue-plane0", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-              {"id": "queue-edit0", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "编辑", "children": [
-                {"id": "queue-edit0-label", "kind": "text", "text": "编辑", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
-              ]},
-              {"id": "queue-remove0", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "移除", "children": [
-                {"id": "queue-remove0-label", "kind": "text", "text": "移除", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$diff-red"}
+    {
+      "id": "pg-queue",
+      "name": "GAX — 管理待发 · 1180×780",
+      "group": "session",
+      "state": {"view": "session", "modal": "queue", "run": "running", "pending": "channels"},
+      "width": 1180,
+      "height": 780,
+      "background": "$bg-sidebar",
+      "layout": "vertical",
+      "tree": [
+        {"id": "queue-rm-scrim", "kind": "frame", "name": "遮罩", "layout": "vertical", "width": "fill_container", "height": "fill_container", "justifyContent": "center", "alignItems": "center", "fill": "$scrim", "children": [
+          {"id": "queue-rm-modal", "kind": "frame", "name": "管理待发", "layout": "vertical", "gap": "$space-12", "padding": ["$space-20", "$space-20", "$space-20", "$space-20"], "width": 480, "fill": "$bg-main", "cornerRadius": "$radius-modal", "children": [
+            {"id": "queue-modal-title", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
+              {"id": "queue-dialog-label", "kind": "text", "text": "管理待发", "fontSize": "$text-lg", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$text-primary"},
+              {"id": "queue-close-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
+              {"id": "queue-close-ic-hit", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": "$radius-item", "name": "关闭", "children": [
+                {"id": "queue-close-ic", "kind": "icon", "name": "x", "width": 16, "height": 16, "fill": "$text-tertiary"}
               ]}
             ]},
-            {"id": "queue-item-line1", "kind": "rect", "width": "fill_container", "height": 1, "fill": "$border-subtle"},
-            {"id": "queue-item1", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
-              {"id": "queue-info1", "kind": "frame", "layout": "vertical", "gap": "$space-4", "children": [
-                {"id": "queue-body1", "kind": "text", "text": "检查带空格的导出目录。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"},
-                {"id": "queue-bind1", "kind": "text", "text": "OpenAI / gpt-4.1-mini", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-secondary"}
+            {"id": "queue-summary", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
+              {"id": "queue-queue-count", "kind": "frame", "gap": "$space-6", "alignItems": "center", "children": [
+                {"id": "queue-queue-count-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$warn"},
+                {"id": "queue-queue-count-label", "kind": "text", "text": "待发 3 条", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-secondary"}
               ]},
-              {"id": "queue-plane1", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-              {"id": "queue-edit1", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "编辑", "children": [
-                {"id": "queue-edit1-label", "kind": "text", "text": "编辑", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
+              {"id": "queue-queue-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
+              {"id": "queue-summary-note", "kind": "text", "text": "按通道投递", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
+            ]},
+            {"id": "queue-why", "kind": "text", "text": "投递在下一个安全边界生效；已发出的请求不会重写。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
+            {"id": "queue-list", "kind": "frame", "width": "fill_container", "layout": "vertical", "gap": "$space-10", "padding": ["$space-10", "$space-12"], "cornerRadius": "$radius-card", "fill": "$bg-card", "children": [
+              {"id": "queue-group-steer-head", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
+                {"id": "queue-group-steer-label", "kind": "text", "text": "调整方向 · 1 条", "fontSize": "$text-sm", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                {"id": "queue-group-steer-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
+                {"id": "queue-group-steer-when", "kind": "text", "text": "可中断当前工作", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
               ]},
-              {"id": "queue-remove1", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "移除", "children": [
-                {"id": "queue-remove1-label", "kind": "text", "text": "移除", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$diff-red"}
+              {"id": "queue-item0", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
+                {"id": "queue-info0", "kind": "frame", "layout": "vertical", "gap": "$space-2", "width": "fill_container", "children": [
+                  {"id": "queue-body0", "kind": "text", "text": "再检查一下 Windows 下的路径兼容性。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                  {"id": "queue-bind0", "kind": "text", "text": "Steer · 可中断或在下一安全边界注入", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
+                ]},
+                {"id": "queue-stash0", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "暂存", "children": [
+                  {"id": "queue-stash0-label", "kind": "text", "text": "暂存", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
+                ]}
+              ]},
+              {"id": "queue-item-line1", "kind": "rect", "width": "fill_container", "height": 1, "fill": "$border-subtle"},
+              {"id": "queue-group-aside-head", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
+                {"id": "queue-group-aside-label", "kind": "text", "text": "补充信息 · 1 条", "fontSize": "$text-sm", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                {"id": "queue-group-aside-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
+                {"id": "queue-group-aside-when", "kind": "text", "text": "下一步边界生效", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
+              ]},
+              {"id": "queue-item1", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
+                {"id": "queue-info1", "kind": "frame", "layout": "vertical", "gap": "$space-2", "width": "fill_container", "children": [
+                  {"id": "queue-body1", "kind": "text", "text": "注意 internal/canvas/render.go 里还有页名排序逻辑。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                  {"id": "queue-bind1", "kind": "text", "text": "Aside · 不切断普通工具批次", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
+                ]},
+                {"id": "queue-stash1", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "暂存", "children": [
+                  {"id": "queue-stash1-label", "kind": "text", "text": "暂存", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
+                ]}
+              ]},
+              {"id": "queue-item-line2", "kind": "rect", "width": "fill_container", "height": 1, "fill": "$border-subtle"},
+              {"id": "queue-group-follow-head", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
+                {"id": "queue-group-follow-label", "kind": "text", "text": "后续消息 · 1 条", "fontSize": "$text-sm", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                {"id": "queue-group-follow-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
+                {"id": "queue-group-follow-when", "kind": "text", "text": "Agent 准备结束时消费", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
+              ]},
+              {"id": "queue-item2", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
+                {"id": "queue-info2", "kind": "frame", "layout": "vertical", "gap": "$space-2", "width": "fill_container", "children": [
+                  {"id": "queue-body2", "kind": "text", "text": "修复完成后继续跑全量 go test。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                  {"id": "queue-bind2", "kind": "text", "text": "FollowUp · 在自然让出时消费", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
+                ]},
+                {"id": "queue-stash2", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "暂存", "children": [
+                  {"id": "queue-stash2-label", "kind": "text", "text": "暂存", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
+                ]}
               ]}
             ]},
-            {"id": "queue-item-line2", "kind": "rect", "width": "fill_container", "height": 1, "fill": "$border-subtle"},
-            {"id": "queue-item2", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
-              {"id": "queue-info2", "kind": "frame", "layout": "vertical", "gap": "$space-4", "children": [
-                {"id": "queue-body2", "kind": "text", "text": "整理本次修复涉及的文件和测试。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"},
-                {"id": "queue-bind2", "kind": "text", "text": "OpenAI / gpt-4.1", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-secondary"}
-              ]},
-              {"id": "queue-plane2", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-              {"id": "queue-edit2", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "编辑", "children": [
-                {"id": "queue-edit2-label", "kind": "text", "text": "编辑", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
-              ]},
-              {"id": "queue-remove2", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "移除", "children": [
-                {"id": "queue-remove2-label", "kind": "text", "text": "移除", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$diff-red"}
-              ]}
-            ]}
-          ]},
-          {"id": "queue-queue-note", "kind": "text", "text": "编辑可更改内容和模型，不影响输入框里的草稿。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+            {"id": "queue-queue-note", "kind": "text", "text": "已消费的输入会刷新列表；暂存的输入不计入将执行的待发，可编辑、移除或重新提交。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+          ]}
         ]}
-      ]}
-    ]},
-    {"id": "pg-queue-paused", "name": "GAX — 管理队列 · 1180×780", "group": "session", "state": {"view": "session", "modal": "queue", "run": "aborted", "queue": "paused"}, "width": 1180, "height": 780, "background": "$bg-sidebar", "layout": "vertical", "tree": [
-      {"id": "queue-paused-rm-scrim", "kind": "frame", "name": "遮罩", "layout": "vertical", "width": "fill_container", "height": "fill_container", "justifyContent": "center", "alignItems": "center", "fill": "$scrim", "children": [
-        {"id": "queue-paused-rm-modal", "kind": "frame", "name": "管理队列", "layout": "vertical", "gap": "$space-12", "padding": ["$space-20", "$space-20", "$space-20", "$space-20"], "width": 480, "fill": "$bg-main", "cornerRadius": "$radius-modal", "children": [
-          {"id": "queue-paused-modal-title", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
-            {"id": "queue-paused-dialog-label", "kind": "text", "text": "管理队列", "fontSize": "$text-lg", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$text-primary"},
-            {"id": "queue-paused-close-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-            {"id": "queue-paused-close-ic-hit", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": "$radius-item", "name": "关闭", "children": [
-              {"id": "queue-paused-close-ic", "kind": "icon", "name": "x", "width": 16, "height": 16, "fill": "$text-tertiary"}
-            ]}
-          ]},
-          {"id": "queue-paused-summary", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
-            {"id": "queue-paused-queue-count", "kind": "frame", "gap": "$space-6", "alignItems": "center", "children": [
-              {"id": "queue-paused-queue-count-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$warn"},
-              {"id": "queue-paused-queue-count-label", "kind": "text", "text": "队列已暂停 · 3 条", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-secondary"}
-            ]},
-            {"id": "queue-paused-queue-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-            {"id": "queue-paused-manage", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$accent", "name": "恢复队列", "children": [
-              {"id": "queue-paused-manage-label", "kind": "text", "text": "恢复队列", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-inverse"}
-            ]}
-          ]},
-          {"id": "queue-paused-why", "kind": "text", "text": "任务已停止。恢复后按原顺序执行，不会重试已停止的任务。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
-          {"id": "queue-paused-queue-items", "kind": "frame", "width": "fill_container", "layout": "vertical", "gap": "$space-8", "padding": ["$space-10", "$space-12"], "cornerRadius": "$radius-item", "fill": "$bg-card", "children": [
-            {"id": "queue-paused-item0", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
-              {"id": "queue-paused-info0", "kind": "frame", "layout": "vertical", "gap": "$space-4", "children": [
-                {"id": "queue-paused-body0", "kind": "text", "text": "修复完成后继续跑全量 go test。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"},
-                {"id": "queue-paused-bind0", "kind": "text", "text": "OpenAI / gpt-4.1", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-secondary"}
-              ]},
-              {"id": "queue-paused-plane0", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-              {"id": "queue-paused-edit0", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "编辑", "children": [
-                {"id": "queue-paused-edit0-label", "kind": "text", "text": "编辑", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
-              ]},
-              {"id": "queue-paused-remove0", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "移除", "children": [
-                {"id": "queue-paused-remove0-label", "kind": "text", "text": "移除", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$diff-red"}
+      ]
+    },
+    {
+      "id": "pg-queue-staged",
+      "name": "GAX — 管理待发 · 已停止 · 1180×780",
+      "group": "session",
+      "state": {"view": "session", "modal": "queue", "run": "stopped", "abort": "stopped", "pending": "staged"},
+      "width": 1180,
+      "height": 780,
+      "background": "$bg-sidebar",
+      "layout": "vertical",
+      "tree": [
+        {"id": "queue-staged-rm-scrim", "kind": "frame", "name": "遮罩", "layout": "vertical", "width": "fill_container", "height": "fill_container", "justifyContent": "center", "alignItems": "center", "fill": "$scrim", "children": [
+          {"id": "queue-staged-rm-modal", "kind": "frame", "name": "管理待发", "layout": "vertical", "gap": "$space-12", "padding": ["$space-20", "$space-20", "$space-20", "$space-20"], "width": 480, "fill": "$bg-main", "cornerRadius": "$radius-modal", "children": [
+            {"id": "queue-staged-modal-title", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
+              {"id": "queue-staged-dialog-label", "kind": "text", "text": "管理待发", "fontSize": "$text-lg", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$text-primary"},
+              {"id": "queue-staged-close-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
+              {"id": "queue-staged-close-ic-hit", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": "$radius-item", "name": "关闭", "children": [
+                {"id": "queue-staged-close-ic", "kind": "icon", "name": "x", "width": 16, "height": 16, "fill": "$text-tertiary"}
               ]}
             ]},
-            {"id": "queue-paused-item-line1", "kind": "rect", "width": "fill_container", "height": 1, "fill": "$border-subtle"},
-            {"id": "queue-paused-item1", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
-              {"id": "queue-paused-info1", "kind": "frame", "layout": "vertical", "gap": "$space-4", "children": [
-                {"id": "queue-paused-body1", "kind": "text", "text": "检查带空格的导出目录。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"},
-                {"id": "queue-paused-bind1", "kind": "text", "text": "OpenAI / gpt-4.1-mini", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-secondary"}
+            {"id": "queue-staged-summary", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
+              {"id": "queue-staged-count", "kind": "frame", "gap": "$space-6", "alignItems": "center", "children": [
+                {"id": "queue-staged-count-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$text-tertiary"},
+                {"id": "queue-staged-count-label", "kind": "text", "text": "暂存 3 条", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-secondary"}
               ]},
-              {"id": "queue-paused-plane1", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-              {"id": "queue-paused-edit1", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "编辑", "children": [
-                {"id": "queue-paused-edit1-label", "kind": "text", "text": "编辑", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
+              {"id": "queue-staged-summary-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
+              {"id": "queue-staged-summary-note", "kind": "text", "text": "不会自动执行", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
+            ]},
+            {"id": "queue-staged-why", "kind": "text", "text": "会话已停止，这些输入尚未投递。编辑、移除或重新提交后才会再次进入待发。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "lineHeight": 1.4, "fill": "$text-secondary"},
+            {"id": "queue-staged-list", "kind": "frame", "width": "fill_container", "layout": "vertical", "gap": "$space-10", "padding": ["$space-10", "$space-12"], "cornerRadius": "$radius-card", "fill": "$bg-card", "children": [
+              {"id": "queue-staged-item0", "kind": "frame", "width": "fill_container", "layout": "vertical", "gap": "$space-6", "children": [
+                {"id": "queue-staged-body0", "kind": "text", "text": "修复完成后继续跑全量 go test。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                {"id": "queue-staged-row0", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
+                  {"id": "queue-staged-meta0", "kind": "text", "text": "来自 后续消息 · 未投递", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary", "width": "fill_container"},
+                  {"id": "queue-staged-edit0", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "编辑", "children": [
+                    {"id": "queue-staged-edit0-label", "kind": "text", "text": "编辑", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
+                  ]},
+                  {"id": "queue-staged-remove0", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "移除", "children": [
+                    {"id": "queue-staged-remove0-label", "kind": "text", "text": "移除", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$diff-red"}
+                  ]},
+                  {"id": "queue-staged-submit0", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$accent", "name": "重新提交", "children": [
+                    {"id": "queue-staged-submit0-label", "kind": "text", "text": "重新提交", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-inverse"}
+                  ]}
+                ]}
               ]},
-              {"id": "queue-paused-remove1", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "移除", "children": [
-                {"id": "queue-paused-remove1-label", "kind": "text", "text": "移除", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$diff-red"}
+              {"id": "queue-staged-line1", "kind": "rect", "width": "fill_container", "height": 1, "fill": "$border-subtle"},
+              {"id": "queue-staged-item1", "kind": "frame", "width": "fill_container", "layout": "vertical", "gap": "$space-6", "children": [
+                {"id": "queue-staged-body1", "kind": "text", "text": "检查带空格的导出目录。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                {"id": "queue-staged-row1", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
+                  {"id": "queue-staged-meta1", "kind": "text", "text": "来自 补充信息 · 未投递", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary", "width": "fill_container"},
+                  {"id": "queue-staged-edit1", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "编辑", "children": [
+                    {"id": "queue-staged-edit1-label", "kind": "text", "text": "编辑", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
+                  ]},
+                  {"id": "queue-staged-remove1", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "移除", "children": [
+                    {"id": "queue-staged-remove1-label", "kind": "text", "text": "移除", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$diff-red"}
+                  ]},
+                  {"id": "queue-staged-submit1", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$accent", "name": "重新提交", "children": [
+                    {"id": "queue-staged-submit1-label", "kind": "text", "text": "重新提交", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-inverse"}
+                  ]}
+                ]}
+              ]},
+              {"id": "queue-staged-line2", "kind": "rect", "width": "fill_container", "height": 1, "fill": "$border-subtle"},
+              {"id": "queue-staged-item2", "kind": "frame", "width": "fill_container", "layout": "vertical", "gap": "$space-6", "children": [
+                {"id": "queue-staged-body2", "kind": "text", "text": "整理本次修复涉及的文件和测试。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                {"id": "queue-staged-row2", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
+                  {"id": "queue-staged-meta2", "kind": "text", "text": "来自 调整方向 · 未投递", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary", "width": "fill_container"},
+                  {"id": "queue-staged-edit2", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "编辑", "children": [
+                    {"id": "queue-staged-edit2-label", "kind": "text", "text": "编辑", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
+                  ]},
+                  {"id": "queue-staged-remove2", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "移除", "children": [
+                    {"id": "queue-staged-remove2-label", "kind": "text", "text": "移除", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$diff-red"}
+                  ]},
+                  {"id": "queue-staged-submit2", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$accent", "name": "重新提交", "children": [
+                    {"id": "queue-staged-submit2-label", "kind": "text", "text": "重新提交", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-inverse"}
+                  ]}
+                ]}
               ]}
             ]},
-            {"id": "queue-paused-item-line2", "kind": "rect", "width": "fill_container", "height": 1, "fill": "$border-subtle"},
-            {"id": "queue-paused-item2", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
-              {"id": "queue-paused-info2", "kind": "frame", "layout": "vertical", "gap": "$space-4", "children": [
-                {"id": "queue-paused-body2", "kind": "text", "text": "整理本次修复涉及的文件和测试。", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"},
-                {"id": "queue-paused-bind2", "kind": "text", "text": "OpenAI / gpt-4.1", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-secondary"}
-              ]},
-              {"id": "queue-paused-plane2", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-              {"id": "queue-paused-edit2", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "编辑", "children": [
-                {"id": "queue-paused-edit2-label", "kind": "text", "text": "编辑", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
-              ]},
-              {"id": "queue-paused-remove2", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "移除", "children": [
-                {"id": "queue-paused-remove2-label", "kind": "text", "text": "移除", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$diff-red"}
-              ]}
-            ]}
-          ]},
-          {"id": "queue-paused-queue-note", "kind": "text", "text": "编辑可更改内容和模型，不影响输入框里的草稿。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+            {"id": "queue-staged-note", "kind": "text", "text": "重新提交会作为新的输入发送，不影响输入框里的草稿。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+          ]}
         ]}
-      ]}
-    ]},
-    {"id": "pg-tool-unknown", "name": "GAX — 会话 · 执行结果待核实 · 1180×780", "group": "session", "state": {"view": "session", "run": "failed", "recovery": "unknown", "queue": "paused"}, "width": 1180, "height": 780, "background": "$bg-sidebar", "layout": "vertical", "tree": [
+      ]
+    },
+    {"id": "pg-tool-unknown", "name": "GAX — 会话 · 执行结果待核实 · 1180×780", "group": "session", "state": {"view": "session", "run": "completed", "recovery": "unknown"}, "width": 1180, "height": 780, "background": "$bg-sidebar", "layout": "vertical", "tree": [
       {"id": "tool-unknown-er-titlebar", "kind": "frame", "name": "标题栏", "gap": "$space-10", "padding": [0, "$space-16"], "width": "fill_container", "height": 44, "alignItems": "center", "children": [
         {"id": "tool-unknown-er-tl", "kind": "frame", "gap": "$space-8", "alignItems": "center", "children": [
           {"id": "tool-unknown-er-tl1", "kind": "ellipse", "width": 12, "height": 12, "fill": "$traffic-red"},
@@ -4106,15 +4225,9 @@
           ]},
           {"id": "tool-unknown-er-composerwrap", "kind": "frame", "padding": ["$space-8", "$space-24", "$space-8", "$space-24"], "width": "fill_container", "justifyContent": "center", "children": [
             {"id": "tool-unknown-er-composer", "kind": "frame", "name": "输入窗口", "layout": "vertical", "gap": "$space-4", "width": 840, "children": [
-              {"id": "tool-unknown-hold", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
-                {"id": "tool-unknown-hold-state", "kind": "frame", "gap": "$space-6", "alignItems": "center", "children": [
-                  {"id": "tool-unknown-hold-state-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$warn"},
-                  {"id": "tool-unknown-hold-state-label", "kind": "text", "text": "队列已暂停 · 3 条，核实之前不能继续执行。", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-secondary"}
-                ]},
-                {"id": "tool-unknown-hold-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                {"id": "tool-unknown-hold-items", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "管理队列", "children": [
-                  {"id": "tool-unknown-hold-items-label", "kind": "text", "text": "管理队列", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
-                ]}
+              {"id": "tool-unknown-hold", "kind": "frame", "width": "fill_container", "gap": "$space-6", "alignItems": "center", "children": [
+                {"id": "tool-unknown-hold-state-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$text-tertiary"},
+                {"id": "tool-unknown-hold-state-label", "kind": "text", "text": "单个工具结果待核实，不阻塞会话；记录后不会自动重试。", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-secondary"}
               ]},
               {"id": "tool-unknown-er-comp-body", "kind": "frame", "layout": "vertical", "gap": "$space-10", "padding": ["$space-10", "$space-16", "$space-12", "$space-16"], "width": "fill_container", "fill": "$bg-card", "cornerRadius": "$radius-modal", "children": [
                 {"id": "tool-unknown-er-ctx-row", "kind": "frame", "name": "上下文用量（悬停显示统计）", "gap": "$space-6", "width": "fill_container", "alignItems": "center", "children": [
@@ -4136,8 +4249,9 @@
                     {"id": "tool-unknown-er-br-t", "kind": "text", "text": "main", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"}
                   ]},
                   {"id": "tool-unknown-er-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                  {"id": "tool-unknown-er-send", "kind": "frame", "width": 30, "height": 30, "justifyContent": "center", "alignItems": "center", "fill": "$bg-input", "cornerRadius": "$radius-pill", "name": "不可提交", "children": [
-                    {"id": "tool-unknown-er-send-ic", "kind": "icon", "name": "arrow-up", "width": 15, "height": 15, "fill": "$text-tertiary"}
+                  {"id": "tool-unknown-er-comp-row-action", "kind": "text", "text": "⌘回车 发送", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
+                  {"id": "tool-unknown-er-send", "kind": "frame", "width": 30, "height": 30, "justifyContent": "center", "alignItems": "center", "fill": "$accent", "cornerRadius": "$radius-pill", "name": "发送", "children": [
+                    {"id": "tool-unknown-er-send-ic", "kind": "icon", "name": "arrow-up", "width": 15, "height": 15, "fill": "$text-inverse"}
                   ]}
                 ]}
               ]}
@@ -4147,7 +4261,7 @@
       ]},
       {"id": "tool-unknown-er-statusbar", "kind": "frame", "name": "状态条", "gap": "$space-12", "padding": ["$space-6", "$space-16"], "width": "fill_container", "alignItems": "center", "children": [
         {"id": "tool-unknown-er-st-path", "kind": "text", "text": "~/Desktop/github/gax · main", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"},
-        {"id": "tool-unknown-er-st-err", "kind": "text", "text": "运行失败：执行结果待核实", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$diff-red"},
+        {"id": "tool-unknown-er-st-err", "kind": "text", "text": "执行结果待核实：internal/canvas/render.go", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$warn"},
         {"id": "tool-unknown-er-st-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
         {"id": "tool-unknown-er-st-ver", "kind": "text", "text": "gax 0.1.0", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-secondary"}
       ]}
@@ -4266,7 +4380,7 @@
         {"id": "model-unavailable-fr-st-ver", "kind": "text", "text": "gax 0.1.0", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-secondary"}
       ]}
     ]},
-    {"id": "pg-model-picker", "name": "GAX — 选择下一条消息的模型 · 1180×780", "group": "session", "state": {"view": "session", "modal": "model-picker", "run": "running", "queue": "active"}, "width": 1180, "height": 780, "background": "$bg-sidebar", "layout": "vertical", "tree": [
+    {"id": "pg-model-picker", "name": "GAX — 选择下一条消息的模型 · 1180×780", "group": "session", "state": {"view": "session", "modal": "model-picker", "run": "running", "pending": "channels"}, "width": 1180, "height": 780, "background": "$bg-sidebar", "layout": "vertical", "tree": [
       {"id": "model-picker-rm-scrim", "kind": "frame", "name": "遮罩", "layout": "vertical", "width": "fill_container", "height": "fill_container", "justifyContent": "center", "alignItems": "center", "fill": "$scrim", "children": [
         {"id": "model-picker-rm-modal", "kind": "frame", "name": "选择下一条消息的模型", "layout": "vertical", "gap": "$space-12", "padding": ["$space-20", "$space-20", "$space-20", "$space-20"], "width": 480, "fill": "$bg-main", "cornerRadius": "$radius-modal", "children": [
           {"id": "model-picker-modal-title", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
@@ -4277,10 +4391,10 @@
             ]}
           ]},
           {"id": "model-picker-run-model", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
-            {"id": "model-picker-current-label", "kind": "text", "text": "当前任务", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
+            {"id": "model-picker-current-label", "kind": "text", "text": "当前请求", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
             {"id": "model-picker-model-now", "kind": "text", "text": "OpenAI / gpt-4.1", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-secondary"},
             {"id": "model-picker-mp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-            {"id": "model-picker-mp-count", "kind": "text", "text": "3 条待发消息保留原模型", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+            {"id": "model-picker-mp-count", "kind": "text", "text": "切换从下一次请求生效", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
           ]},
           {"id": "model-picker-models", "kind": "frame", "width": "fill_container", "layout": "vertical", "gap": "$space-4", "padding": ["$space-10", "$space-12"], "cornerRadius": "$radius-item", "fill": "$bg-card", "children": [
             {"id": "model-picker-open-ai", "kind": "text", "text": "OpenAI", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
@@ -4301,7 +4415,7 @@
               {"id": "model-picker-sonnet-rhs", "kind": "text", "text": "全局默认", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
             ]}
           ]},
-          {"id": "model-picker-mp-rule", "kind": "text", "text": "切换服务商前会检查历史兼容性，并确认发送目标。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
+          {"id": "model-picker-mp-rule", "kind": "text", "text": "已发出的请求不会改写；待发在投递时使用届时选择的模型。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
           {"id": "model-picker-mp-footer", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
             {"id": "model-picker-settings-link", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "打开模型设置", "children": [
               {"id": "model-picker-settings-link-label", "kind": "text", "text": "打开模型设置", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
@@ -4365,7 +4479,7 @@
       "id": "pg-rail",
       "name": "GAX — 会话 · 终端 Rail · 1180×780",
       "group": "rail",
-      "state": {"view": "session", "run": "running", "rail": "terminal", "queue": "active"},
+      "state": {"view": "session", "run": "running", "rail": "terminal", "pending": "channels"},
       "width": 1180,
       "height": 780,
       "background": "$bg-sidebar",
@@ -4562,18 +4676,19 @@
                       "id": "t-composer", "kind": "frame", "name": "输入窗口",
                       "layout": "vertical", "gap": "$space-8", "width": "fill_container",
                       "children": [
-                        {"id": "rail-queue-strip", "kind": "frame", "width": "fill_container", "layout": "vertical", "gap": "$space-4", "padding": ["$space-8", "$space-12"], "cornerRadius": "$radius-item", "fill": "$bg-card", "name": "待发队列", "children": [
+                        {"id": "rail-queue-strip", "kind": "frame", "width": "fill_container", "layout": "vertical", "gap": "$space-4", "padding": ["$space-8", "$space-12"], "cornerRadius": "$radius-item", "fill": "$bg-card", "name": "待发摘要", "children": [
                           {"id": "rail-queue-top", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
                             {"id": "rail-queue-state", "kind": "frame", "gap": "$space-6", "alignItems": "center", "children": [
                               {"id": "rail-queue-state-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$warn"},
                               {"id": "rail-queue-state-label", "kind": "text", "text": "待发 1 条", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-secondary"}
                             ]},
+                            {"id": "rail-queue-why", "kind": "text", "text": "后续消息 1", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
                             {"id": "rail-queue-space", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                            {"id": "rail-queue-manage", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "管理队列", "children": [
-                              {"id": "rail-queue-manage-label", "kind": "text", "text": "管理队列", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
+                            {"id": "rail-queue-manage", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "管理待发", "children": [
+                              {"id": "rail-queue-manage-label", "kind": "text", "text": "管理待发", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
                             ]}
                           ]},
-                          {"id": "rail-queue-next", "kind": "text", "text": "下一条：整理本轮测试结果。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                          {"id": "rail-queue-next", "kind": "text", "text": "下一条 · 后续消息：整理本轮测试结果。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
                         ]},
                         {
                           "id": "t-comp-body", "kind": "frame",
@@ -4605,7 +4720,7 @@
                               "children": [
                                 {"id": "t-chip-model", "kind": "frame", "gap": "$space-7", "alignItems": "center", "children": [
                                   {"id": "t-chip-m-ic", "kind": "icon", "name": "sparkles", "width": 14, "height": 14, "fill": "$accent"},
-                                  {"id": "t-chip-m-t", "kind": "text", "text": "下一条：gpt-4.1", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                                  {"id": "t-chip-m-t", "kind": "text", "text": "gpt-4.1", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
                                   {"id": "t-chip-m-chev", "kind": "icon", "name": "chevron-down", "width": 12, "height": 12, "fill": "$text-tertiary"}
                                 ]},
                                 {"id": "t-comp-branch", "kind": "frame", "gap": "$space-4", "alignItems": "center", "children": [
@@ -4613,7 +4728,11 @@
                                   {"id": "t-br-t", "kind": "text", "text": "main", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"}
                                 ]},
                                 {"id": "t-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                                {"id": "t-comp-row-action", "kind": "text", "text": "⌘回车 加入队列", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
+                                {"id": "t-channel", "kind": "frame", "height": 28, "gap": "$space-4", "alignItems": "center", "padding": [0, "$space-8"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "选择投递通道", "children": [
+                                  {"id": "t-channel-t", "kind": "text", "text": "调整方向", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-secondary"},
+                                  {"id": "t-channel-chev", "kind": "icon", "name": "chevron-down", "width": 12, "height": 12, "fill": "$text-tertiary"}
+                                ]},
+                                {"id": "t-comp-row-action", "kind": "text", "text": "⌘回车 投递", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
                                 {"id": "t-send", "kind": "frame", "width": 30, "height": 30, "justifyContent": "center", "alignItems": "center", "fill": "$accent", "cornerRadius": "$radius-pill", "children": [
                                   {"id": "t-send-ic", "kind": "icon", "name": "square", "width": 12, "height": 12, "fill": "$text-inverse"}
                                 ]}
@@ -4699,7 +4818,7 @@
         }
       ]
     },
-    {"id": "pg-rail-exited", "name": "GAX — 终端 · 已退出 · 1180×780", "group": "rail", "state": {"view": "session", "run": "running", "rail": "terminal", "queue": "active", "terminal": "exited"}, "width": 1180, "height": 780, "background": "$bg-sidebar", "layout": "vertical", "tree": [
+    {"id": "pg-rail-exited", "name": "GAX — 终端 · 已退出 · 1180×780", "group": "rail", "state": {"view": "session", "run": "running", "rail": "terminal", "pending": "channels", "terminal": "exited"}, "width": 1180, "height": 780, "background": "$bg-sidebar", "layout": "vertical", "tree": [
       {"id": "rail-exited-t-titlebar", "kind": "frame", "name": "标题栏", "gap": "$space-10", "padding": [0, "$space-16"], "width": "fill_container", "height": 44, "alignItems": "center", "children": [
         {"id": "rail-exited-t-tl", "kind": "frame", "gap": "$space-8", "alignItems": "center", "children": [
           {"id": "rail-exited-t-tl1", "kind": "ellipse", "width": 12, "height": 12, "fill": "$traffic-red"},
@@ -4812,18 +4931,19 @@
           ]},
           {"id": "rail-exited-t-composerwrap", "kind": "frame", "width": "fill_container", "padding": ["$space-8", "$space-24", "$space-8", "$space-24"], "children": [
             {"id": "rail-exited-t-composer", "kind": "frame", "name": "输入窗口", "layout": "vertical", "gap": "$space-8", "width": "fill_container", "children": [
-              {"id": "rail-exited-queue-strip", "kind": "frame", "width": "fill_container", "layout": "vertical", "gap": "$space-4", "padding": ["$space-8", "$space-12"], "cornerRadius": "$radius-item", "fill": "$bg-card", "name": "待发队列", "children": [
+              {"id": "rail-exited-queue-strip", "kind": "frame", "width": "fill_container", "layout": "vertical", "gap": "$space-4", "padding": ["$space-8", "$space-12"], "cornerRadius": "$radius-item", "fill": "$bg-card", "name": "待发摘要", "children": [
                 {"id": "rail-exited-queue-top", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
                   {"id": "rail-exited-queue-state", "kind": "frame", "gap": "$space-6", "alignItems": "center", "children": [
                     {"id": "rail-exited-queue-state-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$warn"},
                     {"id": "rail-exited-queue-state-label", "kind": "text", "text": "待发 1 条", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-secondary"}
                   ]},
+                  {"id": "rail-exited-queue-why", "kind": "text", "text": "后续消息 1", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
                   {"id": "rail-exited-queue-space", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                  {"id": "rail-exited-queue-manage", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "管理队列", "children": [
-                    {"id": "rail-exited-queue-manage-label", "kind": "text", "text": "管理队列", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
+                  {"id": "rail-exited-queue-manage", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "管理待发", "children": [
+                    {"id": "rail-exited-queue-manage-label", "kind": "text", "text": "管理待发", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
                   ]}
                 ]},
-                {"id": "rail-exited-queue-next", "kind": "text", "text": "下一条：整理本轮测试结果。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                {"id": "rail-exited-queue-next", "kind": "text", "text": "下一条 · 后续消息：整理本轮测试结果。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
               ]},
               {"id": "rail-exited-t-comp-body", "kind": "frame", "layout": "vertical", "gap": "$space-10", "padding": ["$space-10", "$space-16", "$space-12", "$space-16"], "width": "fill_container", "fill": "$bg-card", "cornerRadius": "$radius-modal", "children": [
                 {"id": "rail-exited-t-ctx-row", "kind": "frame", "name": "上下文用量（悬停显示统计）", "gap": "$space-6", "width": "fill_container", "alignItems": "center", "children": [
@@ -4839,7 +4959,7 @@
                 {"id": "rail-exited-t-comp-row", "kind": "frame", "name": "输入底栏", "gap": "$space-8", "width": "fill_container", "alignItems": "center", "children": [
                   {"id": "rail-exited-t-chip-model", "kind": "frame", "gap": "$space-7", "alignItems": "center", "children": [
                     {"id": "rail-exited-t-chip-m-ic", "kind": "icon", "name": "sparkles", "width": 14, "height": 14, "fill": "$accent"},
-                    {"id": "rail-exited-t-chip-m-t", "kind": "text", "text": "下一条：gpt-4.1", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                    {"id": "rail-exited-t-chip-m-t", "kind": "text", "text": "gpt-4.1", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
                     {"id": "rail-exited-t-chip-m-chev", "kind": "icon", "name": "chevron-down", "width": 12, "height": 12, "fill": "$text-tertiary"}
                   ]},
                   {"id": "rail-exited-t-comp-branch", "kind": "frame", "gap": "$space-4", "alignItems": "center", "children": [
@@ -4847,7 +4967,11 @@
                     {"id": "rail-exited-t-br-t", "kind": "text", "text": "main", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"}
                   ]},
                   {"id": "rail-exited-t-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                  {"id": "rail-exited-t-comp-row-action", "kind": "text", "text": "⌘回车 加入队列", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
+                  {"id": "rail-exited-t-channel", "kind": "frame", "height": 28, "gap": "$space-4", "alignItems": "center", "padding": [0, "$space-8"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "选择投递通道", "children": [
+                    {"id": "rail-exited-t-channel-t", "kind": "text", "text": "调整方向", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-secondary"},
+                    {"id": "rail-exited-t-channel-chev", "kind": "icon", "name": "chevron-down", "width": 12, "height": 12, "fill": "$text-tertiary"}
+                  ]},
+                  {"id": "rail-exited-t-comp-row-action", "kind": "text", "text": "⌘回车 投递", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
                   {"id": "rail-exited-t-send", "kind": "frame", "width": 30, "height": 30, "justifyContent": "center", "alignItems": "center", "fill": "$accent", "cornerRadius": "$radius-pill", "children": [
                     {"id": "rail-exited-t-send-ic", "kind": "icon", "name": "square", "width": 12, "height": 12, "fill": "$text-inverse"}
                   ]}
@@ -4898,7 +5022,7 @@
         {"id": "rail-exited-t-st-ver", "kind": "text", "text": "gax 0.1.0", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-mono", "fill": "$text-secondary"}
       ]}
     ]},
-    {"id": "pg-narrow", "name": "GAX — 终端 · 最小窗口 · 800×600", "group": "rail", "state": {"view": "session", "run": "running", "rail": "terminal", "queue": "active", "viewport": "narrow"}, "width": 800, "height": 600, "background": "$bg-sidebar", "layout": "vertical", "tree": [
+    {"id": "pg-narrow", "name": "GAX — 终端 · 最小窗口 · 800×600", "group": "rail", "state": {"view": "session", "run": "running", "rail": "terminal", "pending": "channels", "viewport": "narrow"}, "width": 800, "height": 600, "background": "$bg-sidebar", "layout": "vertical", "tree": [
       {"id": "narrow-t-titlebar", "kind": "frame", "name": "标题栏", "gap": "$space-10", "padding": [0, "$space-16"], "width": "fill_container", "height": 44, "alignItems": "center", "children": [
         {"id": "narrow-t-tl", "kind": "frame", "gap": "$space-8", "alignItems": "center", "children": [
           {"id": "narrow-t-tl1", "kind": "ellipse", "width": 12, "height": 12, "fill": "$traffic-red"},
@@ -4959,18 +5083,19 @@
           ]},
           {"id": "narrow-t-composerwrap", "kind": "frame", "width": "fill_container", "padding": ["$space-8", "$space-24", "$space-8", "$space-24"], "children": [
             {"id": "narrow-t-composer", "kind": "frame", "name": "输入窗口", "layout": "vertical", "gap": "$space-8", "width": "fill_container", "children": [
-              {"id": "narrow-queue-strip", "kind": "frame", "width": "fill_container", "layout": "vertical", "gap": "$space-4", "padding": ["$space-8", "$space-12"], "cornerRadius": "$radius-item", "fill": "$bg-card", "name": "待发队列", "children": [
+              {"id": "narrow-queue-strip", "kind": "frame", "width": "fill_container", "layout": "vertical", "gap": "$space-4", "padding": ["$space-8", "$space-12"], "cornerRadius": "$radius-item", "fill": "$bg-card", "name": "待发摘要", "children": [
                 {"id": "narrow-queue-top", "kind": "frame", "width": "fill_container", "gap": "$space-8", "alignItems": "center", "children": [
                   {"id": "narrow-queue-state", "kind": "frame", "gap": "$space-6", "alignItems": "center", "children": [
                     {"id": "narrow-queue-state-dot", "kind": "ellipse", "width": 7, "height": 7, "fill": "$warn"},
                     {"id": "narrow-queue-state-label", "kind": "text", "text": "待发 1 条", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-secondary"}
                   ]},
+                  {"id": "narrow-queue-why", "kind": "text", "text": "后续消息 1", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
                   {"id": "narrow-queue-space", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                  {"id": "narrow-queue-manage", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "管理队列", "children": [
-                    {"id": "narrow-queue-manage-label", "kind": "text", "text": "管理队列", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
+                  {"id": "narrow-queue-manage", "kind": "frame", "height": 28, "gap": "$space-8", "alignItems": "center", "padding": [0, "$space-10"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "管理待发", "children": [
+                    {"id": "narrow-queue-manage-label", "kind": "text", "text": "管理待发", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"}
                   ]}
                 ]},
-                {"id": "narrow-queue-next", "kind": "text", "text": "下一条：整理本轮测试结果。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                {"id": "narrow-queue-next", "kind": "text", "text": "下一条 · 后续消息：整理本轮测试结果。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"}
               ]},
               {"id": "narrow-t-comp-body", "kind": "frame", "layout": "vertical", "gap": "$space-10", "padding": ["$space-10", "$space-16", "$space-12", "$space-16"], "width": "fill_container", "fill": "$bg-card", "cornerRadius": "$radius-modal", "children": [
                 {"id": "narrow-t-ctx-row", "kind": "frame", "name": "上下文用量（悬停显示统计）", "gap": "$space-6", "width": "fill_container", "alignItems": "center", "children": [
@@ -4986,7 +5111,7 @@
                 {"id": "narrow-t-comp-row", "kind": "frame", "name": "输入底栏", "gap": "$space-8", "width": "fill_container", "alignItems": "center", "children": [
                   {"id": "narrow-t-chip-model", "kind": "frame", "gap": "$space-7", "alignItems": "center", "children": [
                     {"id": "narrow-t-chip-m-ic", "kind": "icon", "name": "sparkles", "width": 14, "height": 14, "fill": "$accent"},
-                    {"id": "narrow-t-chip-m-t", "kind": "text", "text": "下一条：gpt-4.1", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                    {"id": "narrow-t-chip-m-t", "kind": "text", "text": "gpt-4.1", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
                     {"id": "narrow-t-chip-m-chev", "kind": "icon", "name": "chevron-down", "width": 12, "height": 12, "fill": "$text-tertiary"}
                   ]},
                   {"id": "narrow-t-comp-branch", "kind": "frame", "gap": "$space-4", "alignItems": "center", "children": [
@@ -4994,7 +5119,11 @@
                     {"id": "narrow-t-br-t", "kind": "text", "text": "main", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-tertiary"}
                   ]},
                   {"id": "narrow-t-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
-                  {"id": "narrow-t-comp-row-action", "kind": "text", "text": "⌘回车 加入队列", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
+                  {"id": "narrow-t-channel", "kind": "frame", "height": 28, "gap": "$space-4", "alignItems": "center", "padding": [0, "$space-8"], "cornerRadius": "$radius-item", "fill": "$bg-input", "name": "选择投递通道", "children": [
+                    {"id": "narrow-t-channel-t", "kind": "text", "text": "调整方向", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-secondary"},
+                    {"id": "narrow-t-channel-chev", "kind": "icon", "name": "chevron-down", "width": 12, "height": 12, "fill": "$text-tertiary"}
+                  ]},
+                  {"id": "narrow-t-comp-row-action", "kind": "text", "text": "⌘回车 投递", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-secondary"},
                   {"id": "narrow-t-send", "kind": "frame", "width": 30, "height": 30, "justifyContent": "center", "alignItems": "center", "fill": "$accent", "cornerRadius": "$radius-pill", "children": [
                     {"id": "narrow-t-send-ic", "kind": "icon", "name": "square", "width": 12, "height": 12, "fill": "$text-inverse"}
                   ]}
@@ -5191,6 +5320,20 @@
                                 {"id": "s-data-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
                                 {"id": "s-data-folder", "kind": "icon", "name": "folder-open", "width": 13, "height": 13, "fill": "$text-tertiary"}
                               ]}
+                          ]},
+                          {"id": "s-div-ws", "kind": "rect", "width": "fill_container", "height": 1, "fill": "$border-subtle"},
+                          {"id": "s-row-approval", "kind": "frame", "gap": "$space-16", "width": "fill_container", "alignItems": "center",
+                            "padding": ["$space-10", 0], "children": [
+                            {"id": "s-apr-label", "kind": "frame", "layout": "vertical", "gap": "$space-2", "width": "fill_container", "children": [
+                              {"id": "s-apr-t", "kind": "text", "text": "审批模式", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                              {"id": "s-apr-desc", "kind": "text", "text": "读取与写入自动允许；执行命令前请求确认。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
+                            ]},
+                            {"id": "s-apr-select", "kind": "frame", "gap": "$space-8", "padding": ["$space-6", "$space-10"], "fill": "$bg-input", "cornerRadius": "$radius-control", "alignItems": "center", "width": 180, "height": 30, "justifyContent": "space-between",
+                              "children": [
+                                {"id": "s-apr-v", "kind": "text", "text": "读写自动", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                                {"id": "s-apr-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
+                                {"id": "s-apr-chev", "kind": "icon", "name": "chevron-down", "width": 13, "height": 13, "fill": "$text-tertiary"}
+                              ]}
                           ]}
                         ]}
                       ]
@@ -5349,6 +5492,20 @@
                                 {"id": "l-data-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
                                 {"id": "l-data-folder", "kind": "icon", "name": "folder-open", "width": 13, "height": 13, "fill": "$text-tertiary"}
                               ]}
+                          ]},
+                          {"id": "l-div-ws", "kind": "rect", "width": "fill_container", "height": 1, "fill": "$border-subtle"},
+                          {"id": "l-row-approval", "kind": "frame", "gap": "$space-16", "width": "fill_container", "alignItems": "center",
+                            "padding": ["$space-10", 0], "children": [
+                            {"id": "l-apr-label", "kind": "frame", "layout": "vertical", "gap": "$space-2", "width": "fill_container", "children": [
+                              {"id": "l-apr-t", "kind": "text", "text": "审批模式", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                              {"id": "l-apr-desc", "kind": "text", "text": "读取与写入自动允许；执行命令前请求确认。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
+                            ]},
+                            {"id": "l-apr-select", "kind": "frame", "gap": "$space-8", "padding": ["$space-6", "$space-10"], "fill": "$bg-input", "cornerRadius": "$radius-control", "alignItems": "center", "width": 180, "height": 30, "justifyContent": "space-between",
+                              "children": [
+                                {"id": "l-apr-v", "kind": "text", "text": "读写自动", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                                {"id": "l-apr-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
+                                {"id": "l-apr-chev", "kind": "icon", "name": "chevron-down", "width": 13, "height": 13, "fill": "$text-tertiary"}
+                              ]}
                           ]}
                         ]}
                       ]
@@ -5457,6 +5614,18 @@
                     {"id": "settings-narrow-s-data-v", "kind": "text", "text": "~/.gax", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-primary"},
                     {"id": "settings-narrow-s-data-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
                     {"id": "settings-narrow-s-data-folder", "kind": "icon", "name": "folder-open", "width": 13, "height": 13, "fill": "$text-tertiary"}
+                  ]}
+                ]},
+                {"id": "settings-narrow-s-div-ws", "kind": "rect", "width": "fill_container", "height": 1, "fill": "$border-subtle"},
+                {"id": "settings-narrow-s-row-approval", "kind": "frame", "gap": "$space-16", "width": "fill_container", "alignItems": "center", "padding": ["$space-10", 0], "children": [
+                  {"id": "settings-narrow-s-apr-label", "kind": "frame", "layout": "vertical", "gap": "$space-2", "width": "fill_container", "children": [
+                    {"id": "settings-narrow-s-apr-t", "kind": "text", "text": "审批模式", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                    {"id": "settings-narrow-s-apr-desc", "kind": "text", "text": "读取与写入自动允许；执行命令前请求确认。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
+                  ]},
+                  {"id": "settings-narrow-s-apr-select", "kind": "frame", "gap": "$space-8", "padding": ["$space-6", "$space-10"], "fill": "$bg-input", "cornerRadius": "$radius-control", "alignItems": "center", "width": 180, "height": 30, "justifyContent": "space-between", "children": [
+                    {"id": "settings-narrow-s-apr-v", "kind": "text", "text": "读写自动", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                    {"id": "settings-narrow-s-apr-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
+                    {"id": "settings-narrow-s-apr-chev", "kind": "icon", "name": "chevron-down", "width": 13, "height": 13, "fill": "$text-tertiary"}
                   ]}
                 ]}
               ]}
@@ -6614,7 +6783,7 @@
     ]},
     {
       "id": "pg-settings-model-error", "name": "GAX — 设置 · 模型 · 读取失败 · 1180×780", "group": "settings-model",
-    "state": {"tab": "model", "modal": "settings", "profiles": "error"}, "width": 1180, "height": 780, "background": "$bg-sidebar",
+    "state": {"tab": "model", "modal": "settings", "config": "error"}, "width": 1180, "height": 780, "background": "$bg-sidebar",
     "layout": "vertical",
     "tree": [
     {"id": "me-scrim", "kind": "frame", "name": "遮罩", "layout": "vertical", "width": "fill_container",
@@ -6728,7 +6897,7 @@
     {"id": "me-error-t", "kind": "frame", "layout": "vertical", "gap": "$space-2", "width": "fill_container",
     "children": [
     {"id": "me-error-t1", "kind": "text", "width": 412,
-    "text": "provider-profiles.json 无法解析，已拒绝读取：profiles[2] 包含未知字段。", "fontSize": "$text-xs", "fontWeight": "normal",
+    "text": "models.yml 无法解析，已拒绝读取：第 2 项缺少 name。", "fontSize": "$text-xs", "fontWeight": "normal",
     "fontFamily": "$font-ui", "lineHeight": 1.4, "wrap": "width", "textGrowth": "fixed-width", "fill": "$text-primary", "children": []},
     {"id": "me-error-t2", "kind": "text", "width": 412, "text": "列表不会回退为空，添加服务商在修复前不可用。", "fontSize": "$text-xs",
     "fontWeight": "normal", "fontFamily": "$font-ui", "lineHeight": 1.4, "wrap": "width", "textGrowth": "fixed-width",
@@ -6746,7 +6915,7 @@
     "children": [
     {"id": "me-note-1", "kind": "text", "text": "修复或移除这个文件后点「重试」：", "fontSize": "$text-xs", "fontWeight": "normal",
     "fontFamily": "$font-ui", "fill": "$text-tertiary", "children": []},
-    {"id": "me-note-path", "kind": "text", "text": "~/.gax/provider-profiles.json", "fontSize": "$text-xs",
+    {"id": "me-note-path", "kind": "text", "text": "~/.gax/models.yml", "fontSize": "$text-xs",
     "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-secondary", "children": []},
     {"id": "me-note-3", "kind": "text", "text": "损坏时不会覆盖原文件。", "fontSize": "$text-xs",
     "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary", "children": []}
@@ -7074,7 +7243,7 @@
     {"id": "rm-t", "kind": "text", "text": "移除服务商「DeepSeek」？", "fontSize": "$text-lg", "fontWeight": "600",
     "fontFamily": "$font-ui", "fill": "$text-primary", "children": []},
     {"id": "rm-d", "kind": "text", "width": 360,
-    "text": "仅从 gax 移除 DeepSeek 和 2 个模型，不影响服务商账号。1 个任务将停止，3 条待发消息将暂停。默认模型将改为 Anthropic / Claude Sonnet。", "fontSize": "$text-md",
+    "text": "仅从 gax 移除 DeepSeek 和 2 个模型，不影响服务商账号。1 个会话正在使用该服务商；移除后下一次请求前需选择可用模型。无可用替代，默认模型将留空。", "fontSize": "$text-md",
     "fontWeight": "normal", "fontFamily": "$font-ui", "lineHeight": 1.5, "wrap": "width", "textGrowth": "fixed-width",
     "fill": "$text-secondary", "children": []},
     {"id": "rm-actions", "kind": "frame", "name": "按钮行", "gap": "$space-8", "width": "fill_container", "justifyContent": "end",
