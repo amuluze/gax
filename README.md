@@ -4,9 +4,9 @@
 
 | 文件 | 内容 |
 |---|---|
-| [DESIGN.md](DESIGN.md) | 设计规范：意图基线、token、页面地图、组件规格、设计缺口台账 |
-| [.docs/architecture.md](.docs/architecture.md) | 架构设计 v4.2：行为契约、内外部模型、权限边界、扩展口 |
-| [.docs/go-kernel.md](.docs/go-kernel.md) | Go 内核设计 v2.2：公开类型与签名、goroutine 所有权、汇合协议、JSONL 格式 |
-| [.docs/architecture-diagrams.md](.docs/architecture-diagrams.md) | 架构图索引 |
-| [.docs/batches.md](.docs/batches.md) | 实现批次拆分：落地顺序与每批可验收边界 |
+| [DESIGN.md](DESIGN.md) | 设计规范 v1.6：意图基线、token、页面地图、组件规格、设计缺口台账 |
+| [.docs/architecture.md](.docs/architecture.md) | 架构设计 v4.3：行为契约、内外部模型、权限边界、扩展口 |
+| [.docs/go-kernel.md](.docs/go-kernel.md) | Go 内核设计 v2.3：公开类型与签名、goroutine 所有权、汇合协议、JSONL 格式 |
+| [.docs/architecture-diagrams.md](.docs/architecture-diagrams.md) | 架构图索引 v2.3 |
+| [.docs/batches.md](.docs/batches.md) | 实现批次拆分 v2.3：落地顺序与每批可验收边界 |
 | [.pen/gax.ax](.pen/gax.ax) | 38 页设计稿、14 个 symbol（位于 `.pen`，用画布工具预览） |

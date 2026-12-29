@@ -1,6 +1,6 @@
-# gax Go 内核设计 v2.2（精简核心）
+# gax Go 内核设计 v2.3（精简核心）
 
-适用范围：`github.com/amu/gax`，Go 1.26，行为基线 [架构设计 v4.2](architecture.md)。本文规定公开 Go 类型、包依赖、goroutine 所有权、跨执行者汇合协议与持久化格式。代码块按首行路径分包，可独立做类型检查；只列影响并发、可替换性或兼容性的签名。本文是拟议契约，不代表仓库已有这些包。**v2.1 修订**：补齐会话管理与草稿/暂存/单条撤回接口、事件载荷具体类型、扁平存储寻址与 `Meta` 侧栏字段、`Final.Notes`、`StopLength` 与 `Input.Continue`、工具结果 `rawBlob` 与 `note(modelVisible)` 作业结果条目、投影改为先过滤再按 `batchId` 归组、选叶恢复以 `Meta.Leaf` 为权威；逐项裁决见 §8.2。**v2.2 修订**：`DraftState` 下沉到 `sdk/message`，消除 `session` / `journal` 两处重复定义；`Card.Ordinal` 与 `tool.Invocation.Ordinal` 统一为 `int`；§5.2 补齐此前散落在正文的默认限额；后台作业结果在 Run 运行中（未让出）的归属与 `waiting` 期 Steer 唤醒写入 §5.3 / K04；`Options.Providers` 保留字补 `demo`；G17 入口文件名对齐 §1 门禁。全部代码块已按首行路径抽取，在 Go 1.26.0 下 `go vet ./...` 通过。
+适用范围：`github.com/amu/gax`，Go 1.26，行为基线 [架构设计 v4.3](architecture.md)。本文规定公开 Go 类型、包依赖、goroutine 所有权、跨执行者汇合协议与持久化格式。代码块按首行路径分包，可独立做类型检查；只列影响并发、可替换性或兼容性的签名。本文是拟议契约，不代表仓库已有这些包。**v2.1 修订**：补齐会话管理与草稿/暂存/单条撤回接口、事件载荷具体类型、扁平存储寻址与 `Meta` 侧栏字段、`Final.Notes`、`StopLength` 与 `Input.Continue`、工具结果 `rawBlob` 与 `note(modelVisible)` 作业结果条目、投影改为先过滤再按 `batchId` 归组、选叶恢复以 `Meta.Leaf` 为权威；逐项裁决见 §8.2。**v2.2 修订**：`DraftState` 下沉到 `sdk/message`，消除 `session` / `journal` 两处重复定义；`Card.Ordinal` 与 `tool.Invocation.Ordinal` 统一为 `int`；§5.2 补齐此前散落在正文的默认限额；后台作业结果在 Run 运行中（未让出）的归属与 `waiting` 期 Steer 唤醒写入 §5.3 / K04；`Options.Providers` 保留字补 `demo`；G17 入口文件名对齐 §1 门禁。**v2.3 修订**：§1 补齐 `internal/tools / shell / jobs / compact / ai / providers` 的包边界与装配归属（`agent` 持注入的 `internal/tools` 实例，`bash` 经 `Registration.New(sessionID)` 取本会话 Shell，依赖边为 `agent → internal/tools → internal/shell`）；`message.Result` 增 `RawBlob`（`rawBlob` 线格式字段此前无类型落点）；按 G23 裁决新增 `EventJobs` / `JobEvent` 与 `Snapshot.Jobs`（后台作业不再只能轮询）；删除「代码块已 `go vet ./...` 通过」的表述——仓库当前没有任何 Go 包（`go vet ./...` 只报 `matched no packages`）。**代码块验证状态（2026-12-29）**：按首行路径把 9 个代码块抽取到临时模块后 `go vet ./...` 与 `go build ./...` 全部通过；`gofmt -l` 会列出全部 9 个块（文档用 4 空格缩进、非 gofmt 规范，抽取后需自行 gofmt）；仓库内仍无 Go 包，行为验证项见 §8.1；§8.2 登记 G23–G31（G30 / G31 为 open）。
 
 **核心决定：会话协调者独占运行状态与终态；主 Loop 独占当前执行进度；日志写者独占文件偏移与租约。三者通过带身份的值和容量受限的消息交接。进程内扩展只通过 `sdk/tool`、`sdk/model`、`sdk/extension` 与 `sdk/journal` 四类公开端口注入。**
 
@@ -19,6 +19,8 @@ flowchart TD
     Coding --> Jobs[internal/jobs]
     Agent --> AI[internal/ai]
     Agent --> ToolsPort[sdk/tool]
+    Agent --> ToolsImpl[internal/tools]
+    ToolsImpl --> Shell[internal/shell]
     AI --> Model[sdk/model]
     Tree --> Journal[sdk/journal]
     Tree --> Msg[sdk/message]
@@ -42,6 +44,15 @@ flowchart TD
 | `sdk`（根） | 唯一装配根：`New(ctx, Options)`、`Runtime`、`OpenOptions`、`Clock`、`IDGen` | 导出 `internal/*` 具体类型；用全局变量记录「当前会话」 |
 
 **内部包职责边界**：`internal/coding` 实现 `sdk/session.Session`（会话协调者，管接纳票据、Steer 队列与认领、暂存、Run 状态、审批挂起、`Revision/Seq`、历史内存索引），不解析 SSE、不生成补丁 diff 字节细节、不调窗口；`internal/agent` 只做单 Loop 的 Turn/Attempt 循环、请求快照准备、流消费与工具批次驱动，通过端口函数与 `coding` 交接，不导入 `coding` 或 `store`；`internal/prompt` 是纯函数库（系统提示块组装、工具 Schema 投影、Skill 索引渲染），由 `internal/agent` 在工作 goroutine 调用，`coding` 不依赖它；`internal/history` 管树索引、切点、模型投影与重开修复计划，不启动模型；`internal/store` 实现 JSONL 写者、租约、`MetaStore` 与 `BlobStore`；`internal/term` 提供纯 Go 的用户 PTY 屏幕仿真，不导入 Viva（仅供 `internal/ui` 在 `desktop` 标签下消费其快照）。
+
+| 内部包 | 职责 | 允许依赖 | 构造与持有 |
+|---|---|---|---|
+| `internal/ai` | Attempt 预算账本、重试与退避、流归一 | `sdk/model`、`sdk/message` | `sdk` 构造，注入 `internal/agent` |
+| `internal/tools` | 6 个内置工具、审批裁决器、批次调度与有界执行器 | `sdk/tool`、`sdk/message`、`internal/shell` | `sdk` 构造并按会话注入；`internal/agent` 持注入实例驱动批次，不自行构造 |
+| `internal/shell` | Agent 持久 bash 进程与协议帧 | `sdk/message` | 每会话一个实例；`bash` 工具经 `Registration.New(sessionID)` 取得，不经 `tool.Invocation` 传递 |
+| `internal/jobs` | 后台 Shell 作业表、输出游标、`JobID + completionSeq` 去重 | `sdk/message`、`internal/shell` | `sdk` 构造；`internal/coding` 持实例并接收作业信箱 |
+| `internal/compact` | 压缩切点、摘要请求与收益校验 | `internal/ai`、`sdk/message` | `sdk` 构造，`internal/coding` 调用 |
+| `internal/providers` | Anthropic / OpenAI 兼容 / demo 适配器 | `sdk/model`、`sdk/message` | 仅 `sdk` 构造注入，内核包不直接依赖 |
 
 **导入图门禁**：`cmd/gax/main.go` 与 `cmd/gax/cli.go` 不带标签（纯 Headless）；`cmd/gax/desktop.go` 带 `//go:build desktop`，导入 Viva 与 `internal/ui`；`internal/ui` 只允许在 `//go:build desktop` 文件集中存在，或在 `cmd` 入口用接口注入避免 `internal/ui` 泄漏进默认依赖树。CI 校验：`go list -deps -f '{{.ImportPath}}' ./cmd/gax`（默认无标签）不含 `github.com/vivaui/viva`、窗口框架绑定与 `internal/ui`；另跑 `go build -tags desktop ./cmd/gax` 保证桌面可编译。包依赖测试 `go list -deps` 检查公开子包不反向依赖 `internal`。
 
@@ -188,7 +199,8 @@ type Result struct {
     For       CallID
     Status    ResultStatus
     Text      string // 模型可见文本（溢出截断后指向 Artifacts）
-    Artifacts []Blob // 完整溢出或大对象引用
+    Artifacts []Blob // 模型可按需分页读取的溢出 / 大对象引用
+    RawBlob   *Blob  // 工具原始完整输出：仅审计与 UI 展开用，不进模型投影；落盘为 toolResult.rawBlob
 }
 
 func (Text) isPart()       {}
@@ -212,6 +224,10 @@ func (m Message) Clone() Message {
         case Result:
             arts := append([]Blob(nil), v.Artifacts...)
             v.Artifacts = arts
+            if v.RawBlob != nil {
+                rb := *v.RawBlob
+                v.RawBlob = &rb
+            }
             out.Parts[i] = v
         default:
             out.Parts[i] = p // Text / Attachment / Call 为纯值
@@ -483,6 +499,7 @@ type Snapshot struct {
     Pending   []Receipt
     Staged    []message.StagedInput
     Questions []Interaction // 当前仍有效的待答审批
+    Jobs      []JobSummary  // 本会话后台 Shell 作业快照（与 Jobs().List 同源，供重连补齐）
     Context   ContextUsage
     Usage     model.Usage   // 按 Attempt 去重累计的会话用量；未知项为 nil
 }
@@ -492,6 +509,7 @@ const (
     EventRun         EventKind = "run"
     EventMessage     EventKind = "message"
     EventTool        EventKind = "tool"
+    EventJobs        EventKind = "jobs" // 后台 Shell 作业状态变化与终态结果
     EventInteraction EventKind = "interaction"
     EventHistory     EventKind = "history" // 含新增历史条目摘要与 Written/Synced/保存失败状态
     EventSettled     EventKind = "settled"
@@ -522,6 +540,10 @@ type ToolEvent struct { // EventTool
     Card   Card
     Result *message.Result // 槽终态时非空
 }
+type JobEvent struct { // EventJobs
+    Job           JobSummary // 作业当前状态快照；终态时 State 为 completed / failed / canceled
+    CompletionSeq uint64     // 终态结果的完成序号，与 note(job_result) 条目的 completionSeq 同值；非终态为 0
+}
 type InteractionEvent struct { // EventInteraction
     Interaction Interaction
     Resolved    bool // true = 已答 / 已撤销 / 已过期
@@ -544,6 +566,7 @@ func (InputEvent) eventPayload()       {}
 func (RunEvent) eventPayload()         {}
 func (MessageEvent) eventPayload()     {}
 func (ToolEvent) eventPayload()        {}
+func (JobEvent) eventPayload()         {}
 func (InteractionEvent) eventPayload() {}
 func (HistoryEvent) eventPayload()     {}
 func (SettledEvent) eventPayload()     {}
@@ -925,7 +948,7 @@ C（协调者）与 L（主 Loop）通信统一走以下结构化消息，而不
 | 模型流 `Delta` / `Final` | 当前 `instance`、`runID`、内部 `loopGen`、`turn`、`attempt` | 不进当前正文预览；已知 `Usage` 按原 `Attempt` 去重计入会话累计用量；释放连接与临时缓冲 |
 | 工具槽完成 | 当前 `batch` 与 `ordinal`、调用前校验的 `Registration` 身份与授权版本 | 已开始产生的真实副作用证据仍按原批次追加 `toolResult` 落盘（若会话已 `Close` 或日志只读则保留在关闭诊断并明确报告未持久化），绝不投给同位置的新批次 |
 | 压缩 / 配置 / 切模型结果 | `instance`、预期 `pathEpoch`、`leaf` 与相关 `ConfigRevision` | 放弃候选，不写 `compaction` 条目；手动压缩失败或失效明确报告原因，不隐式重启新 Loop |
-| 后台作业结果 | 会话 `SessionID`、`JobID + completionSeq` 去重键、`originLeaf` | 未重复消费前提下按 `originLeaf` 是否在当前叶祖先链上、以及 Run 状态决定：Run 处于 `running` / `waiting` 且在原分支 → `advance=true` 的 `note(modelVisible, source=job_result)` 条目，`waiting` 时唤醒续跑、`running` 时在下一安全边界进入下一 Turn 的 `History`；Run 处于 `stopping` / 已 `idle` / 已停止 → `advance=false` 旁路挂在当前叶，只发通知；已离开原分支 → 旁路挂 `originLeaf`，只发通知不唤醒；已停止 Run 不因它复活 |
+| 后台作业结果 | 会话 `SessionID`、`JobID + completionSeq` 去重键、`originLeaf` | 未重复消费前提下按 `originLeaf` 是否在当前叶祖先链上、以及 Run 状态决定：Run 处于 `running` / `waiting` 且在原分支 → `advance=true` 的 `note(modelVisible, source=job_result)` 条目，`waiting` 时唤醒续跑、`running` 时在下一安全边界进入下一 Turn 的 `History`；Run 处于 `stopping` / 已 `idle` / 已停止 → `advance=false` 旁路挂在当前叶，只发 `jobs` 事件与通知；已离开原分支 → 旁路挂 `originLeaf`，只发 `jobs` 事件与通知不唤醒；已停止 Run 不因它复活。作业状态每次变化与终态各发一次 `jobs` 事件，终态按去重键只发一次 |
 | 日志写回执 | 所属租约实例、`Generation`、连续 `Revision` 区间 | 只推进匹配代次的水位；旧 `Replace` 代次完成后发现已有新代次时报告冲突诊断，绝不回写覆盖新文件 |
 
 ### 5.4 两阶段关停
@@ -936,10 +959,11 @@ C（协调者）与 L（主 Loop）通信统一走以下结构化消息，而不
 ## 6. 事件、快照与重连
 
 - `Snapshot` 与游标 `N` 在 C 的同一串行点捕获（`Cursor{Instance, Seq: 当前最新已编号 Seq}`）。`Subscribe(ctx, cursor)` 在 C 串行登记订阅并记录补发上界：若 `cursor.Instance != 当前 instance` 返回 `ErrStale`；若 `cursor.Seq` 早于历史环最小序号或大于当前尾部 `Seq` 返回 `ErrGap`（大于尾部说明客户端游标来自另一实例或本地伪造）；否则补发 `(cursor.Seq, 上界]` 事件并接着推送实时事件（通过统一的发送队列或「登记进订阅者列表时快照其补发尾指针 + 之后新事件入同一订阅队列」保证无空洞无重复）。
-- 高频 `EventMessage` 文本增量可在 C 编号前按 `(turn, attempt, block)` 合并相邻片段（如每 16ms 或累计 512 字节 flush 一次），但工具槽建槽、工具终态、审批建立/完成、Run 状态变更、输入 `Outcome` 变化、`EventSettled` 都是不可合并的边界事件。一旦分配 `Seq` 写入环就不可改写。慢消费者每订阅维护独立有界队列（256 条且 ≤1 MiB），写满标记 `overflowed`，由订阅 goroutine 向 `Next` 返回 `ErrGap`（或关闭并返回带 `ErrGap` 原因），不反向阻塞 C 或日志写者。
+- 高频 `EventMessage` 文本增量可在 C 编号前按 `(turn, attempt, block)` 合并相邻片段（如每 16ms 或累计 512 字节 flush 一次），但工具槽建槽、工具终态、审批建立/完成、Run 状态变更、输入 `Outcome` 变化、后台作业状态变更（`EventJobs`）、`EventSettled` 都是不可合并的边界事件。一旦分配 `Seq` 写入环就不可改写。慢消费者每订阅维护独立有界队列（256 条且 ≤1 MiB），写满标记 `overflowed`，由订阅 goroutine 向 `Next` 返回 `ErrGap`（或关闭并返回带 `ErrGap` 原因），不反向阻塞 C 或日志写者。
 - **历史与 `Opaque` 隔离**：`EventHistory` 携带 `{EntryID, ParentID, Type, Revision, Written, Synced, SaveErr string}` 与面向 UI 的预览（不含 `Opaque`）；`EventMessage` 终态只带 `EntryID` 与 `message.Message.Clone()` 剥离 `Opaque` 后的展示副本。完整含 `Opaque` 的值仅在 `coding` → 日志写队列内部信封中传递并写入 `history.jsonl`。
 - **`HistoryPage` 范围**：按**全树物理顺序**分页（不是只走当前叶路径），`HistoryItem.Children > 1` 标出分支点、`OnPath` 标出是否在当前叶回溯链上；分页令牌绑定 `instance / pathEpoch / Revision` 与最后条目，任一代次变化即失效。Branch / Fork 节点选择器据此枚举跨分支用户消息。
 - 内部记录器（写日志）与策略 Hook **不订阅允许丢弃的观察环**：写日志走 C 直接发出的有序「日志写队列」（按 `Revision` 严格有序，写失败有重读核对与水位确认），`OnEvent` 订阅走异步尽力而为副本，两者互不替代。
+- **后台作业事件**：`EventJobs` 载荷 `JobEvent{Job JobSummary, CompletionSeq uint64}`——作业状态每次变化发一次，终态按 `JobID + completionSeq` 去重只发一次（`CompletionSeq` 与 `note(job_result)` 条目的 `completionSeq` 同值，非终态为 0）。`Snapshot.Jobs` 与 `Jobs().List` 同源，重连或 `ErrGap` 后靠快照补齐作业表，宿主不必轮询。作业输出不持久化每视图游标：重连后以 `Snapshot.Jobs` 为准，从 `ReadOutput(0)` 重放当前有界缓冲（每次读取带字节上限）。
 
 ## 7. 持久化协议
 
@@ -1037,7 +1061,7 @@ type MemoryBackend interface {
 |---|---|
 | Header | `format="gax"`、`version=1`、`generation` 属于当前物理文件。整文件 `Replace`（迁移/修复）写入新 `generation`；`Append` 保持同一 `generation`。高于 1 的版本拒绝以可写方式打开 |
 | Entry 外层 | `id` 非空唯一；`parentId` 为 `null`（仅根条目允许）或已出现条目 `id`；`advance`（默认 true）决定普通推进是否改变当前叶；`ts` 为 UTC RFC3339（展示参考，拓扑只看 `parentId`）。`kind`：`message` / `compaction` / `meta_change`（模型、审批模式变更记录）/ `note`（本地命令说明、核实备注、作业结果等旁路或展示记录）/ `exec_start`（工具执行开始证据，`advance=false`）。`parentId` 规则：`advance=true` 条目接**当前叶**；`advance=false` 旁路条目接当时的叶（旧分支作业结果接 `originLeaf`），因此永不进入叶回溯链 |
-| `message` payload | `{role, content:[...], stopReason?}`；内容块类型：`text`、`image`（`blob` 引用）、`toolCall`（`id, name, arguments` 对象）、`toolResult`（外层携带 `batchId, ordinal`，块内 `toolCallId, status, content, artifacts?, rawBlob?`，`synthetic:true` 标记崩溃修复补齐项；`content` 是模型最终可见文本（`AfterTool` 改写后），`rawBlob` 指向工具原始完整输出）、`opaque`（`scope, kind, data(base64)`） |
+| `message` payload | `{role, content:[...], stopReason?}`；内容块类型：`text`、`image`（`blob` 引用）、`toolCall`（`id, name, arguments` 对象）、`toolResult`（外层携带 `batchId, ordinal`，块内 `toolCallId, status, content, artifacts?, rawBlob?`，`synthetic:true` 标记崩溃修复补齐项；`content` 是模型最终可见文本（`AfterTool` 改写后），`artifacts` 来自 `Result.Artifacts`（模型可经 `read` 分页读取），`rawBlob` 来自 `Result.RawBlob`（工具原始完整输出，仅审计与 UI 展开，不进模型投影）、`opaque`（`scope, kind, data(base64)`） |
 | 工具结果配对 | `batchId` 是该批助手消息条目分配的批次号。一批 `Call` 的结果条目共用该 `batchId` 与各自 `ordinal`；结果条目**不要求物理相邻**（批次中途可插入 `meta_change` / `note` / `exec_start` / 旁路记录），配对只按 `batchId` 归组 + `ordinal` 排序。工具执行开始证据在后台长任务或易丢证据场景可选写 `kind="exec_start"`（`advance=false`）记录；未写 `exec_start` 时崩溃恢复对无结果调用按 `unknown` 补齐，恢复文案不假装区分得更细 |
 | `note` / `compaction` payload | `note`：`{source, modelVisible?, text, jobId?, completionSeq?, exitCode?, status?, artifacts?}`；`source="job_result"` 且 `modelVisible=true` 时投影为 `user` 角色文本 `[后台作业 <JobID> 完成 · 退出码 N] …`，`modelVisible` 缺省为 false 不进模型。`compaction`：`{coversUpTo, summary, model, usage}`；`coversUpTo` 是被摘要覆盖的最后一条路径条目，**无 `keepFrom` 之类第二切点** |
 
@@ -1071,7 +1095,7 @@ type MemoryBackend interface {
 | K01 接纳与取消幂等 | 并发同 `PromptID` 提交（同内容与不同内容）、提交与 ctx 取消同时发生；至多一次入队。运行中 `Prompt` 必拒绝；`Steer` 指向过期 `Target` 拒绝。`Continue=true` 在运行中拒绝、空历史拒绝，续跑不追加用户消息；命中 `Command` 的输入在运行中也按命令处理且同 ID 不重复执行副作用。`WaitRun(r1)` 在 r1 完成 r2 紧接启动时只返回 r1 结果；`WaitForSettled` 只在无队列、无认领交接后返回并给出 `settled` 游标 | 批次 1 |
 | K02 认领撤回与汇合无死锁 | 屏障停在「L 持有 `claimID` 未提交」时并发 `Abort(Withdraw)` 与 `Abort(Interrupt)`：结果与 §3 表一致，无重复草稿，无丢输入；L 在 `askCoordinator` 等待时 C 处理其他任务并触发取消，L 在超时内退出且 C 从不阻塞。`claimID` 重复 `commit`（回包丢失重试）历史只追加一条 | 批次 1 |
 | K03 工具批次乱序与证据落盘 | 分别测并发上限=1 与上限=4：A（慢写）/B（快写）/C（等 A）混合审批拒绝与 Hook 超时；B 的 `toolResult` 在 A 完成前已 Append 进 Store；模型投影严格为声明序 A→B→C；未知范围 `write` 与已知路径 `write` 不并发（3×3 冲突表）；批次中途插入 `meta_change` / `note` / `advance=false` 旁路记录后投影仍为声明序且不拒发；在 A 未完成时杀掉模拟进程（不跑正常 Close）重开：B 的真实结果不被补成 `unknown`，只给缺失项补 `synthetic` 记录；连续打开两次比对第二次文件字节无变化 | 批次 1 |
-| K04 后台 Shell 唤醒与双 Shell 隔离 | 后台作业在派发函数返回前完成、在接管确认前/后重发完成通知：只投递一次；`bash` 超时转后台时该槽以 `ResultOK` 终结并给出 `JobID`；作业结果写成 `note(modelVisible, source=job_result)` 而非 `toolResult`，唤醒后下一次 `Generate` 的 `History` 通过完整配对与 Provider 编码；`idle` 时默认不自动起模型请求，`waiting` 时交付续跑，Run 仍在 `running`（模型未让出）时完成的作业以 `advance=true` 写入当前叶并在下一 Turn 的 `History` 可见；`waiting` 期间提交 `Steer` 立即重启 L 并在新 Turn 交付、不等作业；`originLeaf` 非当前祖先只写旁路不唤醒新分支；用户 PTY 与 Agent Shell 互不影响 | 批次 1（双 Shell 后端）/ 批次 2（用户 PTY 桌面联测） |
+| K04 后台 Shell 唤醒与双 Shell 隔离 | 后台作业在派发函数返回前完成、在接管确认前/后重发完成通知：只投递一次；`bash` 超时转后台时该槽以 `ResultOK` 终结并给出 `JobID`；作业结果写成 `note(modelVisible, source=job_result)` 而非 `toolResult`，唤醒后下一次 `Generate` 的 `History` 通过完整配对与 Provider 编码；`idle` 时默认不自动起模型请求，`waiting` 时交付续跑，Run 仍在 `running`（模型未让出）时完成的作业以 `advance=true` 写入当前叶并在下一 Turn 的 `History` 可见；`waiting` 期间提交 `Steer` 立即重启 L 并在新 Turn 交付、不等作业；`originLeaf` 非当前祖先只写旁路不唤醒新分支；作业状态变化与终态各发一次 `jobs` 事件且终态按去重键不重复，`Snapshot.Jobs` 与 `Jobs().List` 一致；用户 PTY 与 Agent Shell 互不影响 | 批次 1（双 Shell 后端）/ 批次 2（用户 PTY 桌面联测） |
 | K05 视图快照、环溢出与 Hook 隔离 | 快照与订阅之间插入完成事件，再溢出历史环：订阅端要么连续读到无空洞事件，要么拿到 `ErrGap`/`ErrStale` 并靠 Snapshot+HistoryPage 恢复，不重复批准审批；`BeforeRequest`/`AfterTool` 注入 panic 与超时：按策略保留原行为或否决请求，不落 `Opaque` 到 `Event`；`OnEvent` 永久阻塞消费者不影响会话完成与落盘 | 批次 1 |
 | K06 树与存储一致性 | 选旧叶后只切叶不发消息再重开（含 Navigate 到中间叶与空根 `Leaf==""`）：`Meta.Leaf` 为权威，重开后叶与 `Snapshot.Leaf` 一致；`SaveMeta` 失败时内存叶不变；追加 `advance=false` 旁路用量记录；写队列中途注入 `Append` 部分字节与磁盘写失败；双进程 `Acquire` 争用只有一个拿租约；`Replace` 后旧 `Writer` 拿旧 `Position` 再 `Append` 必须被拒绝（代次不匹配） | 批次 1 |
 | K07 释放与扩展权限边界 | 日志写者被测试屏障阻塞时两个 `Close` 并发、其中一个 ctx 超时：另一个继续等真实清理完成，租约未提前释放，会话写入口立即 `ErrClosed`；`Interactive=false` 下任何需审批工具都返回 `ResultDenied`；`Command` 与 `Hooks` 无法取得绕过审批执行工具的能力；`Inbox` 只能操作未认领项、暂存与草稿，不能释放已认领未提交项 | 批次 1 |
@@ -1106,3 +1130,12 @@ type MemoryBackend interface {
 | G20 | §5.2 声明「默认限额集中定义」，但审批超时、`bash` 超时、`OnEvent` 队列、增量合并、压缩阈值、`Close` 清理超时、附件上限、终端回滚默认散落在架构与正文；退出总截止（5s）短于单会话清理超时（10s）；终端回滚默认（5000）与设计稿（10000）不一致 | fixed（v4.2 / v2.2） | §5.2 补齐 8 行默认限额；架构 §8.1 退出总截止改为不短于单会话清理超时；终端回滚默认统一 10000 行 |
 | G21 | `models.yml` 接口类型只列 `anthropic` / `openai-compatible`，但架构 §1.1 与批次 1 承诺离线确定性 Provider、设计稿预设表含离线 `Demo`；模型条目「支持的 Thinking 档位」在设置页无对应字段 | fixed（v4.2 / v2.2） | 接口类型补 `demo` 保留字（无 Endpoint / 密钥），`Options.Providers` 冲突规则同步；Thinking 档位声明改为可选、缺省由适配器映射 |
 | G22 | 架构 §4.3 把 `note` 整体列为「不进模型」，与 §4.1 / §6.4 作业结果 `note(modelVisible)` 进模型矛盾（本文件 §7.2 步骤 1 口径正确）；§4.1 把旁路条目称为「叶的兄弟节点」（实为当时叶的子节点）；条目字段名（`type` / `timestamp`）与 §7.2 线格式（`kind` / `ts`）不一致；架构 §2.1 分层图把 `history` 直接指向 `internal/store` 且缺 `internal/providers` | fixed（v4.2） | 架构 §4.3 改为只剔除 `modelVisible` 缺省 / false 的 `note`；§4.1 修正归属描述并采用线格式字段名；§2.1 分层图改为 `history → sdk/journal`、`ai → sdk/model`，`internal/store` / `internal/providers` 由 `sdk` 装配；架构图索引 §1 / §5 同步 |
+| G23 | 架构 §4.1 ② 与 §6.4 ② 承诺后台作业完成时发 `jobs` 事件与 UI 通知，但本文件 `EventKind` 没有 jobs 载荷、`Snapshot` 也没有作业字段，宿主只能轮询 `Jobs().List` | fixed（v4.3 / v2.3） | `EventKind` 增 `EventJobs = "jobs"`；新增载荷 `JobEvent{Job JobSummary, CompletionSeq uint64}`（终态按 `JobID + completionSeq` 去重只发一次，`CompletionSeq` 与 `note(job_result)` 同值）；`Snapshot` 增 `Jobs []JobSummary`（与 `Jobs().List` 同源，供重连补齐）；`EventJobs` 列入不可合并边界事件；架构 §3.1 / §4.1 / §6.4 / §9.2 与 K04 同步 |
+| G24 | `tool.Registration` 声明 `Approval.NeedsConfirm` 与 `Concurrency.Limit` 且有可观察行为，架构 §6.1 / §6.2 未覆盖 | fixed（v4.3 / v2.3） | 架构 §6.1 补声明项；§6.2 裁决顺序补「工具自带 `NeedsConfirm` 在模式裁决之后仍强制询问、`yolo` 不能放宽」，执行阶段补工具粒度并发上限 |
+| G25 | `rawBlob` 出现在架构 §6.1 与本文件 §7.2 线格式，但 `message.Result` 无对应字段，无法落盘 | fixed（v2.3） | `message.Result` 增 `RawBlob *Blob`（`Clone()` 一并深拷贝）；明确 `Artifacts`（模型可经 `read` 分页读取）与 `RawBlob`（原始完整输出，仅审计与 UI 展开，不进模型投影）的分工 |
+| G26 | `Session.PutAttachment / OpenAttachment`（单件上限、可见性校验）是公开宿主入口，架构 §3.1 窄接口表未列 | fixed（v4.3） | 架构 §3.1 增「附件」行，限额引用本文件 §5.2（默认 20 MiB） |
+| G27 | 三张依赖图不一致：架构 §2.1 画 `agent → internal/shell`；本文件 §1 只画 `agent → sdk/tool`，且内部包职责段落缺 `tools / shell / jobs / compact / ai / providers`；架构图索引 §1 缺 `agent → internal/tools` 并把 shell 与 jobs 合成一个节点 | fixed（v4.3 / v2.3） | 统一为：`sdk` 构造 `internal/tools / shell / jobs / compact / ai / providers` 并按会话注入；`agent → internal/tools → internal/shell`（`bash` 经 `Registration.New(sessionID)` 取会话 Shell，`tool.Invocation` 不带 Shell 句柄）；`coding → internal/jobs`；本文件 §1 补内部包表与两条边，图索引 §1 拆分节点并补边 |
+| G28 | 设计稿「关于 → 致谢」已写死 `internal/term 移植自 motty`，而 VT 引擎选型随 G17 spike 未定稿 | **open** | G17 定稿为 motty 时无需改稿；改选其他库时按 `DESIGN.md` §8.1 改关于页并同步 LICENSE / NOTICE；裁决前实现不得据现稿写 `THIRD_PARTY_NOTICES`（`DESIGN.md` §8.3 TC-19） |
+| G29 | 架构 §4.2 / §4.4 用 `state.json` 的 `leafID` 描述选叶权威，本文件 `Meta.Leaf` 是同一字段的另一写法，易读成两个字段 | fixed（v4.3） | 架构 §4.2 的 `state.json` 条目标注「`leafID`＝内核 `Meta.Leaf` 的落盘字段名」，§4.4 沿用同一字段名 |
+| G30 | 架构 §7.1 要求 `~/.gax/models.yml` 增删服务商 / 模型、原子保存、记录全局默认、解析失败显示错误态并重试，批次 2 §3.1.5 还要求「连接测试（不发送用户历史、不计入任务）」；但 `Runtime` 只有 `Open / List / Archive / Delete / OpenSessions / Close`，没有目录读写、全局默认或连接测试入口，`Reload(ReloadConfig)` 是会话级且只返回错误 | **open** | 建议：`Runtime` 增目录端口（形如 `Providers() Catalog`：`View` 返回服务商 / 模型 / 启用状态 / 密钥「已设置 / 未设置」/ 解析错误态（文件 + 行号）；`SaveProvider / RemoveProvider / SaveModel / RemoveModel / SetDefaultModel` 原子写 `models.yml` 并返回目录修订；`TestConnection` 只做一次最小请求，不携带历史、不写用量与日志）；裁决前批次 2 的模型设置（8 页）与连接测试不可实现，UI 不得用 `Generate` 冒充测试 |
+| G31 | 本文件 §1.1 的 `Open` 步骤写「读取 `MetaStore` 恢复选叶 / 草稿 / 暂存 / 审批模式与 `cwd / title / entryCount / createdAt` → 恢复模型与工具视图」，但 `Meta` 没有审批模式、模型或 Thinking 字段；`meta_change` 条目只记录变更，且不保证在叶路径上，`Navigate` 后是否回滚未定义 | **open** | 建议：会话级审批模式与模型 / Thinking 选择作为 `Meta` 字段随 `SaveMeta` 以同一 CAS 持久化，`meta_change` 只作历史可见记录；`Navigate` 不改选择，`Branch` / `Fork` 复制当前选择；或改 §1.1 措辞为「从当前叶路径最后一个 `meta_change` 重放」，并规定其 `advance` 语义与 `Navigate` 行为 |

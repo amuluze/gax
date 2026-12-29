@@ -91,7 +91,7 @@
       ]}
     ]},
     "WorkspaceRow": {
-      "props": {},
+      "props": {"name": "string", "branch": "string"},
       "body": [
         {
           "id": "sy-workspace-row-1",
@@ -104,9 +104,9 @@
           "cornerRadius": "$radius-item",
           "children": [
             {"id": "sy-workspace-row-2", "kind": "icon", "name": "folder", "size": 15, "fill": "$text-secondary"},
-            {"id": "sy-workspace-row-3", "kind": "text", "text": "gax", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+            {"id": "sy-workspace-row-3", "kind": "text", "text": {"$param": "name"}, "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
             {"id": "sy-workspace-row-4", "kind": "frame", "padding": ["$space-2", "$space-8"], "alignItems": "center", "fill": "$bg-sidebar", "cornerRadius": "$radius-pill", "children": [
-              {"id": "sy-workspace-row-5", "kind": "text", "text": "main", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-mono", "wrap": "nowrap", "fill": "$text-secondary"}
+              {"id": "sy-workspace-row-5", "kind": "text", "text": {"$param": "branch"}, "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-mono", "wrap": "nowrap", "fill": "$text-secondary"}
             ]},
             {"id": "sy-workspace-row-6", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
             {"id": "sy-workspace-row-7", "kind": "frame", "width": 28, "height": 28, "justifyContent": "center", "alignItems": "center", "cornerRadius": "$radius-item", "children": [{"id": "sy-workspace-row-8", "kind": "icon", "name": "message-square-plus", "size": 13, "fill": "$text-tertiary"}]},
@@ -147,7 +147,7 @@
       ]}
     ]},
     "ToolCard": {
-      "props": {"icon": {"enum": ["file-search", "square-terminal"]}, "tool": "string", "args": "string", "size": "string"},
+      "props": {"icon": {"enum": ["file-search", "square-terminal", "file-pen", "folder-open", "text-search"]}, "tool": "string", "args": "string", "size": "string"},
       "body": [
         {
           "id": "sy-tool-card-1",
@@ -282,7 +282,7 @@
               "children": [
                 {"id": "n-brand", "kind": "component", "name": "BrandRow", "props": {}},
                 {"id": "n-sb-wslabel", "kind": "component", "name": "WorkspaceLabel", "props": {}},
-                {"id": "n-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {}},
+                {"id": "n-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {"name": "gax", "branch": "main"}},
                 {
                   "id": "n-sb-list",
                   "kind": "frame",
@@ -455,7 +455,7 @@
               "children": [
                 {"id": "fr-brand", "kind": "component", "name": "BrandRow", "props": {}},
                 {"id": "fr-sb-wslabel", "kind": "component", "name": "WorkspaceLabel", "props": {}},
-                {"id": "fr-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {}},
+                {"id": "fr-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {"name": "gax", "branch": "main"}},
                 {
                   "id": "fr-sb-list",
                   "kind": "frame",
@@ -939,7 +939,7 @@
               "children": [
                 {"id": "ld-brand", "kind": "component", "name": "BrandRow", "props": {}},
                 {"id": "ld-sb-wslabel", "kind": "component", "name": "WorkspaceLabel", "props": {}},
-                {"id": "ld-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {}},
+                {"id": "ld-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {"name": "gax", "branch": "main"}},
                 {
                   "id": "ld-sb-list",
                   "kind": "frame",
@@ -1086,7 +1086,7 @@
               "children": [
                 {"id": "load-failed-ld-brand", "kind": "component", "name": "BrandRow", "props": {}},
                 {"id": "load-failed-ld-sb-wslabel", "kind": "component", "name": "WorkspaceLabel", "props": {}},
-                {"id": "load-failed-ld-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {}},
+                {"id": "load-failed-ld-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {"name": "gax", "branch": "main"}},
                 {
                   "id": "load-failed-ld-sb-list",
                   "kind": "frame",
@@ -1290,7 +1290,7 @@
               "children": [
                 {"id": "r-brand", "kind": "component", "name": "BrandRow", "props": {}},
                 {"id": "r-sb-wslabel", "kind": "component", "name": "WorkspaceLabel", "props": {}},
-                {"id": "r-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {}},
+                {"id": "r-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {"name": "gax", "branch": "main"}},
                 {
                   "id": "r-sb-list",
                   "kind": "frame",
@@ -1561,7 +1561,7 @@
               "children": [
                 {"id": "waiting-r-brand", "kind": "component", "name": "BrandRow", "props": {}},
                 {"id": "waiting-r-sb-wslabel", "kind": "component", "name": "WorkspaceLabel", "props": {}},
-                {"id": "waiting-r-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {}},
+                {"id": "waiting-r-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {"name": "gax", "branch": "main"}},
                 {
                   "id": "waiting-r-sb-list",
                   "kind": "frame",
@@ -1837,7 +1837,7 @@
               "children": [
                 {"id": "canceling-r-brand", "kind": "component", "name": "BrandRow", "props": {}},
                 {"id": "canceling-r-sb-wslabel", "kind": "component", "name": "WorkspaceLabel", "props": {}},
-                {"id": "canceling-r-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {}},
+                {"id": "canceling-r-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {"name": "gax", "branch": "main"}},
                 {
                   "id": "canceling-r-sb-list",
                   "kind": "frame",
@@ -2149,7 +2149,7 @@
               "children": [
                 {"id": "ab-brand", "kind": "component", "name": "BrandRow", "props": {}},
                 {"id": "ab-sb-wslabel", "kind": "component", "name": "WorkspaceLabel", "props": {}},
-                {"id": "ab-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {}},
+                {"id": "ab-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {"name": "gax", "branch": "main"}},
                 {
                   "id": "ab-sb-list",
                   "kind": "frame",
@@ -2451,7 +2451,7 @@
               "children": [
                 {"id": "it-brand", "kind": "component", "name": "BrandRow", "props": {}},
                 {"id": "it-sb-wslabel", "kind": "component", "name": "WorkspaceLabel", "props": {}},
-                {"id": "it-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {}},
+                {"id": "it-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {"name": "gax", "branch": "main"}},
                 {
                   "id": "it-sb-list",
                   "kind": "frame",
@@ -2723,7 +2723,7 @@
               "children": [
                 {"id": "completed-r-brand", "kind": "component", "name": "BrandRow", "props": {}},
                 {"id": "completed-r-sb-wslabel", "kind": "component", "name": "WorkspaceLabel", "props": {}},
-                {"id": "completed-r-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {}},
+                {"id": "completed-r-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {"name": "gax", "branch": "main"}},
                 {
                   "id": "completed-r-sb-list",
                   "kind": "frame",
@@ -2972,7 +2972,7 @@
               "children": [
                 {"id": "er-brand", "kind": "component", "name": "BrandRow", "props": {}},
                 {"id": "er-sb-wslabel", "kind": "component", "name": "WorkspaceLabel", "props": {}},
-                {"id": "er-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {}},
+                {"id": "er-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {"name": "gax", "branch": "main"}},
                 {
                   "id": "er-sb-list",
                   "kind": "frame",
@@ -3230,7 +3230,7 @@
               "children": [
                 {"id": "tool-unknown-er-brand", "kind": "component", "name": "BrandRow", "props": {}},
                 {"id": "tool-unknown-er-sb-wslabel", "kind": "component", "name": "WorkspaceLabel", "props": {}},
-                {"id": "tool-unknown-er-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {}},
+                {"id": "tool-unknown-er-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {"name": "gax", "branch": "main"}},
                 {
                   "id": "tool-unknown-er-sb-list",
                   "kind": "frame",
@@ -3549,7 +3549,7 @@
               "children": [
                 {"id": "model-unavailable-fr-brand", "kind": "component", "name": "BrandRow", "props": {}},
                 {"id": "model-unavailable-fr-sb-wslabel", "kind": "component", "name": "WorkspaceLabel", "props": {}},
-                {"id": "model-unavailable-fr-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {}},
+                {"id": "model-unavailable-fr-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {"name": "gax", "branch": "main"}},
                 {
                   "id": "model-unavailable-fr-sb-list",
                   "kind": "frame",
@@ -4270,7 +4270,7 @@
               "children": [
                 {"id": "t-brand", "kind": "component", "name": "BrandRow", "props": {}},
                 {"id": "t-sb-wslabel", "kind": "component", "name": "WorkspaceLabel", "props": {}},
-                {"id": "t-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {}},
+                {"id": "t-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {"name": "gax", "branch": "main"}},
                 {
                   "id": "t-sb-list",
                   "kind": "frame",
@@ -4561,7 +4561,7 @@
               "children": [
                 {"id": "rail-exited-t-brand", "kind": "component", "name": "BrandRow", "props": {}},
                 {"id": "rail-exited-t-sb-wslabel", "kind": "component", "name": "WorkspaceLabel", "props": {}},
-                {"id": "rail-exited-t-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {}},
+                {"id": "rail-exited-t-sb-wsrow", "kind": "component", "name": "WorkspaceRow", "props": {"name": "gax", "branch": "main"}},
                 {
                   "id": "rail-exited-t-sb-list",
                   "kind": "frame",

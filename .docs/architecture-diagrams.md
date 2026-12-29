@@ -1,6 +1,6 @@
-# gax 架构图 v2.2（精简核心）
+# gax 架构图 v2.3（精简核心）
 
-> 图形索引 · 2026-12-29（v2.2 同步 v4.2 / v2.2 修订）。依据 [架构设计 v4.2](architecture.md)、[Go 内核设计 v2.2](go-kernel.md) 与 [实现批次拆分 v2.2](batches.md) 整理，不新增行为裁决；与正文冲突时以架构正文为准。
+> 图形索引 · 2026-12-29（v2.3 同步 v4.3 / v2.3 修订）。依据 [架构设计 v4.3](architecture.md)、[Go 内核设计 v2.3](go-kernel.md) 与 [实现批次拆分 v2.3](batches.md) 整理，不新增行为裁决；与正文冲突时以架构正文为准。v2.3 只改 §1 依赖图：拆分 `internal/shell` 与 `internal/jobs` 节点，补 `agent → internal/tools → internal/shell`（见 go-kernel §8.2 G27）。
 
 ## 1. 分层、依赖与构建隔离
 
@@ -31,7 +31,8 @@ flowchart TB
         COMP["internal/compact<br/>最小压缩"]
         PROM["internal/prompt<br/>请求快照"]
         TOOLS["internal/tools<br/>内置工具与审批"]
-        SH["internal/shell · internal/jobs<br/>Agent Shell 与后台作业"]
+        SH["internal/shell<br/>Agent 持久 Shell"]
+        JOBS["internal/jobs<br/>后台 Shell 作业"]
         ST["internal/store<br/>JSONL / Meta / Blob 文件实现"]
         PROV["internal/providers<br/>Anthropic / OpenAI 兼容 / demo 适配器"]
     end
@@ -43,6 +44,7 @@ flowchart TB
     ROOT --> ST
     ROOT --> TOOLS
     ROOT --> SH
+    ROOT --> JOBS
     ROOT --> PROV
     ROOT -. 注入接口 .-> SES
 
@@ -50,10 +52,12 @@ flowchart TB
     COD --> AG
     COD --> HIST
     COD --> COMP
-    COD --> SH
+    COD --> JOBS
     AG --> PROM
     AG --> AI
     AG --> TOOL
+    AG --> TOOLS
+    TOOLS --> SH
     AI --> MOD
     HIST --> JRN
     COMP --> AI
@@ -67,7 +71,7 @@ flowchart TB
 
 - `Viva` 只出现在 `-tags desktop` 构建分支；默认构建 `go list -deps` 不含 Viva、`internal/ui` 与用户 PTY 视图。
 - 用户终端（`VIVA + TERM`）与 Agent Shell（`SH`）各自独立进程，互不读写对方屏幕或 stdin。
-- `agent` 不导入 `history`、`store`、`config`、`coding`，只通过端口函数与 `coding` 交接。
+- `agent` 不导入 `history`、`store`、`config`、`coding`，只通过端口函数与 `coding` 交接；`internal/tools`、`internal/shell`、`internal/jobs`、`internal/compact`、`internal/ai`、`internal/providers` 均由 `sdk` 构造并注入，`agent` 持注入的 `internal/tools` 实例（`bash` 工具经 `Registration.New(sessionID)` 取本会话 Shell，故依赖边是 `agent → internal/tools → internal/shell`），`coding` 持 `internal/jobs` 实例。
 - `history` 只经 `sdk/journal` 端口落盘、`ai` 只经 `sdk/model` 端口出网；`internal/store` 与 `internal/providers` 仅由 `sdk` 装配根构造并注入，内核包不直接依赖。
 - `internal/prompt` 是纯函数库（系统提示块组装、工具 Schema 投影、Skill 索引渲染），由 `agent` 在工作 goroutine 调用；`coding` 不依赖它。
 
