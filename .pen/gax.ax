@@ -7533,19 +7533,19 @@
                           "children": [
                             {"id": "sa-card-env-t-pad", "kind": "frame", "padding": [0, 0, "$space-12", 0], "children": [{"id": "sa-card-env-t", "kind": "text", "text": "运行环境", "fontSize": "$text-md", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$text-primary"}]},
                             {
-                              "id": "sa-r-viva",
+                              "id": "sa-r-kite",
                               "kind": "frame",
                               "gap": "$space-16",
                               "padding": ["$space-10", 0],
                               "width": "fill_container",
                               "alignItems": "center",
                               "children": [
-                                {"id": "sa-r-viva-l", "kind": "frame", "layout": "vertical", "gap": "$space-2", "width": "fill_container", "children": [
-                                  {"id": "sa-r-viva-l-t", "kind": "text", "text": "Viva", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
-                                  {"id": "sa-r-viva-l-d", "kind": "text", "text": "窗口与自绘界面。", "fontSize": "$text-xs", "fontWeight": "400", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
+                                {"id": "sa-r-kite-l", "kind": "frame", "layout": "vertical", "gap": "$space-2", "width": "fill_container", "children": [
+                                  {"id": "sa-r-kite-l-t", "kind": "text", "text": "Kite", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                                  {"id": "sa-r-kite-l-d", "kind": "text", "text": "原生窗口与自绘界面。", "fontSize": "$text-xs", "fontWeight": "400", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
                                 ]},
-                                {"id": "sa-r-viva-in", "kind": "frame", "gap": "$space-8", "padding": ["$space-6", "$space-10"], "width": 180, "height": 30, "alignItems": "center", "fill": "$bg-input", "cornerRadius": "$radius-control", "children": [
-                                  {"id": "sa-r-viva-in-v", "kind": "text", "text": "v0.7.1", "fontSize": "$text-md", "fontWeight": "400", "fontFamily": "$font-mono", "wrap": "nowrap", "fill": "$text-primary"}
+                                {"id": "sa-r-kite-in", "kind": "frame", "gap": "$space-8", "padding": ["$space-6", "$space-10"], "width": 180, "height": 30, "alignItems": "center", "fill": "$bg-input", "cornerRadius": "$radius-control", "children": [
+                                  {"id": "sa-r-kite-in-v", "kind": "text", "text": "v1.5.0-rc.1", "fontSize": "$text-md", "fontWeight": "400", "fontFamily": "$font-mono", "wrap": "nowrap", "fill": "$text-primary"}
                                 ]}
                               ]
                             },

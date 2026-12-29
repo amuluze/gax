@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 860" width="1000" height="860" role="img" aria-labelledby="gax-arch-title gax-arch-desc" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif">
   <title id="gax-arch-title">gax 总体架构与运行时所有权</title>
-  <desc id="gax-arch-desc">自上而下展示宿主层（Viva 桌面、Headless CLI、纯 Go 用户终端仿真）、公开 sdk 装配根与窄接口及四类扩展端口、单会话内核的协调者 C 与主 Loop L 及工具调度、由 sdk 注入的存储与模型端口实现和 Agent Shell，以及外部磁盘、网络与 OS 子进程边界；标注 C 不阻塞等盘、L 一次 Run 常驻、证据落盘与模型投影解耦、双 Shell 物理隔离与默认构建隔离。</desc>
+  <desc id="gax-arch-desc">自上而下展示宿主层（Kite 桌面、Headless CLI、纯 Go 用户终端仿真）、公开 sdk 装配根与窄接口及四类扩展端口、单会话内核的协调者 C 与主 Loop L 及工具调度、由 sdk 注入的存储与模型端口实现和 Agent Shell，以及外部磁盘、网络与 OS 子进程边界；标注 C 不阻塞等盘、L 一次 Run 常驻、证据落盘与模型投影解耦、双 Shell 物理隔离与默认构建隔离。</desc>
   <defs>
     <marker id="gax-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#315570"/>
@@ -15,7 +15,7 @@
   <rect x="0" y="0" width="1000" height="860" fill="#FFFFFF" data-node="false"/>
 
   <text x="24" y="32" font-size="20" font-weight="600" fill="#1F2933">gax 总体架构与运行时所有权</text>
-  <text x="24" y="54" font-size="12" fill="#52606D">依据架构 v4.5 / Go 内核 v2.5（设计基线，尚无实现代码） · sdk 是唯一装配根</text>
+  <text x="24" y="54" font-size="12" fill="#52606D">依据架构 v4.6 / Go 内核 v2.6（设计基线，尚无实现代码） · sdk 是唯一装配根</text>
 
   <g id="gax-legend" data-text-role="aux">
     <line x1="694" y1="28" x2="726" y2="28" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-arrow)"/>
@@ -31,7 +31,7 @@
   <text x="32" y="83" font-size="10.5" font-weight="600" fill="#52606D">宿主层</text>
 
   <rect id="host-gui" data-node="true" x="36" y="86" width="288" height="62" rx="6" fill="#FFFFFF" stroke="#8FA6BF" stroke-width="1.2"/>
-  <text x="48" y="110" font-size="14" font-weight="600" fill="#1F2933">Viva 桌面（internal/ui）</text>
+  <text x="48" y="110" font-size="14" font-weight="600" fill="#1F2933">Kite 桌面（internal/ui）</text>
   <text x="48" y="131" font-size="11.5" fill="#52606D">//go:build desktop · 快照+游标驱动</text>
 
   <rect id="host-cli" data-node="true" x="356" y="86" width="288" height="62" rx="6" fill="#FFFFFF" stroke="#8FA6BF" stroke-width="1.2"/>
@@ -40,7 +40,7 @@
 
   <rect id="host-term" data-node="true" x="676" y="86" width="288" height="62" rx="6" fill="#FFFFFF" stroke="#8FA6BF" stroke-width="1.2"/>
   <text x="688" y="110" font-size="14" font-weight="600" fill="#1F2933">internal/term 用户终端仿真</text>
-  <text x="688" y="131" font-size="11.5" fill="#52606D">供 desktop 下 ui 消费 · 不导入 Viva</text>
+  <text x="688" y="131" font-size="11.5" fill="#52606D">供 desktop 下 ui 消费 · 不导入 Kite</text>
 
   <!-- 公开 sdk 层 -->
   <rect x="20" y="172" width="960" height="102" rx="8" fill="#F5F7FA" stroke="#D6DEE8" data-node="false"/>
@@ -78,7 +78,7 @@
 
   <!-- 内核层 -->
   <rect x="20" y="292" width="960" height="232" rx="8" fill="#F5F7FA" stroke="#D6DEE8" data-node="false"/>
-  <text x="32" y="310" font-size="11.5" font-weight="600" fill="#52606D">会话内核 internal/（不依赖 Viva；ai / tools / shell / jobs / compact / providers 由 sdk 构造注入）</text>
+  <text x="32" y="310" font-size="11.5" font-weight="600" fill="#52606D">会话内核 internal/（不依赖 Kite；ai / tools / shell / jobs / compact / providers 由 sdk 构造注入）</text>
 
   <rect id="c-coord" data-node="true" x="36" y="322" width="270" height="110" rx="6" fill="#FFFFFF" stroke="#5B7FA6" stroke-width="1.5"/>
   <text x="48" y="344" font-size="14" font-weight="600" fill="#1F2933">协调者 C · internal/coding</text>
@@ -180,5 +180,5 @@
   <text x="841" y="678" font-size="10.5" fill="#315570">子进程管道</text>
 
   <text x="36" y="810" font-size="12" fill="#3E4C59">双终端隔离：用户终端为每工作区一个 login shell（creack/pty → internal/term 网格），停止 Agent Run 不杀用户终端。</text>
-  <text x="36" y="833" font-size="12" fill="#3E4C59">持久化与构建门禁：先 Sync 再以 CAS 写 state.json（leafID 权威）；默认构建 go list -deps 不含 Viva 与 internal/ui。</text>
+  <text x="36" y="833" font-size="12" fill="#3E4C59">持久化与构建门禁：先 Sync 再以 CAS 写 state.json（leafID 权威）；默认构建 go list -deps 不含 Kite 与 internal/ui。</text>
 </svg>

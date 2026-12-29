@@ -1,6 +1,6 @@
-# gax 架构图 v2.5（精简核心）
+# gax 架构图 v2.6（精简核心）
 
-> 图形索引 · 2026-12-29（v2.5 同步 v4.5 / v2.5 修订）。依据 [架构设计 v4.5](architecture.md)、[Go 内核设计 v2.5](go-kernel.md) 与 [实现批次拆分 v2.5](batches.md) 整理，不新增行为裁决；与正文冲突时以架构正文为准。v2.3 只改 §1 依赖图：拆分 `internal/shell` 与 `internal/jobs` 节点，补 `agent → internal/tools → internal/shell`（见 go-kernel §8.2 G27）。v2.4 同步 G32–G35 裁决至 §6：租约文件统一为 `history.lease`、崩溃补齐统一为 `toolResult(status=unknown, synthetic)`，并补充非阻塞 `Navigate` 与逻辑 `Revision` / `MetaCASRevision` 分离说明。v2.5 同步 G16 / G17 / G28 / G30 / G31 裁决（至此 G01–G35 全部 `fixed`、无 `open` 契约缺口）：§1 补 `internal/catalog` 节点与桌面入口拆分/隔离约束，§6 补会话模型与审批持久化恢复说明；跨层总览图见 [assets/architecture-overview.svg](assets/architecture-overview.svg)。
+> 图形索引 · 2026-12-29（v2.6 同步 v4.6 / v2.6 修订）。依据 [架构设计 v4.6](architecture.md)、[Go 内核设计 v2.6](go-kernel.md) 与 [实现批次拆分 v2.6](batches.md) 整理，不新增行为裁决；与正文冲突时以架构正文为准。v2.3 只改 §1 依赖图：拆分 `internal/shell` 与 `internal/jobs` 节点，补 `agent → internal/tools → internal/shell`（见 go-kernel §8.2 G27）。v2.4 同步 G32–G35 裁决至 §6：租约文件统一为 `history.lease`、崩溃补齐统一为 `toolResult(status=unknown, synthetic)`，并补充非阻塞 `Navigate` 与逻辑 `Revision` / `MetaCASRevision` 分离说明。v2.5 同步 G16 / G17 / G28 / G30 / G31 裁决（至此 G01–G35 全部 `fixed`、无 `open` 契约缺口）：§1 补 `internal/catalog` 节点与桌面入口拆分/隔离约束，§6 补会话模型与审批持久化恢复说明。v2.6 同步 G36：桌面框架由 Viva 替换为 Kite（`github.com/amuluze/kite` `v1.5.0-rc.1`，随 gax 协同迭代），§1 更新节点与入口/投递/门禁说明；跨层总览图见 [assets/architecture-overview.svg](assets/architecture-overview.svg)，深度架构图见 [assets/architecture-deep-dive.svg](assets/architecture-deep-dive.svg)。
 
 ## 1. 分层、依赖与构建隔离
 
@@ -9,7 +9,7 @@
 ```mermaid
 flowchart TB
     subgraph HOST["宿主入口"]
-        VIVA["cmd/gax -tags desktop<br/>internal/ui + Viva 窗口"]
+        KITE["cmd/gax -tags desktop<br/>internal/ui + Kite 窗口"]
         TERM["internal/term<br/>用户 PTY + 纯 Go 屏幕仿真"]
         CLI["cmd/gax 默认构建<br/>Headless CLI（print / chat）"]
     end
@@ -23,7 +23,7 @@ flowchart TB
         JRN["sdk/journal<br/>Store · MetaStore · BlobStore"]
     end
 
-    subgraph KER["internal/ 内核（不依赖 Viva）"]
+    subgraph KER["internal/ 内核（不依赖 Kite）"]
         COD["internal/coding<br/>会话协调者 C"]
         AG["internal/agent<br/>主 Loop L"]
         AI["internal/ai<br/>预算与退避"]
@@ -38,8 +38,8 @@ flowchart TB
         CAT["internal/catalog<br/>models.yml 目录与连接测试"]
     end
 
-    VIVA --> ROOT
-    VIVA --> TERM
+    KITE --> ROOT
+    KITE --> TERM
     CLI --> ROOT
     ROOT --> COD
     ROOT --> ST
@@ -72,13 +72,13 @@ flowchart TB
 
 约束：
 
-- `Viva` 只出现在 `-tags desktop` 构建分支；默认构建 `go list -deps` 不含 Viva、`internal/ui` 与用户 PTY 视图。
-- 用户终端（`VIVA + TERM`）与 Agent Shell（`SH`）各自独立进程，互不读写对方屏幕或 stdin。
+- `Kite` 只出现在 `-tags desktop` 构建分支；默认构建 `go list -deps` 不含 `github.com/amuluze/kite`、`internal/ui` 与用户 PTY 视图。
+- 用户终端（`KITE + TERM`）与 Agent Shell（`SH`）各自独立进程，互不读写对方屏幕或 stdin。
 - `agent` 不导入 `history`、`store`、`config`、`coding`，只通过端口函数与 `coding` 交接；`internal/tools`、`internal/shell`、`internal/jobs`、`internal/compact`、`internal/ai`、`internal/providers` 均由 `sdk` 构造并注入，`agent` 持注入的 `internal/tools` 实例（`bash` 工具经 `Registration.New(sessionID)` 取本会话 Shell，故依赖边是 `agent → internal/tools → internal/shell`），`coding` 持 `internal/jobs` 实例。
 - `history` 只经 `sdk/journal` 端口落盘、`ai` 只经 `sdk/model` 端口出网；`internal/store` 与 `internal/providers` 仅由 `sdk` 装配根构造并注入，内核包不直接依赖。
 - `internal/prompt` 是纯函数库（系统提示块组装、工具 Schema 投影、Skill 索引渲染），由 `agent` 在工作 goroutine 调用；`coding` 不依赖它。
-- 桌面入口与跨线程门禁（G17）：`cmd/gax/main.go` 与 `cli.go` 不带标签，`entry_headless.go`（`!desktop`）与 `desktop.go`（`desktop`）互斥提供 `entry`；`desktop.go` 的 `init` 锁主线程并调用 `app.RunApplication`，UI 更新只走 `Application.Delivery()`（`Post` 必查 false、`PostLatest` 仅传完整幂等快照），阻塞型 `Session`/`Catalog` 调用全部在 worker goroutine。`internal/ui` 无标签、只被 `desktop.go` 引用，CI 加跑 `viva vet ./internal/ui` 与桌面编译。
-- 双 Shell 边界（G16）：前台持久 bash 同一时刻只跑一条前台命令（独立控制 FD 的 `END` 帧判完成、不等管道 EOF）；超时转后台把原进程移交 `internal/jobs` 跑到退出回收，前台立即以最后同步 `cwd` 新起干净持久 bash（`export` 变量不迁移）；显式后台起独立一次性 bash。用户终端 `internal/term` 定稿为纯标准库源码移植 motty `internal/term`（本地 `KeyEvent` 类型，`internal/term` 与默认构建均不含 Viva）。
+- 桌面入口与跨线程门禁（G36，取代 G17 旧框架裁决）：`cmd/gax/main.go` 与 `cli.go` 不带标签，`entry_headless.go`（`!desktop`）与 `desktop.go`（`desktop`）互斥提供 `entry`；`desktop.go` 的 `init` 调 `runtime.LockOSThread()`，主线程依次调用 Kite `app.NewApp()` → `a.NewWindow(...)`（`view` 只执行一次，信号驱动绑定）→ `a.Run()`。跨线程 UI 更新统一走目标窗口 `w.Engine().Post`（禁用进程级 `ui.Post` 承载窗口状态），由 `internal/ui` 的 `uiDelivery` 门面提供每 slot 最多 1 个在途闭包的 `PostLatest` 合并与直通 `Post`（必查 `bool`：Kite 中 false 仅表示引擎已关闭）；`Signal.Set/Update` 只在窗口 UI 线程执行，所有阻塞型 `Session`/`Catalog` 调用在 worker goroutine。`internal/ui` 无标签、只 import `github.com/amuluze/kite/ui`、只被 `desktop.go` 引用；CI 加跑 K-VET `go run github.com/amuluze/kite/cmd/kite vet ./internal/ui`（Kite 协同迭代交付项）与 `CGO_ENABLED=0 go build -tags desktop`。
+- 双 Shell 边界（G16 / G36）：前台持久 bash 同一时刻只跑一条前台命令（独立控制 FD 的 `END` 帧判完成、不等管道 EOF）；超时转后台把原进程移交 `internal/jobs` 跑到退出回收，前台立即以最后同步 `cwd` 新起干净持久 bash（`export` 变量不迁移）；显式后台起独立一次性 bash。用户终端 `internal/term` 定稿为纯标准库源码移植 motty `internal/term`（本地 `KeyEvent` 类型，不 import Kite 或任何 GUI 框架，`internal/term` 与默认构建均不含 Kite）；Kite 侧键事件为 `ui.KeyEvent{Key, Text, Mods, Repeat}`，由 `internal/ui` 转换。终端网格绘制原语（K-CANVAS）与自定义焦点节点中文 IME 表面（K-IME）为 Kite 随 gax 协同迭代项，交付前对应终端真机项保持 `未执行`。
 
 ## 2. 进程内扩展端口与后期扩展挂点
 
