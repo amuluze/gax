@@ -1,12 +1,12 @@
-# gax 设计规范 v1.6（精简核心基线）
+# gax 设计规范 v1.8（精简核心基线）
 
 > **定位**：gax 桌面窗口的设计意图、token、布局、组件、状态、文案与验收口径。稿件为 `.pen/gax.ax`（设计即代码，ax 1.6），承载「长什么样」；本文件承载「为什么这样」「哪些不可变」。
 >
-> **裁决顺序**：[架构设计 v4.3](.docs/architecture.md) 行为契约 → [Go 内核设计 v2.3](.docs/go-kernel.md) 跨包交接契约 → 本文件 → `.pen/gax.ax` → 实现代码。Go 签名与行为契约冲突时记入 `go-kernel.md` §8.2 缺口表修订签名，不改行为迁就签名。
+> **裁决顺序**：[架构设计 v4.5](.docs/architecture.md) 行为契约 → [Go 内核设计 v2.5](.docs/go-kernel.md) 跨包交接契约 → 本文件 → `.pen/gax.ax` → 实现代码。Go 签名与行为契约冲突时记入 `go-kernel.md` §8.2 缺口表修订签名，不改行为迁就签名。
 >
 > **事实时态**：本文件写应然，不标「已实现」。稿件、实现与本文件的差异集中登记在项目缺口台账（§8.3），不反向改写本规范。
 >
-> **当前基线**：行为与内核基线为 2026-12-29 精简核心 v4.3 / v2.3；`.pen/gax.ax` 为 38 页稿（31 个图标名＝23 个已实例化 + 8 个只出现在 symbol 枚举契约里，见 §5.5），已于 2026-12-29 同步精简为单 Steer 输入通道、数据目录与快捷键文案（稿内 `state` 定位字段与组件 token 保留）。v4.1 / v2.1 修订补齐会话管理、草稿/暂存接口与扁平存储寻址，稿面无需改页；对应差异见 §8.3 TC-09–TC-14。v4.2 / v2.2 修订为契约勘误与补缺（投影过滤口径、`waiting` 期 Steer 唤醒、运行中作业结果归属、`demo` 接口类型、工具卡「已跳过」态），稿面同样无需改页；对应差异见 TC-16–TC-17。稿件已于 2026-12-29 完成 ax 1.6 闭集合规化（`icon.size`、`lineHeight {unit, value}`、overlay `scrim`、清除闭集外字段）并抽取 14 个 symbol（§5.6），38 页渲染与改稿前逐页一致。**v1.6（2026-12-29）改了两处 `.pen/gax.ax` 契约面**：`ToolCard.props.icon` 枚举追加 `file-pen` / `folder-open` / `text-search`（13 个实例、symbol body 与页面几何未变，TC-18）；`WorkspaceRow` 增 `name` / `branch` 文案位（15 个实例回填 `gax` / `main`，渲染不变，TC-20）。两处都属契约面扩展、无渲染影响；宿主没有画布校验器，未做渲染校验。剩余未单独画出的扩展交互与真机验收差异见 §8.3。批次顺序与范围见 [实现批次拆分](.docs/batches.md)。
+> **当前基线**：行为与内核基线为 2026-12-29 精简核心 v4.5 / v2.5；`.pen/gax.ax` 为 38 页稿（31 个图标名＝23 个已实例化 + 8 个只出现在 symbol 枚举契约里，见 §5.5），已于 2026-12-29 同步精简为单 Steer 输入通道、数据目录与快捷键文案（稿内 `state` 定位字段与组件 token 保留）。v4.1 / v2.1 修订补齐会话管理、草稿/暂存接口与扁平存储寻址，稿面无需改页；对应差异见 §8.3 TC-09–TC-14。v4.2 / v2.2 修订为契约勘误与补缺（投影过滤口径、`waiting` 期 Steer 唤醒、运行中作业结果归属、`demo` 接口类型、工具卡「已跳过」态），稿面同样无需改页；对应差异见 TC-16–TC-17。稿件已于 2026-12-29 完成 ax 1.6 闭集合规化（`icon.size`、`lineHeight {unit, value}`、overlay `scrim`、清除闭集外字段）并抽取 14 个 symbol（§5.6），38 页渲染与改稿前逐页一致。**v1.6（2026-12-29）改了两处 `.pen/gax.ax` 契约面**：`ToolCard.props.icon` 枚举追加 `file-pen` / `folder-open` / `text-search`（13 个实例、symbol body 与页面几何未变，TC-18）；`WorkspaceRow` 增 `name` / `branch` 文案位（15 个实例回填 `gax` / `main`，渲染不变，TC-20）。两处都属契约面扩展、无渲染影响；宿主没有画布校验器，未做渲染校验。**v1.7（2026-12-29）**只同步行为/内核基线引用至 v4.4 / v2.4（G32–G35 后端契约勘误：非阻塞 `Navigate`、逻辑 `Revision` 与 `MetaCASRevision` 分离、崩溃补齐统一为 `unknown` 与工具卡「已取消只用于已确认取消」口径一致、`history.lease` 命名）并在 §5.3 补 `Navigate` 落盘期间的界面约束；`.pen/gax.ax` 无需改页。**v1.8（2026-12-29）**同步 v4.5 / v2.5 裁决（G16 / G17 / G28 / G30 / G31 全部 `fixed`，G01–G35 无 `open` 契约缺口）：`model.Catalog` 目录端口与最小隔离连接测试、会话选择持久化恢复、Viva `Delivery` 主线程投递与持久 Shell 转后台移交规则定稿；VT 引擎定稿源码移植 motty `internal/term`（固定 commit、纯标准库解耦，上游 55 个测试文件在本机预验证全过），关于页 motty 致谢保留不改，TC-19 关闭为 `fixed`；不改动界面规格正文与 `.pen/gax.ax` 稿页。剩余未单独画出的扩展交互与真机验收差异见 §8.3。批次顺序与范围见 [实现批次拆分](.docs/batches.md)。
 
 ## 0. 阅读导航
 
@@ -39,9 +39,9 @@
 |------|----------|--------|
 | `.pen/gax.ax` | 版式、间距、色值字面量、文案原文、组件几何、页面状态字段 | 意图解释、状态机、失败语义 |
 | 本文件 | 设计意图、token 登记与治理、布局 / 组件 / 状态规格、文案、无障碍、验收口径 | 领域判定、实现状态 |
-| `.docs/architecture.md` v4.3 | 精简核心行为契约：会话与双 Shell、精简输入通道、会话树、最小压缩、审批、进程内扩展端口与失败判定 | 呈现 |
-| [Go 内核设计](.docs/go-kernel.md) v2.3 | Go 公开类型与签名、包边界、goroutine 所有权与汇合协议、JSONL 格式与验证项 | 视觉与交互呈现 |
-| [实现批次拆分](.docs/batches.md) v2.3 | 3 批次顺序与范围：批次 1 为内核/持久化/双 Shell 后端/CLI，批次 2 为 Viva 桌面会话与终端宿主，批次 3 为按需扩展适配器 | 行为裁决 |
+| `.docs/architecture.md` v4.5 | 精简核心行为契约：会话与双 Shell、精简输入通道、会话树、最小压缩、审批、进程内扩展端口与失败判定 | 呈现 |
+| [Go 内核设计](.docs/go-kernel.md) v2.5 | Go 公开类型与签名、包边界、goroutine 所有权与汇合协议、JSONL 格式与验证项 | 视觉与交互呈现 |
+| [实现批次拆分](.docs/batches.md) v2.5 | 3 批次顺序与范围：批次 1 为内核/持久化/双 Shell 后端/CLI，批次 2 为 Viva 桌面会话与终端宿主，批次 3 为按需扩展适配器 | 行为裁决 |
 | 实现代码与测试 | 是否已实现 | 规范来源 |
 | 项目缺口台账 | 稿件、实现与本文件的差异及处置 | 规范正文 |
 
@@ -418,14 +418,14 @@ gax 是以 Go 实现、以 Viva 原生窗口为主入口的桌面 Coding Agent�
 
 **错误卡**：`bg-card` r8，内边距 8 / 12，纵向 gap 8。头行 `circle-x` 13 `diff-red` +「运行失败」`text-sm`/600 + 弹性 + 可用时的次级按钮「继续请求」；下一行 `font-mono` `text-xs` `text-secondary` 按列宽换行。按真实尝试展示错误与退避状态（精简核心无自动模型回退）。正在退避重试不是最终失败。会话确认可以安全续接时才提供「继续请求」，不重做已完成工具。
 
-**组合状态**：以架构 v4.3 §3–5 的身份、Steer 投递与运行事实为准。活动任务、后台 Shell 命令、Steer 待发、草稿、模型与最近结果可并存。停止与成功竞争按实际终态展示，旧 Run 已结束时不能停下一个新 Run。
+**组合状态**：以架构 v4.5 §3–5 的身份、Steer 投递与运行事实为准。活动任务、后台 Shell 命令、Steer 待发、草稿、模型与最近结果可并存。停止与成功竞争按实际终态展示，旧 Run 已结束时不能停下一个新 Run。
 
 **三态与归档**：
 
 - 空：会话工作区 = 新会话页（`pg-new`）；工作区下的会话列表为空时显示「还没有会话」（`text-xs`/500 `text-secondary`）+「发送第一条任务后会出现在这里。」（`text-xs` `text-tertiary`，定宽 200，gap 2，外层 padding 10/10/0/10、gap 6），不再重复入口行——入口是工作区行的 `message-square-plus` 与中央输入窗口（`pg-first-run`）。
 - 加载：见上表（`pg-loading`、`pg-load-failed`）。
 - 错误：见错误卡（`pg-failed`）与 §5.4 模型读取失败（`pg-settings-model-error`）。
-- 切换标签只切换观察对象，多会话各自可以有活动 Run。关闭活动标签区分「在后台保留运行」与「停止并释放」。归档前结束相关运行并保留历史与草稿；恢复、启动不自动发送暂存项。彻底删除仅限未被占用的归档会话，须确认（§5.4）。会话树操作区分「从这里继续（`Navigate`，同会话切叶并恢复用户消息为草稿）」「在新会话分支（`Branch`）」「分叉副本（`Fork`）」，均通过会话菜单或命令面板的节点选择入口执行（有活动 Run 时须先停止），都不自动回滚工作区文件。
+- 切换标签只切换观察对象，多会话各自可以有活动 Run。关闭活动标签区分「在后台保留运行」与「停止并释放」。归档前结束相关运行并保留历史与草稿；恢复、启动不自动发送暂存项。彻底删除仅限未被占用的归档会话，须确认（§5.4）。会话树操作区分「从这里继续（`Navigate`，同会话切叶并恢复用户消息为草稿）」「在新会话分支（`Branch`）」「分叉副本（`Fork`）」，均通过会话菜单或命令面板的节点选择入口执行（有活动 Run 时须先停止），都不自动回滚工作区文件。`Navigate` 在选叶落盘完成后才返回并应用新草稿：在途期间界面禁用重复树操作入口、不提前伪造切叶完成；收到 `Rejected(nav_in_progress)` 时提示「正在保存切点位置」并允许稍后重试，`SaveDraft` 遇 `ErrBusy` 保留本地草稿并防抖重试；落盘失败保留原选叶与原输入框草稿并显示原因，不伪造已切换分支。
 
 #### 终端 rail（`pg-rail` / `pg-rail-exited` / `pg-narrow`）
 
@@ -813,7 +813,7 @@ gax 是以 Go 实现、以 Viva 原生窗口为主入口的桌面 Coding Agent�
 
 ### 8.3 设计缺口台账
 
-以下为对照架构 v4.3（精简核心基线）与 Go 内核设计 v2.3 的已知差异。`.pen/gax.ax` 已于 2026-12-29 同步单 Steer 输入通道、数据目录与快捷键文案；仓库尚无实现代码。§5.1 是稿件索引，不计作行为或视觉验收证据。
+以下为对照架构 v4.5（精简核心基线）与 Go 内核设计 v2.5 的已知差异。`.pen/gax.ax` 已于 2026-12-29 同步单 Steer 输入通道、数据目录与快捷键文案；仓库尚无实现代码。§5.1 是稿件索引，不计作行为或视觉验收证据。v4.4 / v2.4（G32–G35）与 v4.5 / v2.5（G16 / G17 / G28 / G30 / G31）均为后端契约勘误与已定稿端口，不产生新稿页差异；G28 定稿 VT 引擎为 motty，TC-19 随之关闭。
 
 状态枚举沿用四态口径：`open`（已确认差异，尚未处理）/ `decided`（已裁决处理方案，待执行）/ `fixed`（附改稿证据关闭稿/规范差异）/ `wontfix`（裁决不处理并说明原因）。注意：**本表 `fixed` 仅表示稿与规范文案/结构差异已消除**，不代表真机截图验收或行为测试已通过；真机与行为验收仍按 §8.2 与架构 §9.2 单独以 `未执行 / 通过 / 失败 / 不可验证` 记录（当前均未执行）。
 
@@ -838,7 +838,7 @@ gax 是以 Go 实现、以 Viva 原生窗口为主入口的桌面 Coding Agent�
 | TC-17 | 稿件格式合规：ax 1.6 闭集外的字段与写法（20 个弹层页遮罩、77 处 `lineHeight`、477 个 icon、637 个 frame `name`、59 处 `textGrowth`、32 处 text `padding`、295 处叶节点 `children`） | `ax-format` 写稿规则：未知字段一律报错；整页遮罩用 overlay 的 `scrim: {fill}`；`lineHeight` 写 `{unit:'multiplier', value}`；icon 尺寸用 `size`；`fontWeight` 用数值 | 已改稿（2026-12-29）：遮罩改为 `overlay{anchor: center, scrim: {fill: $scrim}}`；`lineHeight` 改为 multiplier 对象；icon `width/height` 改 `size`；`fontWeight` `normal` 改 `400`；删除 frame `name`、`textGrowth` 与叶节点 `children`；text `padding` 改为包装 frame（设置导航分组标签 4 / 10、卡标题下内边距 12 此前被渲染器忽略，现已生效）；chip / 按钮 / 下拉 / 键帽 / 状态条文本补 `nowrap`，选中会话行标题补定宽 `clip`（§5.2）。Tern AX 预览插件校验器由 1394 条警告降为 0，渲染诊断 0；严格宿主 `design_query` scan 未执行 | fixed（稿已改，真机未验） |
 
 | TC-18 | 工具卡 symbol 覆盖：`ToolCard`（§5.6）与 §5.3 工具图标映射 | 六个内置工具与七种工具卡状态都能用 symbol 表达，或明确长期用原语 | **已执行（2026-12-29）**：`ToolCard.props.icon` 枚举扩到 `file-search` / `square-terminal` / `file-pen` / `folder-open` / `text-search`，`text-search` 已登记 §5.5 词表；13 个实例、symbol body 与全部页面几何未变（契约面扩展，无渲染影响），宿主无画布校验器故未做渲染校验。**未执行**：`status` 枚举与 diff 文案位——ax 1.6 规定颜色与尺寸不参数化（`status` 无法驱动 chip 配色，状态变体须独立 symbol）且参数全必填（diff 文案位会迫使 `read` / `bash` 卡传空串、产生空白 text 节点），单 symbol 内无法表达。处置：在画布环境补 `ToolCardDiff`（完成 + `+N -N`）与按状态拆分的 symbol，或裁决非「完成」态长期保留原语（现状 17 张） | decided |
-| TC-19 | 关于页致谢：`pg-settings-about`「终端引擎 internal/term 移植自 motty」 | 致谢与 `THIRD_PARTY_NOTICES` 只写已定稿的第三方来源 | 架构 §6.5 与内核 G17 的 VT 引擎选型仍待 spike 裁决（优先 motty，不可用时改选其他成熟库），稿面已按 motty 署名。处置：G17 定稿为 motty 时无需改稿；改选其他库时按 §8.1 改关于页致谢并同步 LICENSE / NOTICE，裁决前实现不得据现稿写 `THIRD_PARTY_NOTICES` | decided |
+| TC-19 | 关于页致谢：`pg-settings-about`「终端引擎 internal/term 移植自 motty」 | 致谢与 `THIRD_PARTY_NOTICES` 只写已定稿的第三方来源 | G17 / G28 已定稿 VT 引擎为源码移植 `t8y2/motty` `internal/term`（Apache-2.0，固定 commit `e9d9521e788975a5b9b8efe755b2b03e24f5e8bc`，本地 `KeyEvent` 与内部 `find` 去 Viva 耦合，本机纯标准库移植上游 55 个测试文件全过）；稿面与 §5.4/§6.4 致谢文案无需改动。批次 2 实现移植时须落 `third_party/motty/LICENSE`（Apache-2.0 全文）与根 `THIRD_PARTY_NOTICES`（含上游 URL、commit SHA、`Copyright 2026 Motty contributors` 及适用的 Motty NOTICE 行；未移植组件的 NOTICE 条目不带入） | fixed（稿与规范已定稿一致；LICENSE/NOTICES 文件落盘与真机验收待实现） |
 | TC-20 | 工作区行 symbol：`WorkspaceRow`（§5.6）与 §5.2「多个工作区纵向连续排列」 | 工作区名称与分支属数据，可由 symbol 参数化 | 原 `WorkspaceRow` 无参数、body 写死 `gax` / `main`，多工作区页面无法用它表达。已执行（2026-12-29）：增 `name` / `branch` 两个 `string` 文案位（body 改 `{$param}`），15 个实例回填 `gax` / `main`，渲染不变；无画布校验器，未做渲染校验 | fixed（稿已改，真机未验） |
 | TC-21 | 状态条变体：`StatusBar`（§5.6）与 `pg-failed` / `pg-tool-unknown` | 失败摘要与核实摘要都在状态条呈现 | 稿内常态 16 页走 `StatusBar`（仅 `path` 参数 + 固定版本），`pg-failed`（`diff-red`「运行失败：529 overloaded」）与 `pg-tool-unknown`（`warn`「执行结果待核实：internal/canvas/render.go」）是逐实例原语；后者此前未写进 §3.3 / §5.3 / §5.5。已补规范（§3.3、§5.3 状态条段、§5.5 状态条行）；稿面不新增 symbol——ax 1.6 参数全必填下单个 `StatusBar` 加 note 位会让 16 个常态实例传空串、产生空白 text 节点。处置：画布环境可补 `StatusBarNote` 变体 symbol 替换两页原语，或维持原语 | decided |
 

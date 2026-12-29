@@ -1,6 +1,6 @@
-# gax 架构图 v2.3（精简核心）
+# gax 架构图 v2.5（精简核心）
 
-> 图形索引 · 2026-12-29（v2.3 同步 v4.3 / v2.3 修订）。依据 [架构设计 v4.3](architecture.md)、[Go 内核设计 v2.3](go-kernel.md) 与 [实现批次拆分 v2.3](batches.md) 整理，不新增行为裁决；与正文冲突时以架构正文为准。v2.3 只改 §1 依赖图：拆分 `internal/shell` 与 `internal/jobs` 节点，补 `agent → internal/tools → internal/shell`（见 go-kernel §8.2 G27）。
+> 图形索引 · 2026-12-29（v2.5 同步 v4.5 / v2.5 修订）。依据 [架构设计 v4.5](architecture.md)、[Go 内核设计 v2.5](go-kernel.md) 与 [实现批次拆分 v2.5](batches.md) 整理，不新增行为裁决；与正文冲突时以架构正文为准。v2.3 只改 §1 依赖图：拆分 `internal/shell` 与 `internal/jobs` 节点，补 `agent → internal/tools → internal/shell`（见 go-kernel §8.2 G27）。v2.4 同步 G32–G35 裁决至 §6：租约文件统一为 `history.lease`、崩溃补齐统一为 `toolResult(status=unknown, synthetic)`，并补充非阻塞 `Navigate` 与逻辑 `Revision` / `MetaCASRevision` 分离说明。v2.5 同步 G16 / G17 / G28 / G30 / G31 裁决（至此 G01–G35 全部 `fixed`、无 `open` 契约缺口）：§1 补 `internal/catalog` 节点与桌面入口拆分/隔离约束，§6 补会话模型与审批持久化恢复说明；跨层总览图见 [assets/architecture-overview.svg](assets/architecture-overview.svg)。
 
 ## 1. 分层、依赖与构建隔离
 
@@ -35,6 +35,7 @@ flowchart TB
         JOBS["internal/jobs<br/>后台 Shell 作业"]
         ST["internal/store<br/>JSONL / Meta / Blob 文件实现"]
         PROV["internal/providers<br/>Anthropic / OpenAI 兼容 / demo 适配器"]
+        CAT["internal/catalog<br/>models.yml 目录与连接测试"]
     end
 
     VIVA --> ROOT
@@ -46,6 +47,8 @@ flowchart TB
     ROOT --> SH
     ROOT --> JOBS
     ROOT --> PROV
+    ROOT --> CAT
+    CAT --> MOD
     ROOT -. 注入接口 .-> SES
 
     COD -. 实现 .-> SES
@@ -74,6 +77,8 @@ flowchart TB
 - `agent` 不导入 `history`、`store`、`config`、`coding`，只通过端口函数与 `coding` 交接；`internal/tools`、`internal/shell`、`internal/jobs`、`internal/compact`、`internal/ai`、`internal/providers` 均由 `sdk` 构造并注入，`agent` 持注入的 `internal/tools` 实例（`bash` 工具经 `Registration.New(sessionID)` 取本会话 Shell，故依赖边是 `agent → internal/tools → internal/shell`），`coding` 持 `internal/jobs` 实例。
 - `history` 只经 `sdk/journal` 端口落盘、`ai` 只经 `sdk/model` 端口出网；`internal/store` 与 `internal/providers` 仅由 `sdk` 装配根构造并注入，内核包不直接依赖。
 - `internal/prompt` 是纯函数库（系统提示块组装、工具 Schema 投影、Skill 索引渲染），由 `agent` 在工作 goroutine 调用；`coding` 不依赖它。
+- 桌面入口与跨线程门禁（G17）：`cmd/gax/main.go` 与 `cli.go` 不带标签，`entry_headless.go`（`!desktop`）与 `desktop.go`（`desktop`）互斥提供 `entry`；`desktop.go` 的 `init` 锁主线程并调用 `app.RunApplication`，UI 更新只走 `Application.Delivery()`（`Post` 必查 false、`PostLatest` 仅传完整幂等快照），阻塞型 `Session`/`Catalog` 调用全部在 worker goroutine。`internal/ui` 无标签、只被 `desktop.go` 引用，CI 加跑 `viva vet ./internal/ui` 与桌面编译。
+- 双 Shell 边界（G16）：前台持久 bash 同一时刻只跑一条前台命令（独立控制 FD 的 `END` 帧判完成、不等管道 EOF）；超时转后台把原进程移交 `internal/jobs` 跑到退出回收，前台立即以最后同步 `cwd` 新起干净持久 bash（`export` 变量不迁移）；显式后台起独立一次性 bash。用户终端 `internal/term` 定稿为纯标准库源码移植 motty `internal/term`（本地 `KeyEvent` 类型，`internal/term` 与默认构建均不含 Viva）。
 
 ## 2. 进程内扩展端口与后期扩展挂点
 
@@ -189,7 +194,7 @@ flowchart LR
 
 ```mermaid
 flowchart TB
-    C["协调者 C<br/>Revision · Seq · 内存叶"] -->|"有序写队列（8MiB 背压暂停新副作用，不堵控制）"| W["日志串行写者 W<br/>独占 fd / Offset / .lease 文件锁"]
+    C["协调者 C<br/>Revision · Seq · 内存叶"] -->|"有序写队列（8MiB 背压暂停新副作用，不堵控制）"| W["日志串行写者 W<br/>独占 fd / Offset / history.lease 文件锁"]
     W --> S["journal.Store<br/>history.jsonl<br/>Append vs Sync 分离 · Replace 换 Generation"]
     C -->|"确认对应位置 Sync 后 CAS 写元数据"| M["journal.MetaStore<br/>state.json：leafID（权威）+ position · 归档 · 草稿 · 暂存 · cwd/title/entryCount/createdAt"]
     T["工具/附件生产者"] -->|"先发布内容（SHA-256 临时文件+rename）"| B["journal.BlobStore<br/>blobs/<sha256> 不可变对象"]
@@ -199,10 +204,12 @@ flowchart TB
     M --> R
     R --> R1["1. 校验 Header/父链/重复 ID/完整行末，保留损坏原件，只读预览到最后可验证点"]
     R --> R2["2. 以 state.json 的 leafID 为权威恢复选叶（空根特判），position 只界定已验证前缀；失效才回退重演 advance=true 并提示"]
-    R --> R3["3. 仅可写 Acquire 且确认独占租约后：脏尾先备份 history.corrupt-<ts>.jsonl 并截断到最后一个完整 LF，再单次 Replace 原子补齐缺失 toolResult(synthetic)<br/>新 Generation + 新选叶位置同文件生效 → 第二次打开不重复补写"]
+    R --> R3["3. 仅可写 Acquire 且确认独占租约后：脏尾先备份 history.corrupt-<ts>.jsonl 并截断到最后一个完整 LF，再单次 Replace 原子补齐缺失 toolResult(status=unknown, synthetic)<br/>新 Generation + 新选叶位置同文件生效 → 已持久化 toolResult 含 synthetic 均计入配对，第二次打开不重复补写"]
 ```
 
 - 精简核心不使用 SQLite 作为会话存储、选叶或归档前置；会话列表通过 `MetaStore.ListMeta` 读取 `state.json` 元数据。
-- 水位 `Synced ≤ Written ≤ Revision` 是逻辑修订号账本，与 `journal.Position.Offset` 字节偏移分开维护。
-- 会话目录扁平化为 `~/.gax/sessions/<session-id>/`（无工作区维度），`Meta.CWD` 记录工作区；`BlobStore` 按会话隔离，删除会话即删除其 `blobs/`，无需引用计数回收。
-- 修复前若尾部有截断脏行，先复制为 `history.corrupt-<ts>.jsonl` 留证并截断到最后一个已验证完整 LF 偏移；只读预览不动原文件。
+- 水位 `Synced ≤ Written ≤ Revision` 是逻辑修订号账本，与 `journal.Position.Offset` 字节偏移分开维护：逻辑 `Revision` 只对进入写队列的日志条目（含 `advance=false` 旁路）连续编号，纯 `Navigate` 切叶只增 `pathEpoch` 与事件 `Seq`、不改 `Revision`；`state.json` 的 `metaRevision`（`Meta.MetaCASRevision`）只是元数据自身 CAS 修订，与逻辑 `Revision` 无关。
+- `Navigate` 的 `SaveMeta` 与所有 `state.json` 写由存储执行器按会话单飞异步执行，C 下发后立即返回信箱循环；完成回执 `metaSaved` 走 C 优先控制槽提交内存叶（C 不等 fsync / 不等回执）。`pendingNav` 期间新 Run `Submit` 回执 `Rejected(nav_in_progress)`，并发 `Navigate` / `SaveDraft` 返回 `Busy`；`Close` 终态 `state.json` 排在单飞队列末尾防迟到覆盖。
+- 会话目录扁平化为 `~/.gax/sessions/<session-id>/`（无工作区维度），租约锁文件固定为 `history.lease`（不随 `history.jsonl` rename）；`Meta.CWD` 记录工作区；`BlobStore` 按会话隔离，删除会话即删除其整个会话目录（含 `blobs/` 与 `history.lease`），无需引用计数回收。
+- 修复前若尾部有截断脏行，先复制为 `history.corrupt-<ts>.jsonl` 留证并截断到最后一个已验证完整 LF 偏移；只读预览不动原文件（只生成内存虚拟 `unknown` 展示配对）。崩溃重开未配对缺失项一律补 `status=unknown, synthetic=true`（不合成 `canceled/denied`，`exec_start` 旁路仅作诊断、不参与恢复判定；运行期已持久化的真实 `canceled` 等结果原样保留）。
+- 会话模型与审批恢复（G31）：`state.json` 持久化 `modelProvider / modelId / thinkingLevel / thinkingBudgetTokens / approvalMode`（对应 `Meta` 同名字段），随单飞 `SaveMeta` 同一 CAS 写入；模型恢复优先级为 `OpenOptions.Model` > `Meta` > `Catalog` 全局默认，审批受项目配置只收紧上限约束。`SetModel/SetThinking/SetApprovalMode` 在落盘回执提交点生效（C 不等盘），`Navigate` 不改选择，`Branch`/`Fork` 复制选择；`meta_change` 固定 `advance=false` 旁路，只作展示不作恢复来源。所选模型停用/删除后会话照常打开查看历史，下次模型请求明确提示改选、不静默换模型。

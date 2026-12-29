@@ -1,4 +1,8 @@
-# gax 架构设计 v4.3（精简核心基线）
+# gax 架构设计 v4.5（精简核心基线）
+>
+> **v4.5 修订（2026-12-29）**：按内核缺口表 G16 / G17 / G28 / G30 / G31 裁决闭合全部剩余 `open` 项——**G01–G35 至此全部 `fixed`，当前无 `open` 契约缺口**。①§6.4 Agent 持久 bash 定死「非交互管道 + 独立控制 FD 随机 token `END` 帧完成判定（不等 EOF）」；超时转后台移交原进程给 `jobs` 跑到退出回收、前台立即按最后同步 `cwd` 新起干净持久 bash（环境变量/别名不迁移并如实说明），显式后台起独立一次性 bash；终止/Abort 杀进程组不重发。②§8.1 落地 Viva v0.7.1 主线程与 `Delivery` 跨线程投递契约（`Post` 查 false、`PostLatest` 仅完整幂等快照、阻塞调用全在 worker）；入口拆为 `main.go`/`cli.go`（无标签）与 `entry_headless.go`/`desktop.go` 互斥标签文件，`internal/ui` 无标签只由 `desktop.go` 引用。③§6.5 VT 引擎定稿源码移植 `t8y2/motty` `internal/term`（固定 commit `e9d9521e788975a5b9b8efe755b2b03e24f5e8bc`，Apache-2.0），本地 `KeyEvent` 类型与内部 `find` 实现去除 Viva 耦合，关于页 motty 致谢保留不改。④§7.1 新增 `model.Catalog` 目录端口（`Runtime.Providers()`）：CRUD/全局默认/影响预查/最小隔离连接测试、CAS + 文件指纹冲突、损坏拒绝写不覆盖。⑤§3.1 / §4.1 / §4.2 会话模型/Thinking/审批选择随 `Meta` 单飞 `SaveMeta` 持久化并明确恢复优先级与生效点；`meta_change` 固定 `advance=false`；`Navigate` 不改选择，`Branch`/`Fork` 复制选择。配套 K04 / K08 / K10 与本文 S8 / S10 / S12 更新。逐项裁决见 [Go 内核设计](go-kernel.md) §8.2。契约缺口关闭不代表实现测试或真机验收已执行：实现行为证据仍按 K01–K10、S1–S12 与 §8.3 批次验收记录。
+>
+> **v4.4 修订（2026-12-29）**：按内核缺口表 G32–G35 裁决同步闭合 4 处契约缺陷：§3.5 / §4.1 `Navigate` 改为非阻塞两阶段 `SaveMeta`（C 不阻塞等盘，`pendingNav` 期间冲突入口按 `nav_in_progress` / `Busy` 拒绝，调用方超时后仍保持内存与 `state.json` 一致）；§4.1 / §4.2 分离逻辑 `Revision`（仅对入写队列的日志条目连续编号，纯 `Navigate` 只增 `pathEpoch` 不改 `Revision`）与 `Meta.MetaCASRevision`（`state.json` 落盘 `metaRevision`）；§4.3 / §4.4 崩溃重开未配对 `Call` 统一补 `status=unknown, synthetic=true`（与 `DESIGN.md`「已取消只用于已确认取消」对齐，删除无持久证据的审批/`exec_start` 细分与未定义的 `state.json` 中断标记字段，明确已持久化结果含 `synthetic` 参与配对排除以保证二次打开幂等）；§4.2 租约锁文件统一为 `history.lease`。K03 / K06 与本文 S4 / S7 同步加断言。逐项裁决见 [Go 内核设计](go-kernel.md) §8.2（G32–G35）；其余 open 缺口仍为 G16、G17、G28、G30、G31。
 >
 > **v4.3 修订（2026-12-29）**：§2.1 分层图把 `agent → internal/shell` 改为 `internal/tools → internal/shell`（`bash` 工具经 `Registration.New(sessionID)` 取本会话 Shell，`tool.Invocation` 不带 Shell 句柄，`agent` 无需直接依赖 Shell），并写明 `internal/tools / shell / jobs / compact / ai / providers` 由 `sdk` 构造注入；§3.1 宿主窄接口补 `PutAttachment / OpenAttachment`；§6.1 / §6.2 补 `Registration` 的 `Approval.NeedsConfirm` 与 `Concurrency.Limit` 及其裁决位置；§4.2 标注 `state.json` 的 `leafID` 即内核 `Meta.Leaf` 的落盘字段名；按 G23 裁决落地后台作业事件（`jobs` 事件与 `Snapshot.Jobs`），§3.1 / §4.1 / §6.4 / §9.2 同步。逐项裁决见 [Go 内核设计](go-kernel.md) §8.2（G23、G24、G26、G27、G29）；另登记 G30 / G31 为 open。
 >
@@ -62,15 +66,17 @@ flowchart TB
     AI --> MP[sdk/model Provider 端口]
     SDK --> ST[internal/store JSONL / 元数据 / Blob 文件实现]
     SDK --> PV[internal/providers Anthropic / OpenAI 兼容 / demo 适配器]
+    SDK --> CAT[internal/catalog 模型目录实现]
+    CAT --> MP
     GUI --> TM[internal/term 用户 PTY 与屏幕仿真]
     EXTAPI -. 进程内注册 .-> SDK
 ```
 
 依赖方向：`host（cli / desktop）→ sdk → internal/coding → internal/agent → internal/ai`；`history` 可保存带类型的消息与工具结果，`agent` 不依赖 `history`、`store`、`config` 或具体厂商。`internal/prompt` 是纯函数库（系统提示块组装、工具 Schema 投影、Skill 索引渲染），由 `agent` 在工作 goroutine 调用，`coding` 不依赖它。`sdk` 是唯一装配根，直接构造具体实现并通过端口注入内核，不使用服务定位器或全局「当前会话」。`internal/history` 只经 `sdk/journal` 端口落盘，`internal/ai` 只经 `sdk/model` 端口出网；`internal/store`（文件实现）与 `internal/providers`（协议适配器）仅由 `sdk` 构造并注入，内核包不直接依赖（包边界以 `go-kernel.md` §1 为准）。
 
-**装配与持有**：`internal/tools`、`internal/shell`、`internal/jobs`、`internal/compact`、`internal/ai` 与 `internal/providers` 都由 `sdk` 构造并按会话注入；`agent` 持注入的 `internal/tools` 实例驱动工具批次，不自行构造 Shell 进程——`bash` 工具经 `Registration.New(sessionID)` 取得本会话 Agent Shell（`tool.Invocation` 不携带 Shell 句柄），因此依赖边是 `agent → internal/tools → internal/shell`；`coding` 持 `internal/jobs` 实例并接收作业信箱。包边界以 `go-kernel.md` §1 的内部包表为准。
+**装配与持有**：`internal/tools`、`internal/shell`、`internal/jobs`、`internal/compact`、`internal/ai` 与 `internal/providers` 都由 `sdk` 构造并按会话注入；`agent` 持注入的 `internal/tools` 实例驱动工具批次，不自行构造 Shell 进程——`bash` 工具经 `Registration.New(sessionID)` 取得本会话 Agent Shell（`tool.Invocation` 不携带 Shell 句柄），因此依赖边是 `agent → internal/tools → internal/shell`；`coding` 持 `internal/jobs` 实例并接收作业信箱。模型目录实现 `internal/catalog` 同样由 `sdk` 构造并暴露为 `model.Catalog`（§7.1）。包边界以 `go-kernel.md` §1 的内部包表为准。
 
-**构建隔离**：桌面入口文件使用 `//go:build desktop` 标签并导入 Viva 与 `internal/ui`；默认构建（不带标签）只包含 Headless 与纯 Go 终端仿真。CI 用 `go list -deps ./cmd/gax` 断言默认构建传递依赖不含 Viva、窗口绑定与用户 PTY 视图包。
+**构建隔离**：`cmd/gax/main.go` 与 `cli.go` 不带标签，`entry_headless.go`（`//go:build !desktop`）与 `desktop.go`（`//go:build desktop`）互斥提供 `entry`（详见 `go-kernel.md` §1 与 G17）；只有 `desktop.go` 导入 Viva 与 `internal/ui`，`internal/ui` 自身不带标签。默认构建（不带标签）只包含 Headless 与纯 Go 终端仿真。CI 用 `go list -deps ./cmd/gax` 断言默认构建传递依赖不含 Viva、窗口绑定与用户 PTY 视图包。
 
 ### 2.2 作用域与所有权
 
@@ -86,7 +92,7 @@ flowchart TB
 
 ### 2.3 Runtime 会话管理入口
 
-除 `Open` / `Close` 外，`Runtime` 提供会话目录与生命周期入口（签名见 `go-kernel.md` §1.1）：
+除 `Open` / `Close` 外，`Runtime` 提供会话目录与生命周期入口（签名见 `go-kernel.md` §1.1）；`Runtime.Providers()` 另返回模型目录端口 `model.Catalog`（见 §7.1），与 Runtime 同生命周期（`Close` 后调用返回 `ErrCatalogClosed`）：
 
 | 入口 | 语义 | 约束 |
 |---|---|---|
@@ -114,7 +120,7 @@ flowchart TB
 | `Inbox` | `CancelInput` / `RemoveStaged` / `SaveDraft` | 单条撤回**未认领** Steer（`toStaged` 决定转暂存或直接移除）、移除暂存项、保存草稿并返回新草稿修订；已认领未提交项返回 `Busy`（须 `Abort(Withdraw)`） |
 | `Tree` | `Navigate` / `Branch` / `Fork` | 基于稳定 `EntryID` 与 `Revision` 切点操作，不用界面行号；详见 §4.1 |
 | `Observer` | `Snapshot` / `Subscribe` / `HistoryPage` | 快照与游标原子对应；按游标增量订阅，环溢出明确报 `Gap` 后重取快照；历史按**全树物理顺序**分页，条目带子节点数（>1 即分支点）与是否在当前叶路径上；快照含本会话后台作业表（`Snapshot.Jobs`），作业状态变化与终态走 `jobs` 事件（`JobEvent`） |
-| `Config` | `SetModel` / `SetThinking` / `SetApprovalMode` / `Reload` | 由协调者按接收顺序串行生效并返回新 `ConfigRevision`（显式用户操作后发覆盖先发，不影响已发出的在途请求）；重载失败保留可诊断旧状态 |
+| `Config` | `SetModel` / `SetThinking` / `SetApprovalMode` / `Reload` | 前三种选择变更由 C 按接收顺序排入与 `pendingNav` 共用的单飞 `SaveMeta` 队列（C 不阻塞等盘），在每次落盘成功回执 `metaSaved` 的串行提交点更新对应已生效选择并返回实例内单调递增的新 `ConfigRevision`（FIFO 后发覆盖先发，不影响已发出的在途 `Generate`；落盘失败保持旧值返回 `error`，调用方 `ctx` 只控制自身等待）；持久化字段随 `Meta` 保存到 `state.json` 跨重开恢复（§4.1 / §4.2）。`Reload`（`ReloadConfig`/`ReloadSkills`）重读外部配置与 Skill 索引，与 `Catalog.Reload` 共用路由快照重建函数，在 worker 解析后交 C 提交；重载失败保留可诊断旧状态 |
 | `History` | `Compact` / `Export` | 手动触发压缩（仅返回本次实际写入结果）；导出原生 JSONL 与元数据，不触发模型或工具 |
 | `Jobs` | `List` / `Cancel` / `ReadOutput` | 查询、取消本会话后台 Shell 作业或读取其增量输出；不控制其他会话 |
 | 生命周期 | `BeginDispose` / `Close` | 两阶段释放；`Close` 幂等并等待真实清理，调用方 ctx 超时只解除自身等待 |
@@ -212,27 +218,29 @@ sequenceDiagram
 
 两个执行者通过消息和端口交接，**不允许互相持有对方锁或同步调用对方内部方法**：
 
-1. 协调者（goroutine C）独占会话运行状态、Steer 队列与认领票据、暂存表、历史内存树索引、`Revision` 与事件 `Seq`。C 的每个信箱处理步骤只做纯内存操作与非阻塞投递（日志写队列满时按 §6.2 规则暂停派发新的副作用工作，但 C 本身绝不阻塞等待磁盘）。
+1. 协调者（goroutine C）独占会话运行状态、Steer 队列与认领票据、暂存表、历史内存树索引、`Revision` 与事件 `Seq`（以及 `pendingNav` 与在途元数据任务序号）。C 的每个信箱处理步骤只做纯内存操作与非阻塞投递（日志写队列满时按 §6.2 规则暂停派发新的副作用工作；`state.json` 元数据写 `SaveMeta` 同样经存储执行器单飞异步执行、回执经优先控制槽回 C，C 本身绝不阻塞等待磁盘或 `SaveMeta` 回执）。
 2. 主 Loop（goroutine L）通过请求消息向 C 申请输入认领、提交历史条目和报告让出；L 的每个请求携带容量为 1 的缓冲 reply channel，并同时 `select` 自己的 `ctx.Done()`。C 回复只写该容量 1 channel（永不阻塞）；L 若因取消提前离开，通过信箱发 `ReleaseClaim(claimID)` 由 C 幂等回收未提交认领。
 3. C 永不执行用户扩展 Hook、模型请求、工具函数或磁盘 I/O。`BeforeRequest`、`AfterTool`、`OnEvent`（异步派发除外）以及请求快照构建都在 L 或工作 goroutine 上执行。
-4. 取消分两层：底层 `context.CancelFunc`（可安全由控制 goroutine 直接调用，立即中断 HTTP 流和子进程读取）负责快速止血；C 随后在自己的串行信箱里完成 Run 状态收口与终态发布。`Abort` 和 `Respond` 走优先控制通道/高优先级信箱槽，不被普通输入队列塞满阻塞。
+4. 取消分两层：底层 `context.CancelFunc`（可安全由控制 goroutine 直接调用，立即中断 HTTP 流和子进程读取）负责快速止血；C 随后在自己的串行信箱里完成 Run 状态收口与终态发布。`Abort`、`Respond` 与元数据写回执 `metaSaved` 走优先控制通道/高优先级信箱槽，不被普通输入队列塞满阻塞。
 5. **Loop 生命周期**：L 在一次 Run 内常驻；Run 终结、或让出进入 `waiting` 时 L 退出并向 C 报告 `LoopExit{reason, turn}`。唤醒续跑或新 Run 由 C 重新启动 L goroutine，并把 `RunID`、Turn 起点与已确认消息引用作为启动参数传入；L 不跨 Run 保留内存态，跨 Run 的 Turn 计数与被等待的后台作业集合由 C 持有。
 
 ## 4. 会话树、存储与恢复
 
 ### 4.1 会话树语义
 
-`internal/history` 维护 `header`、按物理顺序的 `entries`、`byID` 索引、子节点列表和当前 `leafID`。普通追加条目携带 `{type:"entry", id, parentId, advance, kind, ts, payload}`（字段名与 `go-kernel.md` §7.2 线格式一致，`kind` ∈ `message / compaction / meta_change / note / exec_start`；下文叙述中的 `parentID` 即线格式 `parentId`）：`advance=true` 推进当前叶；旁路记录（如迟到用量统计、旧分支后台结果备注）用 `advance=false` 追加在文件末尾，其 `parentId` 指向**当时的叶**（旧分支作业结果指向 `originLeaf`），因此是当时叶的子节点、只与该叶之后的后继条目互为兄弟，永不进入叶回溯链，也**不改变当前叶**。所有 `advance=true` 条目（含 `toolResult`）的 `parentID` 一律接**当前叶**，不接上一物理条目；物理顺序只反映真实完成与写入顺序，拓扑只由 `parentID` 决定，绝不按时间戳排序。
+`internal/history` 维护 `header`、按物理顺序的 `entries`、`byID` 索引、子节点列表和当前 `leafID`。普通追加条目携带 `{type:"entry", id, parentId, advance, kind, ts, payload}`（字段名与 `go-kernel.md` §7.2 线格式一致，`kind` ∈ `message / compaction / meta_change / note / exec_start`，其中 `meta_change` 固定为 `advance=false` 旁路展示记录——不推进叶、不进叶回溯链、不进模型投影、不作模型/审批状态恢复来源；下文叙述中的 `parentID` 即线格式 `parentId`）：`advance=true` 推进当前叶；旁路记录（如迟到用量统计、旧分支后台结果备注）用 `advance=false` 追加在文件末尾，其 `parentId` 指向**当时的叶**（旧分支作业结果指向 `originLeaf`），因此是当时叶的子节点、只与该叶之后的后继条目互为兄弟，永不进入叶回溯链，也**不改变当前叶**。所有 `advance=true` 条目（含 `toolResult`）的 `parentID` 一律接**当前叶**，不接上一物理条目；物理顺序只反映真实完成与写入顺序，拓扑只由 `parentID` 决定，绝不按时间戳排序。
 
-| 操作 | 切点规则（`Cut{Revision, Entry}`，`Revision` 不匹配报 `Stale`） | 返回与效果 |
+| 操作 | 切点规则（`Cut{Revision, Entry}`，`Revision` 为当前逻辑条目修订号，不匹配报 `Stale`） | 返回与效果 |
 |---|---|---|
-| `Navigate(ctx, Cut)` | 目标为**用户消息**：叶切到该用户消息的 `parentID`（首条用户消息则切到空根 `""`），该用户消息转为草稿；目标为其他消息：叶直接切到该条目，`Draft` 为空 | **不新建会话句柄**，在当前会话递增 `pathEpoch` 并更新 `Snapshot.Leaf / Revision`，返回 `(Draft, error)`。不产生模型摘要调用；旧分支完整保留在日志中 |
-| `Branch(ctx, Cut)` | `Cut.Entry` **必须是用户消息**（非用户消息报参数错误），否则同 Navigate 规则定位到该用户消息之前 | **新建独立 `Session`**：新 `SessionID`、新文件，复制根到切点的祖先链与必要元数据（不复制执行句柄、未投递队列或审批状态），返回 `(新 Session, 草稿, nil)`。源会话与源句柄保持不变 |
-| `Fork(ctx, *Cut)` | `nil` 复制**整棵树**（含所有兄弟分支、标签、选叶状态）；非空复制根至 `Cut.Entry` 的当前分支路径（包含目标条目），切点处必须工具组闭合（未闭合报 `Conflict` 并指出未闭合调用） | 新 `SessionID`、新句柄；复制的条目保留原 `EntryID`（`EntryID` 只在会话内唯一）以便追溯，`history.jsonl` 记录来源会话 ID。返回的新会话归调用者管理，源句柄不变 |
+| `Navigate(ctx, Cut)` | 目标为**用户消息**：叶切到该用户消息的 `parentID`（首条用户消息则切到空根 `""`），该用户消息转为草稿；目标为其他消息：叶直接切到该条目，`Draft` 为空 | **不新建会话句柄**。C 登记 `pendingNav` 后异步下发 `SaveMeta`（C 不阻塞等盘），`state.json` 落盘确认后在 C 串行点提交内存叶：递增 `pathEpoch`、更新 `Snapshot.Leaf` 并发观察事件（新 `Seq`）；纯切叶不追加日志条目，**逻辑 `Revision` 与 `Written / Synced` 不变**，返回 `(Draft, error)`。落盘失败内存叶不变、返回错误。不改会话已生效的模型、Thinking 或审批模式（选择持久化在 `Meta`，不随切叶回滚）；不产生模型摘要调用；旧分支完整保留在日志中 |
+| `Branch(ctx, Cut)` | `Cut.Entry` **必须是用户消息**（非用户消息报参数错误），否则同 Navigate 规则定位到该用户消息之前 | **新建独立 `Session`**：新 `SessionID`、新文件，复制根到切点的祖先链与必要元数据，并复制源会话当前已生效的模型、Thinking 与审批模式到新会话 `Meta`（不复制执行句柄、未投递队列或挂起审批请求），返回 `(新 Session, 草稿, nil)`。源会话与源句柄保持不变 |
+| `Fork(ctx, *Cut)` | `nil` 复制**整棵树**（含所有兄弟分支、标签、选叶状态）；非空复制根至 `Cut.Entry` 的当前分支路径（包含目标条目），切点处必须工具组闭合（未闭合报 `Conflict` 并指出未闭合调用） | 新 `SessionID`、新句柄；复制的条目保留原 `EntryID`（`EntryID` 只在会话内唯一）以便追溯，`history.jsonl` 记录来源会话 ID。新会话同时复制源会话当前已生效的模型、Thinking 与审批模式到其 `Meta`；返回的新会话归调用者管理，源句柄不变 |
 
 `Cut.Block`（块级截断）在精简核心移除：`Snapshot.Leaf`、`state.json` 与切点均以完整 `EntryID` 表示，保证选叶可无损恢复。界面若要在长助手回答中途开分支，用户选择该回答之前的用户消息或整条助手消息。
 
-**活动状态保护**：会话有活动 Run、处于 `stopping`、或存在「已认领未提交」输入时，`Navigate`、`Branch` 与 `Fork` 一律返回 `Busy`（调用方先 `Abort` 并等 `WaitForSettled` 再操作），避免复制半截工具批次；`Branch` / `Fork` 在 C 的串行点取一致性只读快照复制，`Cut.Revision` 保证切点未失效。界面切换标签页只切换观察对象，绝不触发 `Navigate` 或 `Abort`。
+**活动状态保护**：会话有活动 Run（含 `running / waiting`）、处于 `stopping`、或存在「已认领未提交」输入时，`Navigate`、`Branch` 与 `Fork` 一律返回 `Busy`（调用方先 `Abort` 并等 `WaitForSettled` 再操作），避免复制半截工具批次；`Branch` / `Fork` 在 C 的串行点取一致性只读快照复制，`Cut.Revision` 保证切点未失效。界面切换标签页只切换观察对象，绝不触发 `Navigate` 或 `Abort`。
+
+**`pendingNav` 在途并发与超时规则（G32）**：`Navigate` 要求 `State==idle` 且调用方等待回执（`ctx` 只控制调用方自身等待，不阻塞 C）。自 `pendingNav` 登记到 `SaveMeta` 回执回 C 期间：①再次 `Navigate`、`Branch`、`Fork`、`Inbox.SaveDraft` 返回 `Busy`（界面禁用重复树操作入口，`SaveDraft` 遇 `Busy` 保留本地草稿防抖重试）；②启动新 Run 的 `Submit`（`Prompt`、空闲 `Steer`、`Continue=true`）以回执 `Rejected`、`Reason="nav_in_progress"` 拒绝；③`Abort`、`Respond`、查询、`Observer` 及 `Inbox.CancelInput` / `RemoveStaged` 正常处理（后两者的 `state.json` 写排在单飞队列后续位置串行执行）。④存储执行器对同一 `SessionID` 的 `SaveMeta` 单飞串行执行，完成回执 `metaSaved` 走 C 优先控制槽；调用方 `ctx` 超时离开后，已派发的 `SaveMeta` 仍由存储执行器以有界超时执行到底，C 收到回执仍在串行点提交或回滚内存叶并向容量 1 的 `reply` 非阻塞写结果（无人读也不阻塞），保证内存选叶与已落盘 `state.json` 一致。⑤`Close` 清理时把关闭终态 `state.json` 排在单飞元数据队列末尾写入，确保不会被迟到的在途 `SaveMeta` 覆盖。
 
 **后台结果归属与条目类型**：后台 Shell 作业启动时记录 `originLeaf` 与 `originPath`（当时的祖先路径）。作业结果**不写成 `toolResult`**（该槽在命令转后台时已终结并写过配对结果），而是写成 `kind="note"` 且 `payload.modelVisible=true`、`source="job_result"` 的作业结果条目（`{jobId, completionSeq, exitCode, status, text, artifacts}`）。归属规则：①当前叶仍是 `originLeaf` 的后代且 Run 处于 `running` 或 `waiting`（不含 `stopping`） → 作为 `advance=true` 条目追加在当前叶（`parentID`＝当前叶），交付一次：Run 处于 `waiting` 等待该作业时唤醒续跑；Run 正在运行（模型尚未让出）时在下一安全边界随请求进入下一 Turn，不额外唤醒、不打断当前流；两者投影均编码为 `user` 角色的 `[后台作业 <JobID> 完成 · 退出码 N] …` 文本消息；②当前叶仍在原分支但 Run 已 `idle` 或已停止 → `advance=false` 旁路挂在当前叶，只发 `jobs` 事件与通知，不启动模型；③用户已 `Navigate` 离开原分支 → `advance=false` 旁路挂在 `originLeaf`，只发 `jobs` 事件与 UI 通知，**绝不唤醒当前新分支的模型请求**。作业状态每次变化与终态各发一次 `jobs` 事件（终态按 `JobID + completionSeq` 去重只发一次），重连靠 `Snapshot.Jobs` 补齐作业表。
 
@@ -241,7 +249,8 @@ sequenceDiagram
 默认文件布局在 `~/.gax/sessions/<session-id>/`（扁平目录，`SessionID` 全局唯一；不把用户路径拼成目录，导入或指定的 `SessionID` 校验字符集防路径穿越；工作区信息记在 `state.json` 的 `cwd` 字段，因此项目目录改名或移动不会让会话失联）：
 
 - `history.jsonl`：版本化 JSONL 树日志，UTF-8，每行一个完整 JSON 对象并以 LF 结尾。
-- `state.json`：会话选叶状态（`position`＝发布选叶时的日志 `Position{Generation, Offset}`、`leafID`＝内核 `Meta.Leaf` 的落盘字段名）、`revision`、归档标记、草稿与暂存列表修订，以及侧栏与归档页所需的 `cwd`、`title`、`entryCount`、`createdAt`。原子写入（临时文件 + fsync + rename）。
+- `state.json`：会话选叶状态（`position`＝发布选叶时的日志 `Position{Generation, Offset}`、`leafID`＝内核 `Meta.Leaf` 的落盘字段名）、`metaRevision`（＝内核 `Meta.MetaCASRevision`，元数据记录自身的 CAS 修订号，区别于逻辑条目 `Revision`）、归档标记、草稿与暂存列表修订、会话持久化选择（`modelProvider`/`modelId`＝内核 `Meta.ModelProvider/ModelID`、`thinkingLevel`/`thinkingBudgetTokens`＝`ThinkingLevel/ThinkingBudgetTokens`、`approvalMode`＝`Meta.ApprovalMode`），以及侧栏与归档页所需的 `cwd`、`title`、`entryCount`、`createdAt`。原子写入（临时文件 + fsync + rename + 目录 fsync）；选叶/草稿/暂存与模型/审批变更共用单飞 `SaveMeta` 队列按 `MetaCASRevision` CAS 写入。
+- `history.lease`：固定命名的独立租约锁文件（实现常量统一为 `history.lease`，不使用 `.lease` 别名），仅承载本机 OS 文件锁、不写入会话内容；文件本身不随 `history.jsonl` 的 `Replace` rename 而改变 inode。
 - `blobs/<sha256>`：不可变大对象（图片、大段工具溢出输出等），先写私有临时文件、校验长度与 SHA-256 后原子发布；日志只引用已发布对象。Blob 按会话目录隔离，`Branch` / `Fork` 复制新会话时一并复制（或硬链）本会话引用的对象，新会话目录自包含。
 - `index/`（可选、纯派生）：会话列表最近排序缓存。可直接扫描各会话 `state.json` 与 `history.jsonl` 头重建；**精简核心不引入 SQLite 作为会话打开、选叶或归档的前置**。
 
@@ -249,13 +258,15 @@ sequenceDiagram
 
 | 端口 | 职责 | 约束 |
 |---|---|---|
-| `Store` | `Create / Open(只读) / Acquire(独占写)` 返回 `Reader / Writer`；`Append(pos, bytes)`、`Replace(pos, r)`、`Sync(pos)`、`Delete`（删除会话目录） | 全部方法以 `SessionID` 寻址（扁平布局下无需工作区维度）；单会话单写者：租约绑定稳定锁对象（本机文件锁加在独立 `.lease` 文件而非会被 rename 的 `history.jsonl` inode 上），每次写入比对预期 `(Generation, Offset)`；`Replace` 必须生成新 `Generation`；`Append` 返回已发布位置不隐含 `fsync`，`Sync` 才推进持久化水位 |
-| `MetaStore` | 读写 `state.json` 对应的选叶、归档、草稿、暂存项与 `cwd / title / entryCount / createdAt`（按各自修订号条件更新）；`ListMeta(filter)` 按工作区与归档状态筛选；`DeleteMeta` | 叶选择与草稿只在对应日志位置已 `Sync` 后发布；`position.Generation` 必须匹配当前日志代次，否则拒绝保存陈旧选叶；元数据损坏时报具体不可用项，不用最后一条物理消息猜测用户意图 |
+| `Store` | `Create / Open(只读) / Acquire(独占写)` 返回 `Reader / Writer`；`Append(pos, bytes)`、`Replace(pos, r)`、`Sync(pos)`、`Delete`（删除会话目录） | 全部方法以 `SessionID` 寻址（扁平布局下无需工作区维度）；单会话单写者：租约绑定稳定锁对象（本机文件锁加在固定 `history.lease` 文件而非会被 rename 的 `history.jsonl` inode 上），每次写入比对预期 `(Generation, Offset)`；`Replace` 必须生成新 `Generation`；`Append` 返回已发布位置不隐含 `fsync`，`Sync` 才推进持久化水位 |
+| `MetaStore` | 读写 `state.json` 对应的选叶、归档、草稿、暂存项与 `cwd / title / entryCount / createdAt`（按 `MetaCASRevision` 与各自修订号条件更新）；`ListMeta(filter)` 按工作区与归档状态筛选；`DeleteMeta` | 叶选择与草稿只在对应日志位置已 `Sync` 后发布；`position.Generation` 必须匹配当前日志代次，否则拒绝保存陈旧选叶；元数据损坏时报具体不可用项，不用最后一条物理消息猜测用户意图；`SaveMeta` 由存储执行器按会话单飞串行执行并携带 `expectedMetaCASRevision` CAS，完成回执交 C 优先控制槽，C 不阻塞等盘 |
 | `BlobStore` | `Put(ctx, sessionID, mediaType, r)`（发布不可变对象返回 `message.Blob`）、`OpenBlob(ctx, sessionID, b)`（按会话目录隔离读取，可见性由上层校验） | 先发布对象再写引用它的日志行；对象不跨会话共享，删除会话即删除其 `blobs/`，无需引用计数回收 |
 
 `sdk.Options` 显式接收这三个端口（见 `go-kernel.md` §1.1）：使用默认磁盘存储时三者指向同一 `DataDir`；显式注入自定义 `Store` 而未同时注入 `MetaStore` / `BlobStore` 时，`Open` 返回 `Unsupported`，**绝不靠类型断言猜测内存实现或偷偷写用户默认目录**。测试通过 `journal.NewMemory()` 显式取得同源三接口。
 
-**水位与保存状态**：`Snapshot` 区分 `Seq`（观察事件序号）、`Revision`（树与逻辑条目修订号）、`Written` 与 `Synced`（按逻辑修订计算的已追加与已 fsync 水位，满足 `Synced ≤ Written ≤ Revision`；字节偏移只存在于 `journal.Position` 内部账本，与逻辑修订号分表映射）。写失败时保留内存尾部、发 `history` 保存失败事件并标「未保存」，禁止把未落盘状态显示为已保存或静默丢弃重写。`state.json` 的 `leafID` 是选叶的权威记录，`position` 只用于界定「发布选叶时已验证的前缀」与崩溃一致性，**不用于推导叶**。
+**水位与保存状态**：`Snapshot` 区分 `Seq`（观察事件序号，含纯切叶等不发日志条目的状态事件）、`Revision`（逻辑条目修订号）与 `Written`、`Synced`（按逻辑修订号计算的已追加与已 fsync 水位，满足 `Synced ≤ Written ≤ Revision`）。逻辑 `Revision` 只对**进入日志写队列的条目**（含 `advance=false` 旁路条目）由 C 按序连续分配（含旁路是为了让 W 的确认区间无空洞，保证已确认水位能推进到与 `Revision` 齐平），不作为字段写进 JSONL；纯 `Navigate` 切叶不占逻辑 `Revision`，只递增 `pathEpoch` 与 `Seq`。字节偏移只存在于 `journal.Position` 内部账本，与逻辑修订号分表映射；`Meta.MetaCASRevision`（`state.json` 的 `metaRevision`）只保护元数据自身 CAS，与逻辑 `Revision` 无关。重开时以已验证完整前缀的非 Header 条目数恢复初始 `Revision`（已验证前缀视为已持久化，`Written = Synced = Revision` 初值；修复新增合成条目紧接编号并在本次 `Sync` 后推进水位）。写失败时保留内存尾部、发 `history` 保存失败事件并标「未保存」，禁止把未落盘状态显示为已保存或静默丢弃重写。`state.json` 的 `leafID` 是选叶的权威记录，`position` 只用于界定「发布选叶时已验证的前缀」与崩溃一致性，**不用于推导叶**。
+
+**会话模型与审批持久化恢复（G31）**：可写打开读取 `Meta` 后按固定优先级恢复会话选择——模型：`OpenOptions.Model`（非空，按首个 `/` 拆 `providerID/modelID`）> `Meta` 中非空的 `ModelProvider/ModelID` > `Catalog` 全局默认模型（仍为空则无默认，待用户选择）；审批模式：项目分层配置只收紧上限优先（严格度 `yolo` < `write` < `always-ask`，若 `Meta` 存的会话值比当前项目配置宽松则取配置更严值并回填），否则取 `Meta.ApprovalMode`，为空时取分层配置解析值。恢复出的模型若已停用、被移除、协议未注册或模型不在目录中，**不阻塞打开历史**，`Snapshot` 保留该选择供界面显示不可用，下一次启动模型请求前明确报错提示改选，绝不静默换到默认模型。`SetModel/SetThinking/SetApprovalMode` 在对应 `SaveMeta` 落盘成功回执提交后才生效（详见 §3.1 `Config` 行）。只读打开使用相同解析结果但不写回 `state.json`。
 
 ### 4.3 工具结果：完成即落盘证据，模型按声明序投影
 
@@ -266,7 +277,7 @@ sequenceDiagram
    - 同一批次的 `toolResult` 物理顺序＝真实完成顺序，**不保证相邻**：批次中途可能插入 `meta_change`、`note`、`exec_start` 或旁路记录，投影不得依赖物理相邻（见第 3 条）。
    - 这样 `B` 先完成就先落盘，A 卡住不会阻挡 B 的证据持久化；进程此刻崩溃，重开也能读到 B 的真实结果，不会把 B 误标为未知副作用。
 3. **模型投影重排**：构造模型上下文时，投影层**先剔除不进模型的条目**（`meta_change`、`exec_start`、`modelVisible` 缺省或为 false 的 `note`、`advance=false` 旁路；`note(modelVisible=true, source=job_result)` 作业结果按 §4.1 保留并编码为 `user` 文本），再把路径上每个助手消息的 `toolResult` **按 `batchId` 归组**、组内按 `ordinal` 升序排列，紧跟该助手消息之后。模型看到的永远是声明顺序，而磁盘记录的是真实完成顺序。
-4. **未配对补齐**：重开或切点定位若发现某批 `Call` 缺少对应 `toolResult`（只可能来自崩溃、截断尾行或此前未落盘取消），按 §4.4 规则为该缺失调用补写 `status=canceled`（已确认未执行）或 `unknown`（已启动但无终结证据）的合成结果条目，并标注 `synthetic=true`。投影绝不允许带悬空 `Call` 发送给模型。
+4. **未配对补齐（区分运行期收口与崩溃重开）**：运行期取消、`StopLength` 截断或批次跳过由调度器补齐**真实终态结果**（已确认未执行的 `canceled` / `skipped` 等）并落盘；重开修复时，当前叶路径上缺少**已持久化 `toolResult` 条目**的 `Call`（只可能来自崩溃、截断尾行或此前未落盘写入）按 §4.4 统一补写 `status=unknown`、`synthetic=true` 的合成结果，**不合成 `canceled` 或 `denied`**（副作用是否发生无法从崩溃现场证明，与 `DESIGN.md`「已取消只用于已确认的取消结果」一致）。已持久化的 `toolResult`——无论运行期真实结果还是上次修复写入的 `synthetic:true` 条目——一律保留并计入配对，第二次打开不重复补写。切点操作本身（`Fork` 定点要求闭合、`Navigate` 要求空闲）不触发写补；只读打开的未闭合展示用内存虚拟 `unknown`，不写回文件。投影绝不允许带悬空 `Call` 发送给模型。
 
 ### 4.4 重开校验与中断修复
 
@@ -275,7 +286,7 @@ sequenceDiagram
 1. 校验 `header` 的 `format="gax"` 与 `version`（高于当前支持版本拒绝写入，可读已知字段则只读展示）；逐行读取（支持长行分段缓冲，不用默认 64KB Scanner 限制）；建立 `ID → parentID/类型` 索引，拒绝或隔离重复 ID、断链、环。遇到物理截断尾行或损坏行：保留原始文件不动，只读展示到最后一条完整且可验证的条目，明确报告「首个损坏位置」，绝不就地截断或当空会话打开。
 2. 检查引用对象：必需 `Blob` 缺失时在对应条目显示缺失错误，模型投影中该项用明确错误占位而不伪造原文。
 3. **选叶恢复**：`state.json` 的 `leafID` 是选叶的权威记录。若 `position.Generation` 与当前文件一致、`position.Offset` 恰好落在某完整行末尾、且 `leafID` 在该位置之前的已验证前缀内（`leafID==""` 表示空根，位置取 Header 行尾），则以 `leafID` 为临时叶，再应用 `position.Offset` 之后所有 `advance=true` 的条目得到叶；否则回退到按最后有效 `advance=true` 主链推导叶并提示「上次选叶记录已失效」。**不得**用「`position.Offset` 对应的条目」当临时叶——那会把叶推到文件尾部主链。选叶纯切换（只切叶没发新消息）因此能可靠跨重启保存。
-4. **中断尾部修复（仅可写打开且确认取得独占写租约后执行一次）**：只检查当前叶路径上最后一个 `compaction` 覆盖点之后的尾部——若最后有效状态存在未配对的助手 `Call`（排除已有持久化真实结果者），按声明顺序为缺失项追加 `toolResult`（有明确「未执行」证据如审批未通过/未调度用 `canceled`，已发出执行开始但无结果用 `unknown` 并附「副作用未知，勿盲目重做」说明），可选追加一条标记中断的简短助手状态条目（或不追加，由运行状态直接投影——精简核心**不额外伪造助手发言**，只补工具结果与 `state.json` 中断标记）。若文件尾部存在截断脏行，先把原文件复制为 `history.corrupt-<ts>.jsonl` 留证，再在同租约下截断到最后一个已验证完整 LF 偏移；随后用 `Replace` 整体原子替换（已知完整前缀 + 合成条目，新 `Generation`）+ `Sync`，并更新 `state.json`（新 `position` 与 `leafID`）；第二次打开不得再次补写。只读打开不动原文件。
+4. **中断尾部修复（仅可写打开且确认取得独占写租约后执行一次）**：只检查当前叶路径上最后一个 `compaction` 覆盖点之后的尾部——对存在未配对 `Call` 的助手批次（按 `batchId` 归组，**排除已存在持久化 `toolResult` 条目（含 `synthetic:true`）的 `CallID`**），按声明 `ordinal` 顺序为缺失项追加 `toolResult`：**一律 `status=unknown`、`synthetic=true`**，文本统一为「会话中断，工具是否已执行及副作用未知，请先检查现场（副作用未知，勿盲目重做）」。运行期已持久化的真实结果（含已持久化的 `denied / canceled`）原样保留不覆盖；崩溃恢复不凭内存审批痕迹或 `exec_start` 旁路推断「未执行」（审批决策不持久化，`exec_start` 为 `advance=false` 旁路、不在叶回溯链上，仅作可选诊断记录）。精简核心**不额外伪造助手发言**，只补上述合成工具结果，**不需要额外的 `state.json` 中断标记字段**（`Meta` 无此字段，中断事实由 `synthetic` `unknown` 结果表达）。若文件尾部存在截断脏行，先把原文件复制为 `history.corrupt-<ts>.jsonl` 留证，再在同租约下截断到最后一个已验证完整 LF 偏移；随后用 `Replace` 整体原子替换（已知完整前缀 + 合成条目，新 `Generation`）+ `Sync`，并更新 `state.json`（新 `position` 与 `leafID`，`metaRevision` 按 CAS 推进）。由于合成结果本身即持久化 `toolResult` 且与选叶更新在同一轮修复落盘，第二次打开不会再次补写。只读打开不动原文件。
 
 工具副作用不在日志事务内：日志只能证明「记录到的执行开始/结果」，**从不自动重放未完成的工具，也不因目标文件存在就推断写入成功**。`unknown` 状态在工具卡显示「执行结果待核实」，用户可在卡内记录核实说明，但不锁住会话。
 
@@ -373,25 +384,26 @@ sequenceDiagram
 
 **Agent 持久 Shell**（`internal/shell`）：
 
-- 每个会话一个持久 bash 进程（必要时 PTY，默认管道 + 协议帧包装；使用专门控制标记/FD 分离 stdout、stderr、退出码与 `pwd`），跨调用保留 `cwd`、环境变量、Shell 函数与别名（会话目录变更跟踪进程 cwd，绝不调用宿主进程的 `os.Chdir`）。
-- 单次命令设置前台超时（默认 120s，可由参数/配置指定）；超时策略支持 `转后台`（继续沿用**同一个进程**执行，不重新执行命令，返回后台 `JobID` 与当前已产出输出）或 `终止`。交互式全屏程序（vim 等）由非交互参数拒绝或提示用户在用户终端 rail 手动运行；命令明确需要交互输入时不伪造假 TTY 应答。
-- Shell 进程意外退出：返回明确「Shell 进程已退出，之前的目录/变量状态已丢失」错误，**绝不自动把上一条未执行完的命令重发一遍**。下一次调用可显式重启新 Shell 并告知上下文已重置。
+- **进程模型与状态保留**：每个会话同一时刻只有一个前台持久 Agent bash（`bash --noprofile --norc`，固定非交互**管道**模式、不开 PTY，清 `PS1`/`PROMPT_COMMAND` 与历史 `set +o history`，以 `SysProcAttr.Setpgid` 建独立进程组），在同一 bash 主进程内用 `{ ...; }` 包裹 `eval` 执行命令（**不 fork 包裹子 shell**），从而跨调用保留 `cwd`、环境变量、Shell 函数与别名（绝不调用宿主进程的 `os.Chdir`）。每个前台持久 Shell 同一时刻**最多执行一条前台命令**，不为并发前台命令共享同一 bash 进程。交互式全屏程序（vim 等）由非交互参数拒绝或提示用户在用户终端 rail 手动运行；命令明确需要交互输入时不伪造假 TTY 应答。
+- **控制帧协议与完成判据（G16）**：stdout、stderr 走两根独立管道由读取 goroutine 持续 drain（缓冲有界，溢出写 Blob）；退出码与 `pwd` 经 `ExtraFiles` 传入的**独立控制 FD（子进程内 fd 3）**回传，格式带每次启动随机生成的 128-bit `channelToken` 与 `cmdID`：`<token>:END:<cmdID>:<rc>:<base64(pwd)>\n`（命令包装在 `eval` 返回后先取 `rc=$?` 与 `pwd -P` 的 base64 编码，再单次 `printf` 把完整帧写入 fd 3）。**命令完成判定只认控制 FD 上匹配当前 `cmdID` 与 token 的 `END` 帧，绝不等待 stdout/stderr 管道 EOF**：帧到后再收 **25ms** 输出收敛窗口收割在途字节即视为本命令输出（窗口外残留的后台孙进程输出不阻塞返回）。随机 token 用于防止普通 `printf` 误撞帧，非对抗同 UID 恶意 Shell 的安全边界。命令在帧尾回报 `pwd -P`，C/工具据此更新「最后同步 `cwd`」。
+- **前台超时与两种后台路径**：单次前台命令默认超时 120s（参数/配置可改），超时策略二选一：①`转后台`（**默认**）：不杀进程、不重新执行命令，把旧持久 bash 进程连同其管道、已产出输出缓冲、`originLeaf` 与该 `cmdID` **整体移交 `internal/jobs`** 作为一个 `JobID` 继续运行（旧 Shell 不再接收任何新前台命令、不再作为持久 Shell 复用），`jobs` 继续等旧控制 FD 上该 `END` 帧拿真实退出码并在完成后回收整个旧进程组；与此同时 `internal/shell` 立即以**最后同步 `cwd`** 为会话新起一个干净持久 bash 作为当前前台持久 Shell。工具槽立即以 `ResultOK` 终结并返回 `JobID` 与当前已产出输出摘要，结果文本**如实说明**「命令已转后台（JobID）；前台已在新持久 Shell 中继续，目录已恢复为 `<lastCWD>`，原 Shell 内的环境变量/函数/别名未迁移（需要时请重新 export）」。②`终止`（`terminate`）：杀当前持久 Shell 的整个进程组，槽按真实超时结果终结并说明目录/变量状态已丢失。
+- **取消、Shell 失效与进程回收**：用户 `Abort` 终止前台 bash 与超时 `terminate` 同规则——杀整个进程组保证不留孤儿 `sleep`/子进程（已在内存或已写盘的副作用不回滚），工具槽补真实 `canceled` 终态；会话持久 Shell 随之标记退出失效。Shell 进程意外退出返回明确「Shell 进程已退出，之前的目录/变量状态已丢失」错误，**绝不自动把上一条未执行完的命令重发一遍**；下一次 `bash` 调用可显式重建新持久 Shell（初始 `cwd` 取最后同步 `cwd`、env 回到会话基线并在结果说明中提示状态已重置）。
 
 **后台 Shell 作业（精简 `JobManager`）**：
 
-- 只管理本会话转后台或被显式指定后台运行的 Shell 命令作业（没有子代理作业、评审作业或通用外部守护任务托管承诺）。`JobID` 在会话内稳定，记录 `originLeaf`、命令摘要、进程句柄、开始时间、状态（`running / completed / failed / canceled`）与有界输出缓冲（溢出写 Blob，支持 `ReadOutput(afterCursor)` 增量读取）。
-- `bash` 命令超时转后台时，该工具槽**立即**以 `ResultOK` 终结（文本说明已转后台并给出 `JobID`），保证批次配对完整；后续作业完成不再写 `toolResult`。
+- 只管理本会话前台超时转后台或被显式指定后台运行的 Shell 命令作业（没有子代理作业、评审作业或通用外部守护任务托管承诺）。「显式指定后台」（`bash` 工具显式后台参数）直接为命令创建独立一次性 bash 子进程交 `internal/jobs` 管理直到退出回收（初始 `cwd` 取持久 Shell 最后同步 `cwd`），不占用也不改变持久前台 Shell。`JobID` 在会话内稳定，记录 `originLeaf`、命令摘要、进程句柄、开始时间、状态（`running / completed / failed / canceled`）与有界输出缓冲（溢出写 Blob，支持 `ReadOutput(afterCursor)` 增量读取）。
+- `bash` 命令超时转后台时，该工具槽**立即**以 `ResultOK` 终结（文本说明已转后台并给出 `JobID`），保证批次配对完整；后续作业完成不再写 `toolResult`。超时转后台移交出的旧 Shell 进程不再作为前台持久 Shell 复用，由 `internal/jobs` 读到该命令的 `END` 帧并收割输出后回收整个旧进程组；`JobID + completionSeq` 去重规则不变（完成只交付一次）。
 - **去重结果交付**：每个作业终结只产生一次结果记录（键为 `JobID + completionSeq`），投递到所属会话协调者的作业信箱；结果条目类型与归属见 §4.1「后台结果归属与条目类型」（`note(modelVisible, source=job_result)`，**不写成 `toolResult`**）。会话已停止（`stopping` / 已终态）时只把结果写为 `advance=false` 旁路条目并发 UI 通知，不启动模型。作业状态每次变化与终态各发一次 `jobs` 事件（终态按去重键只发一次），宿主不必轮询后台命令。
 - **唤醒规则（简单且安全）**：①若 Run 正处于 `waiting`（模型让出且仍有它启动的后台作业未完成），首个满足释放条件的结果交付给会话并唤醒续跑，交付内容作为 `user` 角色的作业结果文本进入下一 Turn 的 `Request.History`（只消费一次，不产生孤儿 `Call`）；Run 尚在 `running`（模型未让出）时作业完成，结果按 §4.1 ① 以 `advance=true` 写入当前叶并在下一安全边界进入下一 Turn，不唤醒也不打断当前流；多个并行后台作业默认按**逐个完成即交付**（`each`），不做 v3.1 的 `all` 分组暂扣计时窗口（模型可用显式等待指令或后续轮次处理剩余项）；②若会话已回到 `idle`（Run 已正常结束），后台作业完成**默认不自动发起新模型请求**，只发 `jobs` 状态/工具结果可用通知并可在下次用户输入时附带摘要（是否允许空闲后台唤醒由显式配置 `backgroundWakeOnIdle` 控制，默认 `false`）；③Run 处于 `waiting` 时用户提交的 `Steer` 不等后台作业：C 立即重启 L 并在新 Turn 认领交付该 Steer，被等待作业的后续结果按①处理（此时 Run 为 `running`，走「下一安全边界进入下一 Turn」）；`Prompt` 在 `waiting` 期间仍按活动 Run 拒绝。
-- 用户 `Abort` 停止当前 Run 不强制杀掉所有后台作业：界面/契约提供显式 `Jobs().Cancel`；但已停止 Run 的迟到作业结果不能复活该 Run。会话 `Close` 时取消并回收本会话管理的未转交后台进程。
+- 用户 `Abort` 停止当前 Run 不强制杀掉所有后台作业：界面/契约提供显式 `Jobs().Cancel`；但已停止 Run 的迟到作业结果不能复活该 Run。会话 `Close` 时取消并回收本会话全部未结束后台作业（含超时移交的旧 Shell 进程组）与当前前台持久 Shell 进程组，不遗留孤儿进程。
 
 ### 6.5 桌面用户终端（终端 rail）
 
 用户终端由 `TerminalManager`（纯 Go 后端 + 桌面绑定）按工作区管理，与 Agent Shell **物理上是两个独立进程、两套状态、两个入口**：
 
 - **进程与 PTY**：每个工作区至多一个用户 login shell（读用户默认 SHELL，如 `zsh -l`），用 `github.com/creack/pty` 分配 PTY，正确处理窗口 `resize`、stdin 写入、子进程回收与退出码。`cwd` 初始化为工作区路径（工作区路径失效时明确提示，不静默落到 `/`）。
-- **屏幕仿真（纯 Go，不依赖 Viva）**：维护终端网格（行列、光标、字符属性、当前样式）、有界回滚缓冲（默认 10000 行，可在设置「终端 → 回滚行数」修改，见 `DESIGN.md` §5.4）、ANSI/VT100/xterm 常用控制序列解析、UTF-8 宽字符（CJK 双宽与组合字符）与脏行标记。VT 解析与屏幕仿真优先移植 motty（Apache-2.0，Go / Viva 原生实现）的终端引擎，保留 LICENSE 与 NOTICE 并登记 `THIRD_PARTY_NOTICES`（稿面关于页已按此署名）；选型随 `go-kernel.md` §8.2 G17 spike 验证后定稿，不可用时改选其他成熟开源库，不自研残缺解析器冒充全兼容。`internal/term` 只输出「某次更新的脏行/光标/模式快照」，不 import Viva。
-- **渲染与交互**：Viva 侧只消费脏行快照做自绘（等宽字体、行高 1.6、`term-*` 色板、块光标、选区高亮），把键盘、IME 已提交文本、粘贴、滚轮与 resize 转成 PTY 输入或控制消息。用户选中复制通过系统剪贴板。
+- **屏幕仿真（纯 Go，不依赖 Viva；选型已定稿 G17 / G28）**：维护终端网格（行列、光标、字符属性、当前样式）、有界回滚缓冲（默认 10000 行，可在设置「终端 → 回滚行数」修改，见 `DESIGN.md` §5.4）、ANSI/VT100/xterm 控制序列解析、UTF-8 宽字符（CJK 双宽与组合字符）、回滚搜索与脏行标记。引擎**定稿为源码移植 `https://github.com/t8y2/motty` 的 `internal/term`**（Apache-2.0），固定上游提交 **`e9d9521e788975a5b9b8efe755b2b03e24f5e8bc`**——采用 vendored 源码移植（放 `third_party/motty/LICENSE` 原文并保留文件修改声明），**不**以 `go get` 外部模块方式引入（上游 `module motty` 非远程模块路径且 `go.mod` 要求 `go 1.26.12` 会抬升工具链）。移植时在 `internal/term` 内彻底去除 Viva 耦合：`keyboard.go`/`keys.go`/`win32input.go` 的 `gfx.KeyEvent`/`gfx.Key`/`gfx.Modifiers` 替换为 `internal/term` 本地值类型 `KeyEvent`/`Key`/`Modifiers`（常量值与 Viva v0.7.1 `gfx/input.go` 完全一致），`search.go` 的 `text/find` 编译调用替换为 `internal/term` 内部纯标准库 `regexp`/`strings` 实现。本机预验证（非正式批次验收）已证明：按此边界解耦后上游全部 **55 个 `_test.go` 测试文件在 Go 1.26.0 下全部通过**，且 `go list -deps` **不含任何 Viva 或非标准库依赖**。许可与署名落点：`third_party/motty/LICENSE` 存上游 Apache-2.0 全文，根 `THIRD_PARTY_NOTICES` 记录仓库 URL、上述 commit SHA、Apache-2.0、`Copyright 2026 Motty contributors` 及适用 NOTICE 声明（仅 `Motty / Copyright 2026 Motty contributors`；未移植的 rdpcore、ConPTY、图标、配色方案条目不带入，若后期引入对应组件须先补 LICENSE/NOTICE 再改关于页）。`internal/term` 只输出「某次更新的脏行/光标/模式快照」并提供键编码纯函数，**不 import Viva**。
+- **渲染与交互**：Viva 侧（`internal/ui`）只消费脏行快照做自绘（等宽字体、行高 1.6、`term-*` 色板、块光标、选区高亮）。键盘与 IME 分流只在 `internal/ui` 做：先把 Viva `gfx.KeyEvent` 逐字段转换为 `term.KeyEvent` 调 `internal/term` 键编码器生成 PTY 字节；**中文 IME 组词（marked text / composing）期间 Enter 优先交 IME 确认候选、绝不编码进 PTY 也不触发会话发送**，组词结束后的已提交文本与粘贴文本走文本/粘贴通道写入 PTY，滚轮与 resize 转成 PTY resize 或控制序列。用户选中复制通过系统剪贴板。PTY 读取循环与 `internal/term` 网格更新在后台 goroutine 执行，给 Viva 的绘制通知走 `Delivery.PostLatest`（见 §8.1）。
 - **生命周期规则**：
   - 收起 rail 只退订 UI 绘制订阅，**继续读取 PTY 字节防止子进程因管道写满而卡死**，屏幕状态继续更新；重开 rail 立即用当前屏幕快照恢复绘制。
   - 用户切换会话或新建会话不影响其他工作区的终端；停止 Agent Run **绝不终止用户终端**。
@@ -404,7 +416,12 @@ sequenceDiagram
 ### 7.1 配置与资源发现
 
 - 配置优先级：`默认值 → ~/.gax/config.yml → 项目 .gax/config.yml（仅允许收紧权限，不可放宽硬拒绝/审批） → 会话覆盖`。每个键有类型、默认值与允许层校验；读取或解析失败报告具体文件与行号，**绝不把损坏配置当成空配置静默继续**（`models.yml` 读取失败在设置页显示错误态 `pg-settings-model-error`）。
-- `~/.gax/models.yml` 定义服务商（接口类型 `anthropic`、`openai-compatible` 或 `demo`——内置离线确定性 Provider，无 Endpoint 与密钥，供无凭据试用与测试；Endpoint、密钥环境变量名、是否启用）与模型条目（`modelId`、显示名、上下文窗口、最大输出、可选的 Thinking 档位声明——缺省由适配器按模型映射，设置页不暴露该字段）。内建少量预设方便添加，添加后持久化到该文件；原子保存，保存失败不改原文件。会话选择、全局默认分别记录。**目录管理、连接测试与全局默认写入目前没有公开接口**，待 `go-kernel.md` §8.2 G30 裁决；裁决前批次 2 的模型设置（8 页）与连接测试不可实现。
+- `~/.gax/models.yml`（或 `Options.ModelsFile` 指定路径）定义服务商（`id`、`name`、`apiType` ∈ `anthropic` / `openai-compatible` / `demo` 或已注册协议类型、`endpoint`、`envVar` 密钥环境变量名（空＝无需密钥）、`enabled`）与内嵌模型条目（`modelId`、显示名 `name`、上下文窗口 `contextWindow`、最大输出 `maxOutput`、可选 `thinkingLevels` 档位声明——缺省由适配器映射，设置页不暴露该字段），以及文件级全局默认模型 `default_model`（`provider`/`model` 或空表示留空）。会话选择、全局默认分别记录：全局默认存于 `models.yml` 由 `Catalog` 管理，会话选择存于 `Meta`（§4.2）。内建少量静态预设方便添加（预设下拉见 `DESIGN.md` §5.4，**不从远端联网拉取模型列表**），添加后持久化到该文件。
+- **模型目录端口 `model.Catalog`（G30，签名见 `go-kernel.md` §1.2）**：由 `Runtime.Providers()` 返回（`internal/catalog` 实现、`sdk` 构造，**后端随批次 1 交付**）。`View`/`Reload` 返回 `CatalogView`（含 `Revision`、`DefaultModel`、`Providers` 及其 `KeyState` 三态快照、`LoadError`）；`Protocols()` 返回当前已注册协议类型供接口类型下拉动态渲染（内置 `anthropic`→Anthropic、`openai-compatible`→OpenAI 兼容、`demo`→Demo），`Presets()` 返回内建静态预设表。所有写方法（`SaveProvider`/`SetProviderEnabled`/`RemoveProvider`/`SaveModel`/`RemoveModel`/`SetDefaultModel`）用 `yaml.v3` 严格解析 + 临时文件 fsync rename 原子写（权限 `0600`），保存失败不改原文件；写方法同时校验 `expectedRevision` 与磁盘文件 SHA-256 指纹（不一致报 `ErrCatalogConflict`，防止静默覆盖外部编辑器手改）。`SaveProvider` 更新不改 `ID`/`APIType`/`Enabled` 与现有模型列表；启停只走 `SetProviderEnabled`。
+- **损坏拒绝写、重试与密钥状态**：`models.yml` 读取/解析失败时用 `yaml.Node` 定位行号/列号写入 `CatalogView.LoadError` 并置 `Providers` 为空（界面渲染 `pg-settings-model-error` 错误态而非空列表）；此时所有写方法返回 `ErrCatalogCorrupt`，**绝不覆盖损坏原文件**。「重试」按钮调 `Catalog.Reload` 重读文件，修复后成功恢复并发布新路由快照。`SetDefaultModel` 校验目标服务商启用且密钥状态非 `KeyMissing`（`KeyMissing` 拒绝，与稿面「缺密钥时单选环禁用」一致；`ref` 两字段空表示清空默认）。停用服务商或删除模型/服务商若命中当前全局默认，在同一次原子写里把全局默认清空留空，**不自动改选其他默认模型**；会话已存选择不变，下次请求前提示改选。
+- **影响预查与确认刷新（`Catalog.Impact`）**：打开移除服务商/模型确认弹窗前调 `Impact(ModelRef)` 得到 `Revision`、去重受影响会话数与标题样本（合并 `MetaStore.ListMeta` 中未打开会话 `Meta` 的模型选择与当前打开会话 `Snapshot` 模型，按 `SessionID` 去重）以及 `DefaultAffected`。UI 据此渲染「N 个会话正在使用该服务商」与默认模型变化说明；确认删除时把该 `Revision` 作为 `expectedRevision` 传给 `Remove*`——若预查后目录或影响已变，`Remove*` 因 CAS 失败返回 `ErrCatalogConflict`，UI 重新查 `Impact` 刷新说明后再确认（严格满足 `DESIGN.md`「影响范围变化须刷新后重新确认」）。UI 弹窗不传替代默认模型，受影响的全局默认移除后一律留空。
+- **连接测试契约（`Catalog.TestConnection`）**：供服务商行「测试连接」使用（UI 在无模型时禁用按钮并在点击后显示「正在测试…」防并发重复点击；后端同时兜底无模型拦截）。①前置拦截：**缺密钥、服务商已停用、无模型**时不调用任何 `Provider`、不发起网络请求（结果 `InvokedProvider=false`、`Attempts=0`），直接返回 `OK=false` 与对应脱敏原因（缺密钥原因含环境变量名）。②正常测试：按与正式会话相同的 Provider 解析路径（含 `Options.Providers` 覆盖）取实例并**直接调用 `Provider.Generate`**——不创建 `Session`、不经过协调者 `coding`、**不发送任何用户会话历史 / `AGENTS.md` / Skill 索引 / 附件**，`History` 只放 1 条固定测试文本消息（`ping`），`System` 为空或固定短指令，`Tools=nil`、`ToolChoice=ToolChoice{Mode:"none"}`（禁工具调用防副作用）、`Thinking=Level:"off"`、`MaxAttempts=1`（不重试）、独立 `Deadline` **15s**。③结果与隔离：不写 `history.jsonl`、不发会话 `Observer` 事件、不产生 `RunResult`、不计入任何会话 `Usage`；`demo` 服务商走本地确定性 `Generate`（网络出网数 `Attempts=0`）。调用共享 Runtime `MaxModelRequestsPerRuntime` 信号量并响应 `ctx` 取消。返回 `ConnectionTestResult{OK, ModelID, InvokedProvider, Attempts, Latency, Reason}`：失败原因按错误类别映射为可读短句并经密钥脱敏兜底（绝不包含凭据原值），UI 显示「连接失败：<Reason>」且保留说明行密钥状态 chip。
+- **目录与路由联动**：`Catalog` 每次成功写入或 `Reload` 成功后自动在 Runtime 发布新的全局 Provider 路由快照（内置工厂按新 `ProviderSpec` 实例化；`Options.Providers` 显式注入实例按 G08 覆盖规则优先）。新会话立即使用新路由；已打开会话在下次模型请求解析 Provider 时按已生效 `(ModelProvider, ModelID)` 从新快照取实例，在途 `Generate` 继续持有旧实例到结束（只替换 `Provider` 配置实例，不改 Go 扩展注册表，不属于热替换扩展代码）。`Session.Config().Reload(ReloadConfig)` 与 `Catalog.Reload` 共用重读和路由发布函数。
 - 凭据默认只支持环境变量（通过 `AuthResolver` 解析，设置页只显示「已设置 / 未设置」与变量名，不显示密钥明文）；凭据文件不写进 `config.yml` 普通文本字段。
 - 项目说明：按规则读取工作区根 `AGENTS.md`（若不存在可读 `README.md` 前若干行作为可选补充，默认以 `AGENTS.md` 为准），作为项目上下文块注入，超长按字节/行截断并注明来源路径。
 - **Skill 发现（只读索引 + 按需加载）**：扫描用户目录 `~/.gax/skills/<name>/SKILL.md` 与项目目录 `<workspace>/.gax/skills/<name>/SKILL.md`（及通过 `SkillSource` 注册的进程内来源）。解析 frontmatter 的 `name` 与 `description`（解析失败给出诊断不中断全部索引）；同名项目与用户冲突按明确优先级（项目 > 用户 > 内置）裁决并记录来源。只把名称、描述与 `skill://<name>` URI 注入系统提示索引；模型需要时通过通用资源读取（内置 `read` 支持 `skill://` 与文件路径受控解析，返回 `SKILL.md` 正文与其目录内相对资源路径说明）。**Skill 正文只是文本指令，不自动获得执行权限**；Skill 内附带的脚本仍需模型通过 `bash` 调用并走正常审批。
@@ -416,7 +433,7 @@ sequenceDiagram
 | 端口 | 公开包与接口 | 能做什么 | 边界与失败语义 |
 |---|---|---|---|
 | **1. 工具扩展** | `sdk/tool`：`Registration` / `Tool` | 向 Registry 增加自定义工具（代码搜索、内部 CLI 封装、业务 API 等），出现在 Selection 与模型 Schema 中，与内置工具走完全相同的审批、并发、取消、落盘与工具卡流程 | 必须声明 `Effect`；未声明 `Resources` 保守串行；`Execute` 必须响应 ctx 取消。纯 Go 函数无法被强杀，超时后协调者不傻等，槽标记为未确认/超时但进程内失控 goroutine 由文档明确告知开发者负责 |
-| **2. Provider 扩展** | `sdk/model`：`Provider` / `Options.Providers` | 注册自定义模型后端（本地推理服务、私有网关、新协议、回放器）。装配规则：`models.yml` 的每个服务商条目由内置工厂按 `apiType` 在 `sdk.New` 与 `Reload(ReloadConfig)` 时实例化为 Provider（键＝`providerID`）；`Options.Providers` 显式注入的实例**覆盖**同 `providerID` 的内置工厂结果，仅当键与内置协议保留字（`anthropic` / `openai-compatible` / `demo`）冲突时报错；`Reload` 生成新路由快照供下一次请求使用，在途 `Generate` 继续持有旧实例 | 必须遵守 `Generate` 单终结、ctx 取消、`MaxAttempts` 预算与 `Thinking` 语义；无法满足的参数在调用前返回 `model.Error{Category: ErrorUnsupported}` |
+| **2. Provider 扩展** | `sdk/model`：`Provider` / `Options.Providers` | 注册自定义模型后端（本地推理服务、私有网关、新协议、回放器）。装配规则：`models.yml` 的每个服务商条目由内置工厂按 `apiType` 在 `sdk.New`、`Catalog` 保存/`Reload` 及会话 `Reload(ReloadConfig)` 时实例化为 Provider（键＝`providerID`）；`Options.Providers` 显式注入的实例**覆盖**同 `providerID` 的内置工厂结果，仅当键与内置协议保留字（`anthropic` / `openai-compatible` / `demo`）冲突时报错；`Reload` 生成新路由快照供下一次请求使用，在途 `Generate` 继续持有旧实例 | 必须遵守 `Generate` 单终结、ctx 取消、`MaxAttempts` 预算与 `Thinking` 语义；无法满足的参数在调用前返回 `model.Error{Category: ErrorUnsupported}` |
 | **3. 命令与 Skill 扩展** | `sdk/extension`：`Command` / `SkillSource` | `Command`：注册斜杠命令（如 `/review`）与命令面板动作；`Run` 在 worker goroutine 执行（协调者只路由与登记），返回文本即 `Handled` 不启动模型，返回非空 `NextPrompt` 才由协调者代为提交（空闲 `Prompt` / 运行中 `Steer`）；空闲与运行中都可提交；`SkillSource`：动态提供 Skill 元数据与 `SKILL.md` 内容（如从企业内部仓库只读拉取） | `Command.Run` 拿到受限上下文（工作区 cwd、会话只读信息、交互/通知回调），**不直接拿到可变会话状态指针**；需要改文件/跑命令必须返回提示词走主 Loop 或显式通过审批入口；同 `PromptID` 执行期间重复提交不重复执行副作用 |
 | **4. 生命周期 Hook** | `sdk/extension`：`Hooks`（仅 3 个点位） | ①`BeforeRequest(ctx, Info) (Patch, error)`：在每次模型请求前运行，可追加只读上下文文本块到系统尾部（如内部工程规范片段），或返回错误否决本次请求（本次输入未写入历史则释放认领）；②`AfterTool(ctx, Info) (ResultPatch, error)`：工具完成后运行，可改写**模型看到的文本摘要**（如压缩冗长日志），不改落盘的原始证据与状态码；③`OnEvent(ctx, Event)`：只读订阅会话事件流，用于审计、埋点、自定义同步 | Hook 带独立超时（默认 `BeforeRequest` 3s、`AfterTool` 2s；`OnEvent` 异步投递到有界队列，扩展消费慢则丢弃并记诊断，绝不阻塞会话或历史落盘）。同步 Hook panic 被运行时 recover 并转成诊断错误：`BeforeRequest` 失败按「不追加片段」处理（配置为严格模式时才否决请求），`AfterTool` 失败保留原结果；**审批裁决不经过第三方 Hook**，因此第三方 Hook 故障不可能把审批放宽成允许 |
 
@@ -444,6 +461,12 @@ sequenceDiagram
 ### 8.1 宿主职责与视图同步
 
 `internal/desktop`（或 `internal/ui`）负责窗口、工作区/标签、系统菜单、弹层焦点与退出流程；`ui` 只渲染不可变快照并发出定向 `session.Session` 调用。窗口直接嵌入 `sdk.Runtime`，不要求本机先跑 RPC 服务，也不另建「窗口内调度器」（`AppCore` 若存在只做生命周期与视图绑定门面）。工作区列表（路径、排序、移除）是宿主状态，由桌面持久化到 `~/.gax/workspaces.json`；移除工作区前用 `Runtime.List(CWD)` 展示关联会话并检查该工作区终端，不删除仓库文件与历史。
+
+- **主线程与入口锁定（G17）**：桌面构建唯一入口文件为 `cmd/gax/desktop.go`（`//go:build desktop`），其 `init` 调 `runtime.LockOSThread()`（Headless 默认构建不含该文件，不锁主线程），入口函数调用 `app.RunApplication(start)`（Viva `v0.7.1`：`start` 在锁定的原生事件循环 goroutine 上执行，必须打开至少一个窗口否则返回 `ErrNoWindows`）。`main.go`（无标签，只含 `main`）、`cli.go`（无标签，纯 Headless `runHeadless`）与互斥的 `entry_headless.go`（`!desktop`）/ `desktop.go`（`desktop`）保证同一构建只有一个 `entry` 实现且 `main` 不重定义；`internal/ui` 不带 build 标签、只由 `desktop.go` 引用。窗口/页面 model 的可变字段只在 Viva 应用（窗口）线程读写。
+- **跨线程投递唯一走 `app.Delivery`（G17）**：后台 goroutine（`Observer.Subscribe` 事件泵、PTY 读取与终端网格更新循环、`Catalog.TestConnection` 异步任务、命令/后台任务回调）**不得直接读写 UI model 可变字段，也不得把 `ui`/`gfx` 页面节点跨 goroutine 传递**；只能通过 `application.Delivery()`（`*app.Delivery`，`Post` 本身不阻塞调用方、上限 `app.PostLimit = 10000`）投递闭包到应用线程执行：
+  - **可替换的幂等完整快照**（流式预览已累积文本快照、终端脏行/网格视图快照、`Snapshot` 整体状态）：走 `delivery.PostLatest(slot, fn)`；`slot` 在视图创建时用 `delivery.NewLatest()` 一次性注册（每视图固定少量 slot，绝不每事件新建），视图销毁时 `slot.Release()`。`PostLatest` 队列满也不失败、每 slot 最多保留一个待执行更新——因此**只传当前完整最新状态，绝不传增量 delta 或终态/新建/审批建立等不可丢转换**。
+  - **不可丢状态转换**（Run 状态变更、`RunResult` 终态、审批请求建立/撤销、错误态、`Gap` 重同步信号）：走 `delivery.Post(fn)`，**必须检查 `bool` 返回值**（队列满 10000 或 loop 未绑定/已结束返回 `false`）。返回 `false` 且应用未退出时：把对应视图 `resyncNeeded` 原子标记置位，并在下一次成功 `Post` 或视图重进（`viewEpoch` 匹配）时重新拉取 `Observer.Snapshot` + `HistoryPage` 全量恢复，绝不静默丢终态。loop 已退出导致的 `false` 只让后台泵 goroutine 退出（应用正在关闭）。
+- **应用线程不做阻塞调用（G17）**：Viva 应用线程回调（按钮、快捷键、输入框事件）只做纯 UI 状态更新与任务派发；所有可能等待信箱、磁盘 fsync 或网络的公开方法（`Submit`、`Abort`、`Respond`、`Navigate`/`Branch`/`Fork`、`Inbox.SaveDraft`、`History.Compact`、`Close`、`Config` 变更、`Catalog` 的 `View`/`Reload`/`Save*`/`Remove*`/`Impact`/`TestConnection`）以及 `Subscribe` 阻塞读取，一律放到 **worker goroutine** 用带有限超时的 `ctx` 执行，完成后通过上述 `Delivery` 方法把不可变结果（字符串、计数、布尔、错误摘要）投递回应用线程更新 loading/按钮/chip。每个 `sessionId` 的事件泵 goroutine 把事件先转为剥离 `Opaque` 的不可变展示副本再投递（与 `go-kernel.md` §6 一致），中文 IME 组合态处理见 §6.5。
 
 - **观察对象绑定**：每个窗口视图绑定 `sessionId + instance + viewEpoch`。每次切换标签、关闭重开标签、Navigate 后观察同一 Session 的新状态，视图比较 `Stamp` 与递增的 `viewEpoch`（切换标签递增视图自己的代次），`A → B → A` 时第一次 A 的迟到事件因 `viewEpoch` 不匹配被丢弃。会话句柄本身不因焦点变化重定向。
 - **快照 + 游标订阅**：进入会话先取 `Snapshot`（含游标 `Cursor`），再用 `Subscribe(ctx, cursor)` 订阅增量；事件流按内容块合并文本增量（节流合并相邻 delta，不合并工具边界与终态）。订阅返回 `Gap` / `Stale` 或实例变更时，重新取 `Snapshot` + `HistoryPage` 补齐正文，不清空草稿、不重新提交未确认输入。历史节点列表（Branch / Fork 选择）用 `HistoryPage` 全树分页，条目带子节点数（>1 即分支点）与是否在当前叶路径上。
@@ -478,14 +501,15 @@ sequenceDiagram
 | S1 空闲 Prompt 与运行中 Steer | 空闲 `Prompt` 启动 Run；运行中 `Prompt` 明确拒绝；运行中发 3 条 `Steer` 在当前流或工具批次安全边界只认领交付一次，顺序不变，写入历史各一次，最终只一个 Run 终态与一个 `settled` |
 | S2 停止取回与认领竞态 | Steer 处于「已认领未写入历史」时并发 `Abort(Withdraw)`：该组不进入模型上下文也不留在历史，`Restored` 返回且只返回一次，`LookupInput` 为 `OutcomeWithdrawn`；`Abort(Interrupt)` 则进入 `staged` 暂存且不自动重发；重新提交使用新 `PromptID` 成功执行 |
 | S3 审批与迟到应答 | 三档两两不同：注册一个 `Effect=Write` 工具，`write` 模式自动允许、`always-ask` 需确认、`yolo` 自动批准但硬拒绝（如 `.env` 禁读）仍生效；`write` 模式下 `bash`（`exec`）触发审批，拒绝返回 `ResultDenied` 但 Run 可继续；超时/停止后迟到 `Respond` 无效；`Interactive=false` 时未授权 `exec` 直接拒绝不放行；Hook 故障不改变审批结果 |
-| S4 工具乱序完成、崩溃与顺序投影 | A（慢写）、B（快写）、C 并发，B 先完成先落盘，模型历史投影仍为声明序 A→B→C；批次中途插入 `meta_change`、`note` 与 `advance=false` 旁路记录后投影仍为声明序且不拒发；在 A 未完成时模拟进程崩溃重开：B 的真实结果被保留不被标为 `unknown`，只有缺失项被补合成结果，修复后第二次打开字节与合成记录数不再变化 |
+| S4 工具乱序完成、崩溃与顺序投影 | A（慢写）、B（快写）、C 并发，B 先完成先落盘，模型历史投影仍为声明序 A→B→C；批次中途插入 `meta_change`、`note` 与 `advance=false` 旁路记录后投影仍为声明序且不拒发；在 A 未完成时模拟进程崩溃重开：B 的真实结果被保留不被覆盖或标为 `unknown`，只有缺失项被补合成结果且**全部**为 `status=unknown, synthetic=true`（无论是否写过 `exec_start`，不合成 `canceled/denied`），修复后第二次打开字节、条目数与 `Revision` 完全不变 |
 | S5a 写后断流与重试停止 | 上一批工具已完成、下一 Turn 流中途断开：不自动重放工具；退避或限流重试中发 `Abort`，退避与在途流立即终止，迟到增量不进入新 Run 正文，已知 Attempt 用量不重复累计；`ErrorContextOverflow` 不走进退避而触发压缩；`Submit(Continue=true)` 续跑不追加用户消息、不重做已落盘工具 |
 | S5b 输出截断与半截工具调用 | 流在工具参数中途截断（`StopLength`）：该批未执行项补 `ResultCanceled(output_truncated)`、不留悬空 `Call`、不执行任何副作用；含未配对 `Call` 的半截助手消息不落盘；无工具调用时 Run 以 `failed(output_truncated)` 结束并可 `Continue` 续跑 |
 | S6 最小压缩与上下文切换模型 | 长会话超阈值或手动 `Compact` 生成一条新 `compaction` 记录，旧 JSONL 记录未删除，新投影工具组完整且字节确实缩短；摘要期间 `Abort` 或摘要失败不写空压缩、不隐式重启已停止任务；压缩无收益不写记录；切换模型后重编码历史且剥离旧模型 `Opaque`，私有 `Opaque` 在同模型重开后仍可恢复且不出现于普通事件正文 |
-| S7 会话树 Navigate / Branch / Fork 与旧路径作业 | `U1→A1→U2→A2` 下对 U2 `Navigate` 返回草稿 U2 且不新建会话；`Branch(U2)` 新建会话、源句柄不变；`Fork` 定点与整树复制正确；切叶后旧路径后台 Shell 完成只写 `advance=false` 旁路结果与通知，**不唤醒当前新分支**；活动 Run 未停止时 `Navigate` 报 `Busy` |
-| S8 双 Shell 独立与后台 Shell 去重 | Agent 在持久 Shell 改 `cd`/环境变量不影响桌面用户 PTY，反之亦然；Agent `Close` 或停止 Run 不杀用户终端；`bash` 超时转后台时该槽以 `ResultOK` 终结并给出 `JobID`；后台作业完成只交付一次（接管/通知交错不重复），结果写成 `note(modelVisible, source=job_result)` 而非 `toolResult`，唤醒后下一次 `Generate` 的 `History` 通过完整配对与 Provider 编码；会话 `idle` 时默认不因后台完成自动发起模型请求，Run 处于 `waiting` 时能唤醒续跑，Run 仍在 `running` 时完成的作业结果以 `advance=true` 进入下一 Turn 的 `History`，`waiting` 期间提交的 Steer 立即以新 Turn 交付、不等作业；作业状态变化与终态各发一次 `jobs` 事件且终态不重复，`Snapshot.Jobs` 与 `Jobs().List` 一致；收起终端 rail 后 PTY 持续输出不卡死，重开屏幕一致，Shell 崩溃不偷偷重发上条命令 |
+| S7 会话树 Navigate / Branch / Fork 与旧路径作业 | `U1→A1→U2→A2` 下对 U2 `Navigate` 返回草稿 U2 且不新建会话；纯 `Navigate` 前后逻辑 `Revision` 与 `Written/Synced` 不变、`pathEpoch` +1，重开后选叶与 `Revision` 初值（已验证前缀非 Header 条目数）正确；用存储屏障卡住 `Navigate` 的 `SaveMeta` 时 C 不阻塞（查询与 `Respond` 正常），期间并发 `Navigate` 报 `Busy`、启动新 Run 的 `Submit` 回执 `Rejected(nav_in_progress)`、`SaveDraft` 报 `Busy`，调用方超时离开后释放屏障仍保证内存叶与 `state.json` 一致；`Branch(U2)` 新建会话、源句柄不变；`Fork` 定点与整树复制正确；切叶后旧路径后台 Shell 完成只写 `advance=false` 旁路结果与通知，**不唤醒当前新分支**；活动 Run 未停止时 `Navigate` 报 `Busy` |
+| S8 双 Shell 独立与后台 Shell 去重 | Agent 在持久 Shell 改 `cd`/环境变量不影响桌面用户 PTY，反之亦然；Agent `Close` 或停止 Run 不杀用户终端；`bash` 超时转后台时该槽以 `ResultOK` 终结并给出 `JobID`；后台作业完成只交付一次（接管/通知交错不重复），结果写成 `note(modelVisible, source=job_result)` 而非 `toolResult`，唤醒后下一次 `Generate` 的 `History` 通过完整配对与 Provider 编码；会话 `idle` 时默认不因后台完成自动发起模型请求，Run 处于 `waiting` 时能唤醒续跑，Run 仍在 `running` 时完成的作业结果以 `advance=true` 进入下一 Turn 的 `History`，`waiting` 期间提交的 Steer 立即以新 Turn 交付、不等作业；作业状态变化与终态各发一次 `jobs` 事件且终态不重复，`Snapshot.Jobs` 与 `Jobs().List` 一致；收起终端 rail 后 PTY 持续输出不卡死，重开屏幕一致，Shell 崩溃不偷偷重发上条命令；G16 协议与所有权：前台命令带 `sleep 1 &` 类后台子进程时仍在收敛窗口内返回不等管道 EOF；前台超时转后台后旧 Shell 不再接收新前台命令，新前台 Shell 以最后同步 `cwd` 在旧命令运行期间独立完成下一条命令且工具结果如实说明环境变量未迁移，旧后台任务最终按真实退出码与输出只交付一次；超时 `terminate` 与用户 `Abort` 杀掉旧进程组不留孤儿 `sleep` 且不重发上条命令；显式后台命令不占用持久前台 Shell |
 | S9 进程内扩展端口隔离与配置信任 | 注册自定义 `Tool`（走同一审批入口）、自定义 `Provider`、`Command`（本地命令零模型调用完成）与 `SkillSource`；`BeforeRequest`/`AfterTool` 超时与 panic 被隔离且不泄露敏感参数，`OnEvent` 慢消费不阻塞会话；损坏 `models.yml` 报具体错误不伪装空列表；只注入自定义 `Store` 未给 `MetaStore/BlobStore` 明确报 `Unsupported` |
-| S10 双入口与导入图门禁 | Headless CLI 与（批次 2）Viva 桌面跑同一 SDK 完成「读代码→改文件→跑测试→解释失败再修复→重开续聊」；默认构建（无 `desktop` tag）`go list -deps` 不含 Viva、窗口绑定与用户 PTY 视图包 |
+| S10 双入口与导入图门禁 | Headless CLI 与（批次 2）Viva 桌面跑同一 SDK 完成「读代码→改文件→跑测试→解释失败再修复→重开续聊」；默认构建（无 `desktop` tag）`go list -deps` 不含 Viva、窗口绑定与用户 PTY 视图包；入口文件按 `main.go`/`cli.go`（无标签）+ `entry_headless.go`（`!desktop`）/`desktop.go`（`desktop`）互斥组织无 `main` 重定义，`internal/ui` 无标签但仅被 `desktop.go` 引用；桌面构建运行 `go run github.com/vivaui/viva/cmd/viva vet ./internal/ui` 通过（无未检查 `Post` 返回值、无 UI 节点跨 goroutine）；后台 goroutine 投递经 `Delivery` 在应用线程执行，`PostLatest` 不用于不可丢终态转换 |
 | S11 会话目录、配置信任与资源发现 | `Runtime.List` 只读 `MetaStore` 即给出侧栏与归档页所需 `CWD / Title / EntryCount / CreatedAt`（不打开日志）；`Archive` / `Delete` 语义与 `ErrBusy` 边界成立，删除后本会话 `blobs/` 一并清理；项目配置只能收紧审批（把 `yolo` 降为 `write` 生效、试图放宽硬拒绝被拒）；损坏 `config.yml` / `models.yml` 报具体文件与行号不伪装空配置；`.env` 默认禁读且 `read` 不能绕过；Skill 同名冲突按项目 > 用户 > 内置裁决并记录来源；`Resume` 时 `CWD` 与 `Meta.CWD` 不一致仍可打开、工具用新 `CWD` 并发 `workspace_changed` 事件 |
+| S12 模型目录管理、配置恢复与连接测试 | `Runtime.Providers()` 完成服务商/模型 CRUD 与全局默认设置并原子写 `models.yml`（`0600`），错误 `expectedRevision` 或外部手改文件后写返回冲突且不覆盖；写入损坏 `models.yml` 后 `View` 给出带行号的 `LoadError`、写方法全部拒绝且原文件字节不变，`Reload` 在修复后恢复；停用或删除命中全局默认时默认原子清空留空、会话已存选择不自动替换，确认弹窗用 `Impact` 统计含未打开会话的去重引用数且 CAS 过期时刷新重确认；会话 `SetModel`/`SetApprovalMode` 落盘生效后重开恢复该选择（`OpenOptions.Model` 显式覆盖优先），`Navigate` 不改选择；连接测试在缺密钥/停用/无模型时不发任何请求（`InvokedProvider=false`），正常测试 `Request` 不含任何目标会话历史与工具调用（`ToolChoice=none`、`MaxAttempts=1`）且测试前后目标会话 `history.jsonl`、用量与事件流零变化，失败原因不泄漏密钥原文；`Catalog` 修改服务商 Endpoint 后新会话用新实例、在途请求持旧实例完成 |
 
 每条验收记录包含：`场景编号 + 平台/配置 + 期望行为 + 实际结果 + 差异原因 + 证据链接/输出 + 状态（未执行/通过/失败/不可验证）`。
