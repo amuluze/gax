@@ -1,12 +1,12 @@
-# gax 设计规范 v1.4（精简核心基线）
+# gax 设计规范 v1.5（精简核心基线）
 
 > **定位**：gax 桌面窗口的设计意图、token、布局、组件、状态、文案与验收口径。稿件为 `.pen/gax.ax`（设计即代码，ax 1.6），承载「长什么样」；本文件承载「为什么这样」「哪些不可变」。
 >
-> **裁决顺序**：[架构设计 v4.1](.docs/architecture.md) 行为契约 → [Go 内核设计 v2.1](.docs/go-kernel.md) 跨包交接契约 → 本文件 → `.pen/gax.ax` → 实现代码。Go 签名与行为契约冲突时记入 `go-kernel.md` §8.2 缺口表修订签名，不改行为迁就签名。
+> **裁决顺序**：[架构设计 v4.2](.docs/architecture.md) 行为契约 → [Go 内核设计 v2.2](.docs/go-kernel.md) 跨包交接契约 → 本文件 → `.pen/gax.ax` → 实现代码。Go 签名与行为契约冲突时记入 `go-kernel.md` §8.2 缺口表修订签名，不改行为迁就签名。
 >
 > **事实时态**：本文件写应然，不标「已实现」。稿件、实现与本文件的差异集中登记在项目缺口台账（§8.3），不反向改写本规范。
 >
-> **当前基线**：行为与内核基线为 2026-12-29 精简核心 v4.1 / v2.1；`.pen/gax.ax` 为 38 页稿（30 个图标名），已于 2026-12-29 同步精简单 Steer 输入通道、数据目录与快捷键文案（稿内 `state` 定位字段与组件 token 保留）。v4.1 / v2.1 修订补齐会话管理、草稿/暂存接口与扁平存储寻址，稿面无需改页；对应差异见 §8.3 TC-09–TC-14。剩余未单独画出的扩展交互与真机验收差异见 §8.3。批次顺序与范围见 [实现批次拆分](.docs/batches.md)。
+> **当前基线**：行为与内核基线为 2026-12-29 精简核心 v4.2 / v2.2；`.pen/gax.ax` 为 38 页稿（30 个图标名），已于 2026-12-29 同步精简为单 Steer 输入通道、数据目录与快捷键文案（稿内 `state` 定位字段与组件 token 保留）。v4.1 / v2.1 修订补齐会话管理、草稿/暂存接口与扁平存储寻址，稿面无需改页；对应差异见 §8.3 TC-09–TC-14。v4.2 / v2.2 修订为契约勘误与补缺（投影过滤口径、`waiting` 期 Steer 唤醒、运行中作业结果归属、`demo` 接口类型、工具卡「已跳过」态），稿面同样无需改页；对应差异见 TC-16–TC-17。稿件已于 2026-12-29 完成 ax 1.6 闭集合规化（`icon.size`、`lineHeight {unit, value}`、overlay `scrim`、清除闭集外字段）并抽取 14 个 symbol（§5.6），38 页渲染与改稿前逐页一致。剩余未单独画出的扩展交互与真机验收差异见 §8.3。批次顺序与范围见 [实现批次拆分](.docs/batches.md)。
 
 ## 0. 阅读导航
 
@@ -39,9 +39,9 @@
 |------|----------|--------|
 | `.pen/gax.ax` | 版式、间距、色值字面量、文案原文、组件几何、页面状态字段 | 意图解释、状态机、失败语义 |
 | 本文件 | 设计意图、token 登记与治理、布局 / 组件 / 状态规格、文案、无障碍、验收口径 | 领域判定、实现状态 |
-| `.docs/architecture.md` v4.1 | 精简核心行为契约：会话与双 Shell、精简输入通道、会话树、最小压缩、审批、进程内扩展端口与失败判定 | 呈现 |
-| [Go 内核设计](.docs/go-kernel.md) v2.1 | Go 公开类型与签名、包边界、goroutine 所有权与汇合协议、JSONL 格式与验证项 | 视觉与交互呈现 |
-| [实现批次拆分](.docs/batches.md) v2.1 | 3 批次顺序与范围：批次 1 为内核/持久化/双 Shell 后端/CLI，批次 2 为 Viva 桌面会话与终端宿主，批次 3 为按需扩展适配器 | 行为裁决 |
+| `.docs/architecture.md` v4.2 | 精简核心行为契约：会话与双 Shell、精简输入通道、会话树、最小压缩、审批、进程内扩展端口与失败判定 | 呈现 |
+| [Go 内核设计](.docs/go-kernel.md) v2.2 | Go 公开类型与签名、包边界、goroutine 所有权与汇合协议、JSONL 格式与验证项 | 视觉与交互呈现 |
+| [实现批次拆分](.docs/batches.md) v2.2 | 3 批次顺序与范围：批次 1 为内核/持久化/双 Shell 后端/CLI，批次 2 为 Viva 桌面会话与终端宿主，批次 3 为按需扩展适配器 | 行为裁决 |
 | 实现代码与测试 | 是否已实现 | 规范来源 |
 | 项目缺口台账 | 稿件、实现与本文件的差异及处置 | 规范正文 |
 
@@ -257,7 +257,7 @@ gax 是以 Go 实现、以 Viva 原生窗口为主入口的桌面 Coding Agent�
 
 ### 5.1 页面地图
 
-下表盘点现有 38 页稿件，不定义运行行为。精简单 Steer 输入通道（含输入底栏去除通道选择 chip、`pg-queue` 改为单 Steer 有序撤回列表）、数据目录与快捷键文案已同步入稿，稿与规范口径一致；剩余未单独画出的入口与真机验收差异见 §8.3。分组按界面划分，稿内 `pages` 数组页序与本表行序严格一致：`session`（会话 20 页：前 15 页完整窗口状态流「入口与工作区 → 载入 → 运行/等待确认 → 停止/中断 → 完成/失败 → 核实与模型诊断」，后 5 页独立弹窗样本「首次启用 → 管理待发运行/停止 → 选择模型 → 命令面板」）→ `rail`（终端 rail 展开态 3 页）→ `settings-general`（设置 · 常规，暗 / 亮对等 + 窄窗 3 页）→ `settings-model`（设置 · 模型 8 页：前 5 页设置面板状态、后 3 页添加/预设/移除子弹窗）→ `settings-other`（设置 · 其他分类，按左导航顺序：终端 / 快捷键 / 会话 / 关于 4 页）。
+下表盘点现有 38 页稿件，不定义运行行为。精简为单 Steer 输入通道（含输入底栏去除通道选择 chip、`pg-queue` 改为单 Steer 有序撤回列表）、数据目录与快捷键文案已同步入稿，稿与规范口径一致；剩余未单独画出的入口与真机验收差异见 §8.3。分组按界面划分，稿内 `pages` 数组页序与本表行序严格一致：`session`（会话 20 页：前 15 页完整窗口状态流「入口与工作区 → 载入 → 运行/等待确认 → 停止/中断 → 完成/失败 → 核实与模型诊断」，后 5 页独立弹窗样本「首次启用 → 管理待发运行/停止 → 选择模型 → 命令面板」）→ `rail`（终端 rail 展开态 3 页）→ `settings-general`（设置 · 常规，暗 / 亮对等 + 窄窗 3 页）→ `settings-model`（设置 · 模型 8 页：前 5 页设置面板状态、后 3 页添加/预设/移除子弹窗）→ `settings-other`（设置 · 其他分类，按左导航顺序：终端 / 快捷键 / 会话 / 关于 4 页）。
 
 | 分组 | 页 | 稿页 id · 视口 | 用途 | 稿 |
 |------|----|----------------|------|----|
@@ -268,7 +268,7 @@ gax 是以 Go 实现、以 Viva 原生窗口为主入口的桌面 Coding Agent�
 | session | 载入中 | `pg-loading` · 1180×780 | load=loading；保留消息列高度，隐藏归档 | 有 |
 | session | 载入失败 | `pg-load-failed` · 1180×780 | load=failed；重试载入 | 有 |
 | session | 运行中 | `pg-run` · 1180×780 | run=running，pending=channels；Steer 待发摘要（下一安全边界生效）与独立草稿 | 有 |
-| session | 等待确认 | `pg-waiting` · 1180×780 | run=waiting，waiting=approval；审批请求来源、最终参数、影响与允许 / 拒绝 | 有 |
+| session | 等待确认 | `pg-waiting` · 1180×780 | run=running，waiting=approval；审批请求来源、最终参数、影响与允许 / 拒绝 | 有 |
 | session | 正在停止 | `pg-canceling` · 1180×780 | run=stopping，pending=channels；等待终态 | 有 |
 | session | 已停止 | `pg-stopped` · 1180×780 | run=stopped，abort=stopped，pending=staged；保留草稿和 3 条暂存 | 有 |
 | session | 已中断 | `pg-interrupted` · 1180×780 | run=stopped，abort=interrupted，pending=staged；保留部分输出与草稿，3 条暂存 | 有 |
@@ -307,9 +307,9 @@ gax 是以 Go 实现、以 Viva 原生窗口为主入口的桌面 Coding Agent�
 - `view`: `new-chat` / `session`
 - `workspace`: `none` / `missing`
 - `pending`: `channels` / `staged`
-- `run`: `running` / `waiting` / `stopping` / `stopped` / `completed` / `failed`
+- `run`: `running` / `stopping` / `stopped` / `completed` / `failed`（契约 `State==waiting`「等待后台命令」不借用 `run` 值；补样张时用 `waiting=background`）
 - `abort`: `stopped` / `interrupted`
-- `waiting`: `approval`
+- `waiting`: `approval`（等待确认，此时 `run` 仍为 `running`）
 - `recovery`: `unknown`
 - `model`: `unavailable`
 - `load`: `loading` / `failed`
@@ -342,7 +342,7 @@ gax 是以 Go 实现、以 Viva 原生窗口为主入口的桌面 Coding Agent�
 | 区域 | 固定顺序（自上而下 / 自左而右） |
 |------|--------------------------------|
 | 标题栏（高 44，横向内边距 16，gap 10，底 `bg-sidebar`，下方无线） | ① 红绿灯 ×3（12px，间距 8；平台原生） ② 侧栏开关 28×28 r8（`panel-left` 16 `text-secondary`） ③ 会话标签页（有活动会话时）：`bg-card` r8，内边距 6/10，gap 8 = 标题 `text-md`/500 `text-primary` + 状态点 7（运行中 `accent`、失败 `diff-red`、已停止空心环 `text-tertiary`、已中断空心环 `text-secondary`、载入中不画）+ 关闭 28×28 r8（`x` 12 `text-tertiary`） ④ 新建 28×28 r8（`plus` 16 `text-secondary`） ⑤ 弹性空隙 ⑥ 三项：终端 rail（`square-terminal` 16；关闭时 `text-secondary`，无会话时 `text-tertiary`，激活时 `bg-active` 底 + `accent` 图标）、主题（`sun-moon` 16 `text-secondary`）、设置（`settings` 16 `text-secondary`），各 28×28 r8，间距 10 |
-| 侧栏（宽 264，纵向 gap 4，内边距 0 / 12 / 12 / 12，底 `bg-sidebar`） | ① 品牌行：色标 18×18 `accent` r6 +「gax」`text-2xl`/700 ② 分组标签「工作区」`text-xs`/600 `text-tertiary` + 右侧添加工作区图标 `square-plus` 15 `text-secondary`（独立 28×28 r8） ③ 工作区行 r8：`bg-card` 底，内边距 6/8，gap 8；`folder` 15 `text-secondary` + 名称 `text-md`/500 `text-primary` + 分支 pill（`bg-sidebar` r999，内边距 2/8，`font-mono` `text-xs`/500 `text-secondary`）+ 弹性 + `message-square-plus` 13 + `trash` 13（`text-tertiary`，各占独立 28×28 r8） ④ 工作区下会话列表（滚动，gap 2，上内边距 4，左缩进 20，标题与工作区名对齐）：会话行 r8，内边距 7/8/7/12（带归档按钮的选中行 2/8/2/12）；默认透明、标题 `text-md`/400 `text-secondary`；选中 `bg-card` + `text-primary`/500；行尾状态 chip；选中且可归档时常显独立 28×28 r8 归档按钮（`archive` 13 `text-tertiary`，提示「归档会话」）；带归档按钮的选中行标题一律定宽截断，不换行、不挤压 chip 与归档按钮；定宽 = 行内容宽 − chip − 归档 28 − 间距 − 6（`pg-stopped` / `pg-failed` / `pg-tool-unknown` / `pg-interrupted` 96，`pg-waiting` 86，`pg-completed` / `pg-workspace-missing` 150）；标题被截断时，悬停或键盘聚焦该行以提示显示完整标题（锚在标题上方、不占布局、Esc 关闭，静态稿不画）；载入中、载入失败、运行中及正在停止时隐藏 ⑤ 末尾「显示更早会话（N）」`text-sm` `text-tertiary`，内边距 7/8/7/12 |
+| 侧栏（宽 264，纵向 gap 4，内边距 0 / 12 / 12 / 12，底 `bg-sidebar`） | ① 品牌行：色标 18×18 `accent` r6 +「gax」`text-2xl`/700 ② 分组标签「工作区」`text-xs`/600 `text-tertiary` + 右侧添加工作区图标 `square-plus` 15 `text-secondary`（独立 28×28 r8） ③ 工作区行 r8：`bg-card` 底，内边距 6/8，gap 8；`folder` 15 `text-secondary` + 名称 `text-md`/500 `text-primary` + 分支 pill（`bg-sidebar` r999，内边距 2/8，`font-mono` `text-xs`/500 `text-secondary`）+ 弹性 + `message-square-plus` 13 + `trash` 13（`text-tertiary`，各占独立 28×28 r8） ④ 工作区下会话列表（滚动，gap 2，上内边距 4，左缩进 20，标题与工作区名对齐）：会话行 r8，内边距 7/8/7/12（带归档按钮的选中行 2/8/2/12）；默认透明、标题 `text-md`/400 `text-secondary`；选中 `bg-card` + `text-primary`/500；行尾状态 chip；选中且可归档时常显独立 28×28 r8 归档按钮（`archive` 13 `text-tertiary`，提示「归档会话」）；选中会话行标题一律定宽截断（`frame{width, height 20, clip}` 包裹 `nowrap` 文本），不换行、不挤压 chip 与归档按钮；定宽 = 行内容宽 − chip − 归档 28 − 间距 − 6（带归档按钮：`pg-stopped` / `pg-failed` / `pg-tool-unknown` / `pg-interrupted` 96，`pg-completed` / `pg-workspace-missing` 150；运行态无归档按钮：`pg-run` / `pg-rail` / `pg-rail-exited` / `pg-narrow` 140，`pg-waiting` / `pg-canceling` 128）；标题被截断时，悬停或键盘聚焦该行以提示显示完整标题（锚在标题上方、不占布局、Esc 关闭，静态稿不画）；载入中、载入失败、运行中及正在停止时隐藏 ⑤ 末尾「显示更早会话（N）」`text-sm` `text-tertiary`，内边距 7/8/7/12 |
 | 主卡片（fill，`bg-main`，r12，纵向） | ① 内容区 fill（§5.3）；新会话页为居中空态；会话页为消息列（fill）+ 输入窗口（纵向排布，外边距 8/24） |
 | 状态条（窗口级，通栏，高约 27，底 `bg-sidebar`） | 内边距 6 / 16，gap 12：①「路径 · 分支」`font-mono` `text-xs` `text-tertiary`（如 `~/Desktop/github/gax · main`）② 弹性空隙 ③ 版本「gax 0.1.0」`font-mono` `text-xs`/500 `text-secondary`。脱离主卡片，贯通侧栏与主卡片全宽；与标题栏同壳面、同横向内边距，右端与标题栏右侧按钮组同一竖列；可在设置「常规 → 界面」隐藏（§5.4），隐藏时窗口底部不留空 |
 | rail 卡片（基准宽 400，断点见 §7.2；`bg-main`，r12，纵向，与主卡片间距 8） | ① 头行：内边距 8/12，gap 8；`square-terminal` 14 `accent` + 名称「终端」`text-md`/500 + 说明 chip「login shell」（`bg-input` r999，内边距 2/8，`text-2xs` `text-tertiary`）+ 弹性 + 关闭 28×28 r8（`x` 15 `text-secondary`） ② 内容区：外层内边距 4 / 12 / 0 / 12；内部终端区 `bg-main` 内的 `term-bg` r14 块，内边距 12 / 16，gap 6 ③ 脚注：内边距 8 / 12 / 12 / 12，gap 8；状态 `font-mono` `text-xs` `text-tertiary` + 弹性 + 快捷键提示「⌘T」`text-xs` `text-tertiary`（界面字体）；稿内无头行 / 脚注分隔线与工具行 |
@@ -352,7 +352,7 @@ gax 是以 Go 实现、以 Viva 原生窗口为主入口的桌面 Coding Agent�
 - 侧栏折叠（标题栏开关）：侧栏不占宽，窗口主体左内边距变 8，主卡片占满；会话切换经标题栏标签页与 ⌘K。窄窗见 `pg-narrow` 与 §7.2。
 - 固定高度元素（标题栏、rail 头行、状态条）不压缩；消息列、会话列表、终端内容区、弹层列表与设置双栏各自滚动。
 - 基准视口终端 rail 展开时，主卡片消息列宽 444（稿 `pg-rail`），输入窗口随主卡片内容宽伸缩；状态条保持「路径 · 分支 + 版本」不变，不额外拆出分支图标。
-- 稿内各 session 页逐实例复制标题栏、侧栏、输入窗口、状态条，是有意的逐实例表达，不是缺陷；抽 symbol 的前置条件见 §5.6。
+- 稿内 session 页的状态条、品牌行、工作区行、红绿灯与图标按钮已抽 symbol（§5.6）；标题栏、侧栏会话列表与输入窗口按页面状态逐实例表达，不是缺陷。
 
 ### 5.3 工作区规格
 
@@ -372,13 +372,13 @@ gax 是以 Go 实现、以 Viva 原生窗口为主入口的桌面 Coding Agent�
 |------|---------------|------------|
 | 用户消息 | 整行容器右对齐；气泡 `accent-soft` r12，内边距 10 / 12，`text-md` `text-primary`；最大宽度为列宽 80% | 稿内为右对齐长句；多行换行 |
 | 助手正文 | 无底、整列宽 `fill_container`，`text-md`/400 `text-primary`，行高 1.5 | 流式输出时末尾跟运行提示行 |
-| 工具卡 | 整列宽 `bg-card` r8，折叠态内边距 8 / 12，gap 8，alignItems center；图标 13 `accent` + 名称 `font-mono` `text-sm`/600 `text-primary` + 参数 `font-mono` `text-sm`/400 `text-secondary`（单行，超出省略）+ 增删 `+N` / `-N` `font-mono` `text-xs`/600（`diff-green` / `diff-red`）+ 弹性 + 状态 chip + 大小或耗时 `font-mono` `text-xs` `text-tertiary` + `chevron-down` 13 `text-tertiary` | chip：运行中 / 完成 / 失败 / 未获许可 / 已取消 / 执行结果待核实。展开后在卡内追加输出块（`bg-input` r8，内边距 8 / 10，`font-mono` `text-xs` `text-primary`，行高 1.6，超 16 行块内滚动）；展开后头行 `chevron-down` 换成 `chevron-up`，卡片改为纵向布局（`pg-tool-unknown`） |
+| 工具卡 | 整列宽 `bg-card` r8，折叠态内边距 8 / 12，gap 8，alignItems center；图标 13 `accent` + 名称 `font-mono` `text-sm`/600 `text-primary` + 参数 `font-mono` `text-sm`/400 `text-secondary`（单行，超出省略）+ 增删 `+N` / `-N` `font-mono` `text-xs`/600（`diff-green` / `diff-red`）+ 弹性 + 状态 chip + 大小或耗时 `font-mono` `text-xs` `text-tertiary` + `chevron-down` 13 `text-tertiary` | chip：运行中 / 完成 / 失败 / 未获许可 / 已取消 / 已跳过 / 执行结果待核实（「已跳过」= `ResultSkipped`：依赖条件不满足或整批被跳过而未执行，样式同「已取消」，不与审批拒绝的「未获许可」混用）。展开后在卡内追加输出块（`bg-input` r8，内边距 8 / 10，`font-mono` `text-xs` `text-primary`，行高 1.6，超 16 行块内滚动）；展开后头行 `chevron-down` 换成 `chevron-up`，卡片改为纵向布局（`pg-tool-unknown`） |
 | 运行提示行 | 状态点 8 + 文字 `text-xs` `text-tertiary`，gap 8 | 「正在生成…」（`accent` 实心点，呼吸；reduced motion 常亮）/「正在停止…」/「已完成」/「已停止」（空心环：`text-tertiary` 外框 + `bg-main` 内圆，5px 内圆） |
 
-- 工具图标映射：`read` → `file-search`；`bash` → `square-terminal`；`edit` / `write` → `file-pen`；`glob` → `folder-open`；`grep` → `text-search`；`task` → `users`；表外工具补稿时在此登记，登记前用 `file-search`（稿内工具图标限 `file-search`、`square-terminal`、`file-pen`）。
+- 工具图标映射：`read` → `file-search`；`bash` → `square-terminal`；`edit` / `write` → `file-pen`；`glob` → `folder-open`；`grep` → `text-search`；表外工具（含批次 3 的子代理 `task` 扩展工具）补稿时在此登记，登记前用 `file-search`（稿内工具图标限 `file-search`、`square-terminal`、`file-pen`）。
 - 工具卡展开内容：`bash` 显示命令或输出块（`bg-input` r8，内边距 8 / 10，`font-mono` `text-xs` `text-primary`，行高 1.6，定宽换行）；`write` / `edit` 显示 `+N -N` 摘要，展开为 diff 块（增行 `diff-green`、删行 `diff-red`）。
 - 工具结果超过 16 行在输出块内滚动；折叠态优先保留工具名、状态和展开按钮，窄列先截断参数，展开后可读全文。
-- 「未获许可」说明未执行，「已取消」只用于已确认的取消结果；无法确定副作用时不以取消或失败代替核实。工具状态不推断整轮结果。
+- 「未获许可」说明审批拒绝而未执行，「已跳过」说明被调度跳过而未执行，「已取消」只用于已确认的取消结果；无法确定副作用时不以取消或失败代替核实。工具状态不推断整轮结果。
 - `pg-tool-unknown` 自动展开对象与路径，提供「查看变更」「记录核实结果」。分清当时记录与当前对比，说明哪些证据缺失。用户说明追加在原结果下，不改变实际工具状态，不锁住整个会话，也不触发重新执行。
 - 等待审批时展示真实来源、最终参数、作用范围与「允许」「拒绝」；请求撤销后禁用应答。后台请求从对应会话进入，不抢当前输入焦点。Ask 表单、策略确认与操作结果分开呈现。
 
@@ -416,7 +416,7 @@ gax 是以 Go 实现、以 Viva 原生窗口为主入口的桌面 Coding Agent�
 
 **错误卡**：`bg-card` r8，内边距 8 / 12，纵向 gap 8。头行 `circle-x` 13 `diff-red` +「运行失败」`text-sm`/600 + 弹性 + 可用时的次级按钮「继续请求」；下一行 `font-mono` `text-xs` `text-secondary` 按列宽换行。按真实尝试展示错误与退避状态（精简核心无自动模型回退）。正在退避重试不是最终失败。会话确认可以安全续接时才提供「继续请求」，不重做已完成工具。
 
-**组合状态**：以架构 v4.1 §3–5 的身份、Steer 投递与运行事实为准。活动任务、后台 Shell 命令、Steer 待发、草稿、模型与最近结果可并存。停止与成功竞争按实际终态展示，旧 Run 已结束时不能停下一个新 Run。
+**组合状态**：以架构 v4.2 §3–5 的身份、Steer 投递与运行事实为准。活动任务、后台 Shell 命令、Steer 待发、草稿、模型与最近结果可并存。停止与成功竞争按实际终态展示，旧 Run 已结束时不能停下一个新 Run。
 
 **三态与归档**：
 
@@ -518,7 +518,7 @@ gax 是以 Go 实现、以 Viva 原生窗口为主入口的桌面 Coding Agent�
 - 服务商行之间 1px `border-subtle` 分隔线；服务商行 = 行头（折叠态只有行头；展开态追加说明行 / 密钥行 / 模型表 / 添加模型表单）；同一时间只展开一行，点行头切换、再点收起。
 - 行头（高 28，gap 8；展开态内边距 10 / 0 / 2 / 0，折叠态内边距 10 / 0 / 10 / 0）：`chevron-down` 13 `text-tertiary`（展开后换 `chevron-up`）+ 名称 `text-md`（展开行 `text-primary`/500，其余 `text-secondary`/400）+ 模型数「N 个模型」`text-xs` `text-tertiary`（还没有模型时不显示）+ 默认 chip（`accent-soft` + `accent`，pill 内边距 2/8，`text-2xs`/600「默认」，仅当全局默认模型在本服务商下且该行折叠时显示）+ 弹性 + 展开态行内操作：测试连接（`plug-zap` 15）/ 编辑（`file-pen` 15）/ 删除（`trash` 15）图标按钮各 28×28 r8，间距 4，再隔 8 是启用开关；折叠态只保留开关。图标 `text-secondary`；三个按钮没有文字标签，提示分别为「测试连接」「编辑」「删除」（稿内不画）。
 - 启用开关：36×20，r10，内边距 2；开 = `accent` 轨 + 16 `text-inverse` 旋钮在右；关 = `bg-input` 轨 + 16 `text-secondary` 旋钮在左。
-- 说明行（仅展开态；左缩进 21 = 展开箭头 13 + 间距 8，下内边距 10，gap 8，alignItems center）：接口类型 `text-xs` `text-tertiary` +「·」+ Endpoint（`font-mono` `text-xs` `text-tertiary`，定宽 280 换行，行高 1.4）+ 弹性 + 密钥状态 chip（已设置 / 缺密钥 / 无需密钥，见 §5.5）。接口类型显示名：Anthropic / OpenAI Responses / OpenAI 兼容。缺密钥只在服务商说明行表达一次，模型行不重复该 chip。
+- 说明行（仅展开态；左缩进 21 = 展开箭头 13 + 间距 8，下内边距 10，gap 8，alignItems center）：接口类型 `text-xs` `text-tertiary` +「·」+ Endpoint（`font-mono` `text-xs` `text-tertiary`，定宽 280 换行，行高 1.4）+ 弹性 + 密钥状态 chip（已设置 / 缺密钥 / 无需密钥，见 §5.5）。接口类型显示名：Anthropic / OpenAI 兼容 / Demo（首批内置三类，与架构 §7.1 接口类型保留字一一对应；后期注册的协议如 OpenAI Responses 由其适配器登记显示名，未注册前不出现）。缺密钥只在服务商说明行表达一次，模型行不重复该 chip。
 - 展开部分（左缩进 21，底部内边距 2，纵向）：1px 线 → 密钥行 → 模型表 → 添加模型表单。
 
 1. **密钥行**（仅需要密钥的服务商；上内边距 10，gap 8）：左侧标签 `text-xs`/600 `text-tertiary`「API 密钥」（定宽 56）+ 变量名 `font-mono` `text-xs` `text-secondary`。未设置时下方一行提示（行内边距 `0 / 0 / 8 / 0`，gap 6，alignItems start）：图标框高 15 内 `triangle-exclamation-point` 13 `warn` + 文字「设置这个环境变量后重启 gax，模型才可用。」（`text-xs` `text-secondary`，定宽 290，行高 1.4）。无需密钥的服务商没有密钥行（稿 `pg-settings-model-nomodels` 的 Ollama）。行尾不重复「从环境变量读取」。
@@ -571,7 +571,7 @@ gax 是以 Go 实现、以 Viva 原生窗口为主入口的桌面 Coding Agent�
 | Ollama | 本地 | OpenAI 兼容 | `http://localhost:11434/v1` | 无需密钥 |
 | 自定义 · OpenAI 兼容 | 自定义 | OpenAI 兼容 | 必填 | `OPENAI_API_KEY` |
 | 自定义 · Anthropic | 自定义 | Anthropic | 必填 | `ANTHROPIC_API_KEY` |
-| Demo | 离线 | — | — | 无需密钥 |
+| Demo | 离线 | `demo`（预设锁定，弹窗不显示类型选择） | — | 无需密钥 |
 
 **确认弹窗 · 移除服务商**（`pg-settings-model-remove`）：宽 400，内边距 20，gap 12，`bg-main` r14。标题「移除服务商「<名称>」？」`text-lg`/600 `text-primary`；说明定宽 360，`text-md`/400 `text-secondary`，行高 1.5：「仅从 gax 移除 DeepSeek 和 2 个模型，不影响服务商账号。1 个会话正在使用该服务商；移除后下一次请求前需选择可用模型。无可用替代，默认模型将留空。」；按钮行（gap 8，justifyContent end）：取消（次级）→ 移除服务商（危险按钮：`diff-red` 底 r8，内边距 6 / 14，`text-inverse` `text-sm`/500）。无关闭图标；Esc 或取消不发请求。精简核心不做自动模型回退（未来 OAuth / 扩展模型能力作为扩展适配器另立项并补确认文案）。
 
@@ -608,7 +608,7 @@ gax 是以 Go 实现、以 Viva 原生窗口为主入口的桌面 Coding Agent�
 
 - 组头（gap 10，alignItems center）：`folder` 15 `text-tertiary` + 标题列（fill，纵向 gap 2：工作区名 `text-md`/500 `text-primary` + 路径 `font-mono` `text-xs` `text-tertiary`）+ 弹性 + 归档数「N 个」`text-sm` `text-tertiary`。
 - 组头下分隔区：上下内边距 10 / 0，内含 1px `border-subtle` 线。
-- 会话行列表（纵向 gap 2，内边距 8 / 0）：每行内边距 8 / 10，r8，gap 10，alignItems center；左侧纵向 gap 2：标题 `text-md`/500 `text-primary` + 元信息 `text-xs` `text-tertiary`（有消息时「YYYY/MM/DD · N 条消息」，无消息只写日期）；右侧动作组（gap 4）：恢复（`archive-restore` 13 `text-secondary` +「恢复」`text-sm` `text-primary`，内边距 6/8 r8，gap 4）、删除（`trash` 13 `diff-red` +「删除」`text-sm` `diff-red`，内边距 6/8 r8，gap 4）；两个动作常显，hover 行底 `bg-hover`。
+- 会话行列表（纵向 gap 2，内边距 8 / 0）：每行内边距 8 / 10，r8，gap 10，alignItems center；左侧纵向 gap 2：标题 `text-md`/500 `text-primary` + 元信息 `text-xs` `text-tertiary`（有消息时「YYYY/MM/DD · N 条消息」，无消息只写日期）；右侧动作组（gap 4）：恢复（`archive-restore` 13 `text-secondary` +「恢复」`text-sm` `text-primary`，内边距 6/8 r8，gap 4）、删除（`trash` 13 `diff-red` +「删除」`text-sm` `diff-red`，内边距 6/8 r8，gap 4）；两个动作常显，hover 行底 `bg-input`（行在 `bg-card` 组卡内，按 §3.3 卡面 hover 取值）。
 - 底部说明条（`bg-input` r8，内边距 8 / 12，gap 8，alignItems center）：`info` 13 `text-tertiary` +「归档会话不会自动删除。删除后应用内不可恢复，仅清理不再被引用的附件。」`text-xs` `text-secondary`。
 - 行为：点「恢复」不弹确认，归档会话回到所属工作区的侧栏列表（保留草稿、暂存与核实记录，不自动执行），并从已归档列表移除。点「删除」弹 400 确认弹窗：标题「彻底删除会话「<标题>」？」；说明「只从本机彻底删除这条归档会话及其消息，不影响工作区里的文件。删除后应用内不可恢复，仅清理不再被引用的附件。」；取消 / 危险按钮「彻底删除」。提交失败保留原列表，已删除但附件清理失败显示待清理状态，不恢复已删除会话。
 - 空态：内容区不放组卡，居中显示 `archive-restore` 18 `text-tertiary` +「还没有已归档的会话」`text-md`/500 `text-secondary` +「在侧栏会话行上点「归档会话」，归档后的会话会出现在这里，可恢复或删除。」（`text-xs` `text-tertiary`，定宽 320，gap 8）；入口是侧栏选中会话行的归档动作。
@@ -624,7 +624,7 @@ gax 是以 Go 实现、以 Viva 原生窗口为主入口的桌面 Coding Agent�
 |----|------|--------------------------------------------------------------------------------------|
 | Viva | 窗口与自绘界面。 | `v0.7.1` |
 | Go | 构建工具链。 | `1.26` |
-| 数据目录 | 存放会话、模型配置、检查点与附件。 | `~/.gax` |
+| 数据目录 | 存放会话、模型配置与附件。 | `~/.gax` |
 
 3. 「致谢」卡（`bg-card` r10，内边距 14 / 16）：卡标题「致谢」；两行（同上结构）：
 
@@ -644,7 +644,7 @@ gax 是以 Go 实现、以 Viva 原生窗口为主入口的桌面 Coding Agent�
 | 图标按钮 | 28×28，r8，图标 16（列表行 / 模型行的行内操作 15） | 默认 `text-secondary` · hover `bg-hover` · 激活 `bg-active` + `accent` 图标 · 禁用 `text-tertiary`；没有文字标签的（行内操作、删除）带同名提示，稿内不画 |
 | 行（会话 / 导航 / 工作区 / 预设） | r8，内边距 7 / 10（会话行左 12；工作区行 6 / 8；预设行 5 / 10），高约 30（预设行约 29） | 默认 · hover `bg-hover` · 选中 `bg-card`（预设下拉内为 `bg-input`）· 禁用 |
 | 服务商行 | 列表卡内，行间 1px 线：行头（高 28）+ 说明行，纵向内边距 10 / 10，说明行与展开部分左缩进 21 | 收起（`chevron-down`，名称 `text-secondary`）· hover 行底 `bg-input` · 展开（`chevron-up`，名称 `text-primary`/500） |
-| 状态 chip | pill，内边距 2 / 8，`text-2xs`/600 | 运行中 `accent-soft` + `accent` · 默认 `accent-soft` + `accent`（折叠的服务商行）· 完成 `success-soft` + `diff-green` · 失败 `danger-soft` + `diff-red` · 已停止 `bg-input` + `text-tertiary` · 已中断 `bg-input` + `text-secondary` · 未获许可 / 执行结果待核实 `warn-soft` + `warn` · 已取消 `bg-input` + `text-secondary` · 等待后台 / 等待确认 `bg-input` + `text-secondary`；密钥状态：已设置 `success-soft` + `diff-green`、缺密钥 `warn-soft` + `warn`、无需密钥 `bg-input` + `text-tertiary`；说明 chip（`login shell`、`无需密钥`）`bg-input` + `text-tertiary`（`text-2xs`/400） |
+| 状态 chip | pill，内边距 2 / 8，`text-2xs`/600 | 运行中 `accent-soft` + `accent` · 默认 `accent-soft` + `accent`（折叠的服务商行）· 完成 `success-soft` + `diff-green` · 失败 `danger-soft` + `diff-red` · 已停止 `bg-input` + `text-tertiary` · 已中断 `bg-input` + `text-secondary` · 未获许可 / 执行结果待核实 `warn-soft` + `warn` · 已取消 / 已跳过 `bg-input` + `text-secondary` · 等待后台 / 等待确认 `bg-input` + `text-secondary`；密钥状态：已设置 `success-soft` + `diff-green`、缺密钥 `warn-soft` + `warn`、无需密钥 `bg-input` + `text-tertiary`；说明 chip（`login shell`、`无需密钥`）`bg-input` + `text-tertiary`（`text-2xs`/400） |
 | 密钥行 | 上内边距 10：「API 密钥」`text-xs`/600 `text-tertiary`（宽 56）+ 变量名 `font-mono` `text-xs` `text-secondary`；未设置时下方一行 `triangle-exclamation-point` 13 `warn` + 提示（定宽 290 换行） | 展开的服务商行之下；无需密钥时整行不显示 |
 | 状态点 | 7（标签页：外框 7×7，内边距 1.5，内圆 4）· 8（提示行：外框 8×8，内边距 1.5，内圆 5）；外框 `radius-pill`，内圆半径由短边一半决定 | 常亮 · 呼吸（运行中）· 空心环（已中断 = 外框 `text-secondary` / 内圆 `bg-card`；已停止 = 外框 `text-tertiary` / 内圆 `bg-main`）；空心环写成「圆底 frame + 内层表面色 ellipse」 |
 | 单选环 | 14 外框，内边距 1.5，内圆 11 | 选中实心 `accent` · 未选中 `text-tertiary` 外环 + `bg-card` 内圆（模型列表；列头「默认」标明用途）· 禁用 = 与未选中同形，原因由说明行 chip 说明 |
@@ -662,7 +662,7 @@ gax 是以 Go 实现、以 Viva 原生窗口为主入口的桌面 Coding Agent�
 | 会话标签页 | `bg-card` r8，内边距 6 / 10，gap 8 | 运行中（`accent` 点 7）/ 失败（`diff-red` 点 7）/ 已停止（空心环 7，`text-tertiary`）/ 已中断（空心环 7，`text-secondary`）/ 载入中（不画状态点） |
 | 分隔线 | 1px `border-subtle`；在设置卡内用高 1 的 `rect` | — |
 | 错误卡 | `bg-card` r8，内边距 8 / 12，纵向 gap 8 | 头行（`circle-x` 13 `diff-red` + 标题 + 弹性 + 次级按钮）+ 原因行（`font-mono` `text-xs` `text-secondary`，定宽换行） |
-| 已归档会话行 | 内边距 8 / 10，r8，行间 gap 2；标题 `text-md`/500 `text-primary` + 元信息 `text-xs` `text-tertiary`（gap 2）；恢复 `archive-restore` 13 `text-secondary` +「恢复」`text-sm` `text-primary`；删除 `trash` 13 `diff-red` +「删除」`text-sm` `diff-red`；动作内边距 6 / 8、r8、gap 4 | 默认透明 · hover `bg-hover`；两个动作常显；删除走确认弹窗（§5.4） |
+| 已归档会话行 | 内边距 8 / 10，r8，行间 gap 2；标题 `text-md`/500 `text-primary` + 元信息 `text-xs` `text-tertiary`（gap 2）；恢复 `archive-restore` 13 `text-secondary` +「恢复」`text-sm` `text-primary`；删除 `trash` 13 `diff-red` +「删除」`text-sm` `diff-red`；动作内边距 6 / 8、r8、gap 4 | 默认透明 · hover `bg-input`（卡面）；两个动作常显；删除走确认弹窗（§5.4） |
 | 空会话列表 | 标题 `text-xs`/500 `text-secondary` + 一句因果 `text-xs` `text-tertiary`（定宽 200），gap 2；外层 padding 10/10/0/10，gap 6 | 单态 |
 | 快速开始建议按钮 | `bg-input` r8，内边距 5 / 10，`text-xs` `text-secondary` | 默认 / 悬停 / 聚焦 / 禁用；点击或键盘激活只填入草稿 |
 | 目录表列头 | `text-2xs` `text-tertiary`；「默认」列宽 22，数值列宽 40 / 44、右对齐，数值 `font-mono` `text-xs`（上下文 `text-secondary`、输出上限 `text-tertiary`） | 模型列表；模型下拉展开后同形；模型名宽 120，模型 ID 定宽 173（主表与缺密钥表同宽；行宽 467 恰好占满），行左内边距 8 对齐列头 |
@@ -676,7 +676,25 @@ gax 是以 Go 实现、以 Viva 原生窗口为主入口的桌面 Coding Agent�
 
 ### 5.6 设计符号
 
-稿内目前无 symbol：标题栏、侧栏、输入窗口、状态条与设置弹窗壳按页面状态逐实例表达。抽 symbol 前须确认画布与 `-export-pages` 都能展开并保持相同布局。符号到源码的落点索引属实现文档，本文件只列符号。
+稿顶层 `symbols` 登记本稿局部组件，页内以 `component` 节点实例化并传 `props`：参数全必填，文案位契约 `string`、图标位契约 `{enum}`；颜色与尺寸不参数化，状态变体用独立 symbol。2026-12-29 以 Tern AX 预览插件的展开器核对：14 个 symbol（315 个实例）展开后与逐实例原语表达 38 页逐页一致。
+
+| symbol | 参数 | 实例 | 内容 |
+|---|---|---|---|
+| `TrafficLights` | — | 18 | 标题栏红绿灯（平台原生占位） |
+| `BrandRow` | — | 17 | 侧栏品牌行（色标 18 + 「gax」） |
+| `WorkspaceLabel` | — | 17 | 「工作区」分组标签 + 添加工作区按钮 |
+| `WorkspaceRow` | — | 15 | 工作区行（`gax` · `main` + 新会话 / 移除） |
+| `StatusBar` | `path: string` | 16 | 窗口状态条（路径 · 分支 + 版本） |
+| `IconButton` | `icon: enum` | 94 | 28×28 r8 图标按钮（图标 16，`text-secondary`） |
+| `StarterButton` | `label: string` | 6 | 快速开始建议按钮 |
+| `SettingsBrand` | — | 12 | 设置导航品牌行（「设置」） |
+| `SettingsGroupLabel` | `label: string` | 24 | 设置导航分组标签（内边距 4 / 10） |
+| `SettingsNavItem` / `SettingsNavItemActive` | `label: string`, `icon: enum` | 60 / 12 | 设置导航行（未选中 / 选中） |
+| `ToolCard` | `tool`, `args`, `size: string`; `icon: enum` | 13 | 折叠态工具卡（完成 chip 变体） |
+| `ArchivedRow` | `title`, `meta: string` | 6 | 已归档会话行（恢复 / 删除） |
+| `ModelRow` | `name`, `modelId`, `context`, `output: string` | 5 | 模型表行（未选中单选环） |
+
+未抽 symbol 的重复结构（标题栏整体、侧栏会话行、输入窗口、状态 chip、下拉 / 值框）变体涉及颜色或结构差异，超出当前参数化范围，仍逐实例表达。符号到源码的落点索引属实现文档，本文件只列符号。
 
 ## 6. 文案与语气
 
@@ -720,7 +738,7 @@ gax 是以 Go 实现、以 Viva 原生窗口为主入口的桌面 Coding Agent�
 | 侧栏工作区动作提示 | 新会话 ⌘⇧N / 移除工作区 / 添加工作区 / 归档会话 |
 | 状态条 | `<路径> · <分支>` / `gax 0.1.0`；运行失败摘要「运行失败：<原因>」 |
 | 终端 rail | 标题「终端」；说明 chip「login shell」；脚注「bash · 80×24 · cwd <路径>」+「⌘T」；进程结束显示退出码与「重新启动」 |
-| 状态 chip | 运行中 / 等待后台命令 / 等待确认 / 完成 / 失败 / 已停止 / 已中断 / 未获许可 / 已取消 / 执行结果待核实 / 默认 |
+| 状态 chip | 运行中 / 等待后台命令 / 等待确认 / 完成 / 失败 / 已停止 / 已中断 / 未获许可 / 已取消 / 已跳过 / 执行结果待核实 / 默认 |
 | 密钥状态 chip | 已设置 / 缺密钥 / 无需密钥 |
 | 错误卡 | 运行失败 / 继续请求；示例：529 overloaded，退避重试 2 次，共 3 次请求（默认 `MaxAttempts=3`）；按实际记录显示 |
 | 设置导航 | 应用：常规 / 模型 / 终端 / 快捷键；系统：会话 / 关于；品牌行「设置」 |
@@ -761,7 +779,7 @@ gax 是以 Go 实现、以 Viva 原生窗口为主入口的桌面 Coding Agent�
 | 弹层 | `pg-settings-narrow`：800×600 时弹窗 760×560，导航 200，标题和操作不随内容滚走。长表单、展开预设及待发 / 暂存列表均须在限高内可达 |
 | 最小可点区域 | 图标按钮 28×28；标签关闭、工作区添加 / 新会话 / 移除、归档均为独立 28×28 框，不以透明扩边互相覆盖。圆钮 30×30，开关 36×20，行高 ≥28。状态 chip 不可点；建议按钮和模型选择按钮可聚焦、可键盘激活 |
 | 焦点环 | 2px `text-secondary`，外偏移 2，跟随控件圆角；仅键盘焦点呈现 |
-| 溢出策略 | 页面级禁止；消息列、会话列表、终端内容区、设置导航与正文各自内滚动；单行路径与命令省略号；会话列表带归档按钮的选中行标题一律定宽截断（定宽 = 行内容宽 − chip − 归档 28 − 间距 − 6；`pg-stopped` / `pg-failed` / `pg-tool-unknown` 96、`pg-waiting` 86、`pg-completed` / `pg-workspace-missing` 150；稿内以定宽 + `clip` 表达，省略号字形由实现侧渲染；被截断的会话标题在悬停或键盘聚焦时以提示显示完整值，锚在标题上方、不占布局、Esc 关闭，静态稿不画）；模型名 / 模型 ID 与 Endpoint / 错误原因按定宽换行 |
+| 溢出策略 | 页面级禁止；消息列、会话列表、终端内容区、设置导航与正文各自内滚动；单行路径与命令省略号；会话列表选中行标题一律定宽截断（定宽 = 行内容宽 − chip − 归档 28 − 间距 − 6；带归档按钮 `pg-stopped` / `pg-failed` / `pg-tool-unknown` / `pg-interrupted` 96、`pg-completed` / `pg-workspace-missing` 150，运行态无归档按钮 `pg-run` / `pg-rail` / `pg-rail-exited` / `pg-narrow` 140、`pg-waiting` / `pg-canceling` 128；稿内以定宽 + `clip` + `nowrap` 表达，省略号字形由实现侧渲染；被截断的会话标题在悬停或键盘聚焦时以提示显示完整值，锚在标题上方、不占布局、Esc 关闭，静态稿不画）；模型名 / 模型 ID 与 Endpoint / 错误原因按定宽换行 |
 | 移动端 | 不适用（桌面单窗口） |
 | 快捷键 | ⌘⇧N 新会话 · ⌘K 命令面板 · ⌘T 终端 rail 开关 · ⌘回车 发送或投递调整方向（Steer） · Esc 关闭最上层弹层 · ↑ ↓ Enter 在面板内导航执行；非 macOS 平台 ⌘ 换 Ctrl；显示当前有效键位 |
 | 键盘与焦点 | 输入法组词优先。Tab 按阅读顺序到达建议、待发入口、工具展开与核实、审批应答、上下文统计和圆钮；Enter / 空格激活按钮。模态打开后焦点进入并限制在顶层，关闭返回触发控件，原项消失则落在相邻项或列表标题。终端焦点下普通输入只进用户 PTY |
@@ -784,7 +802,7 @@ gax 是以 Go 实现、以 Viva 原生窗口为主入口的桌面 Coding Agent�
 ### 8.2 视觉验收口径
 
 - 对照对象是本文件与稿件 `.pen/gax.ax`，不是实现现状。
-- §5.1 的 38 页按稿序、分组、状态、尺寸核对：36 页 1180×780，`pg-narrow` 与 `pg-settings-narrow` 为 800×600。核对 §4 全部 token、六档圆角与 §5.5 的 30 个图标名；明暗各验一次（亮色可用 `-export-theme light` 导出）。
+- §5.1 的 38 页按稿序、分组、状态、尺寸核对：36 页 1180×780，`pg-narrow` 与 `pg-settings-narrow` 为 800×600。核对 §4 全部 token、六档圆角与 §5.5 的 30 个图标名；§5.6 的 14 个 symbol 展开后与逐实例表达逐页一致；明暗各验一次（亮色可用 `-export-theme light` 导出）。
 - 比较 959/960、1129/1130、1179/1180 两侧布局，检查 800×600 下聊天 428、rail 300、设置 760×560，长列表与表单可滚动、操作可达、无重叠或裁切。核对 8% 占用在 `pg-rail` 填充 30px、`pg-narrow` 填充 29px，未知与真实零值有别。
 - 批次 1 为 Headless 内核与 CLI，无桌面视觉验收项；桌面视觉验收属于**批次 2**。批次 2 验收覆盖：首次启用工程操作 → 新会话 → 运行 → 等待确认（允许 / 拒绝 / 超时）→ 正在停止 → 已停止（暂存编辑 / 移除 / 新 ID 重发）/ 已中断 → 已完成 / 失败，检查气泡、Steer 待发、草稿隔离、审批请求卡、圆钮与归档入口；另查运行中 Steer 边界生效与停止取回、529 有限退避与停止、断流后单工具核实、最小压缩进度与无收益提示、模型失效切换（无自动回退）、Navigate/Branch/Fork 通用节点选择入口和终端 rail（收起持续输出、重开复用、退出码与重启、终止确认不影响 Agent）。逐项检查输入法组词优先、键盘焦点回退、禁用原因、读屏名称、减少动效与 28×28 独立命中框。
 - gax 是 Viva 原生窗口，不是浏览器：验收在真实窗口截图上执行，稿侧用 `-export-pages` 导出同视口 PNG 并排比对。
@@ -793,7 +811,7 @@ gax 是以 Go 实现、以 Viva 原生窗口为主入口的桌面 Coding Agent�
 
 ### 8.3 设计缺口台账
 
-以下为对照架构 v4.1（精简核心基线）与 Go 内核设计 v2.1 的已知差异。`.pen/gax.ax` 已于 2026-12-29 同步单 Steer 输入通道、数据目录与快捷键文案；仓库尚无实现代码。§5.1 是稿件索引，不计作行为或视觉验收证据。
+以下为对照架构 v4.2（精简核心基线）与 Go 内核设计 v2.2 的已知差异。`.pen/gax.ax` 已于 2026-12-29 同步单 Steer 输入通道、数据目录与快捷键文案；仓库尚无实现代码。§5.1 是稿件索引，不计作行为或视觉验收证据。
 
 状态枚举沿用四态口径：`open`（已确认差异，尚未处理）/ `decided`（已裁决处理方案，待执行）/ `fixed`（附改稿证据关闭稿/规范差异）/ `wontfix`（裁决不处理并说明原因）。注意：**本表 `fixed` 仅表示稿与规范文案/结构差异已消除**，不代表真机截图验收或行为测试已通过；真机与行为验收仍按 §8.2 与架构 §9.2 单独以 `未执行 / 通过 / 失败 / 不可验证` 记录（当前均未执行）。
 
@@ -812,8 +830,10 @@ gax 是以 Go 实现、以 Viva 原生窗口为主入口的桌面 Coding Agent�
 | TC-11 | 工作区行「添加 / 移除工作区」 | 移除前展示关联会话与终端，不删除仓库文件与历史 | 工作区列表定为宿主状态，持久化到 `~/.gax/workspaces.json`；内核只提供 `Runtime.List(CWD)`，不引入工作区注册表；稿面无改动 | decided |
 | TC-12 | `pg-queue` 行尾「撤回」与 `pg-queue-staged` 编辑 / 移除 | 单条撤回未认领 Steer、移除或取出暂存项、草稿防抖保存 | 内核 v2.1 新增 `Inbox`（`CancelInput / RemoveStaged / SaveDraft`）；带 `OriginPromptID` 的重新提交原子移除暂存项；已认领未提交项只能靠 `Abort(Withdraw)`；稿面交互位不变 | decided（内核已改，实现未做） |
 | TC-13 | 错误卡「继续请求」 | 仅在可安全续接时显示，用户显式触发，不重做已落盘工具、不追加用户消息 | 内核 v2.1 `Input.Continue` + 架构 §5.3 的 `StopLength` 与流中断规则；沿用错误卡次级动作，不新增稿页 | decided（内核已改，实现未做） |
-| TC-14 | `pg-waiting`（等待审批）与「等待后台命令」 | 两态不可共用同一路由 | 架构 §8.2 明确映射：`pg-waiting` ↔ `State==running && len(Questions)>0`；`State==waiting` 只指等待后台命令 | decided |
+| TC-14 | `pg-waiting`（等待审批）与「等待后台命令」 | 两态不可共用同一路由 | 架构 §8.2 明确映射：`pg-waiting` ↔ `State==running && len(Questions)>0`；`State==waiting` 只指等待后台命令。稿内 `pg-waiting` 的 `state.run` 已由 `waiting` 改为 `running` + `waiting=approval`，消除与契约 `State==waiting` 的同名异义 | fixed（稿已改，真机未验） |
 | TC-15 | 「等待后台命令」运行态样张 | 稿内无该态页或文案样张（全稿 0 处「等待后台命令」）；规范 §3.3、§5.3 运行提示行、§5.5 状态 chip 已定义其文案与几何 | 不新增稿页：运行提示行与状态 chip 复用既有几何，按 §3.3 文案显示；批次 2 真机核对前状态记 `decided`。若后期要独立状态页，按 §8.1 补稿登记 §5.1 | decided |
+| TC-16 | 工具卡状态 chip：`pg-tool-unknown`、§5.5 状态 chip | 内核 `ResultStatus` 六值需各有可见状态；`ResultSkipped`（依赖条件不满足或整批跳过而未执行）此前无 chip，会被实现并入「已取消」或「未获许可」 | 规范 §5.3 / §5.5 / §6.4 与批次 2 范围已补「已跳过」（`bg-input` + `text-secondary`，同「已取消」几何）；稿内无该 chip 实例，复用既有 chip 几何、不新增稿页；真机核对前记 `decided` | decided |
+| TC-17 | 稿件格式合规：ax 1.6 闭集外的字段与写法（20 个弹层页遮罩、77 处 `lineHeight`、477 个 icon、637 个 frame `name`、59 处 `textGrowth`、32 处 text `padding`、295 处叶节点 `children`） | `ax-format` 写稿规则：未知字段一律报错；整页遮罩用 overlay 的 `scrim: {fill}`；`lineHeight` 写 `{unit:'multiplier', value}`；icon 尺寸用 `size`；`fontWeight` 用数值 | 已改稿（2026-12-29）：遮罩改为 `overlay{anchor: center, scrim: {fill: $scrim}}`；`lineHeight` 改为 multiplier 对象；icon `width/height` 改 `size`；`fontWeight` `normal` 改 `400`；删除 frame `name`、`textGrowth` 与叶节点 `children`；text `padding` 改为包装 frame（设置导航分组标签 4 / 10、卡标题下内边距 12 此前被渲染器忽略，现已生效）；chip / 按钮 / 下拉 / 键帽 / 状态条文本补 `nowrap`，选中会话行标题补定宽 `clip`（§5.2）。Tern AX 预览插件校验器由 1394 条警告降为 0，渲染诊断 0；严格宿主 `design_query` scan 未执行 | fixed（稿已改，真机未验） |
 
 新增交互优先复用 §3–5 的视觉语言与既有弹层宽度档位（400 / 480 / 760）；确需独立页面时按 §8.1 登记并更新本表后才关闭差异。
 

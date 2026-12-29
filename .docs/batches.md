@@ -1,6 +1,6 @@
-# gax 实现批次拆分 v2.1（精简核心）
+# gax 实现批次拆分 v2.2（精简核心）
 
-> 依据：[架构设计 v4.1（精简核心基线）](architecture.md) 与 [Go 内核设计 v2.1](go-kernel.md)。本文只规定**落地顺序与每批可验收边界**，不改变行为契约。本文取代 v3.1 的 6 批次计划（历史版本可从 git 查阅）。
+> 依据：[架构设计 v4.2（精简核心基线）](architecture.md) 与 [Go 内核设计 v2.2](go-kernel.md)。本文只规定**落地顺序与每批可验收边界**，不改变行为契约。本文取代 v3.1 的 6 批次计划（历史版本可从 git 查阅）。
 
 ## 0. 拆分原则
 
@@ -46,18 +46,18 @@
 ### 2.4 第 4 步：Headless CLI 与双入口收口
 
 - `cmd/gax` 默认构建（不带标签）：
-  - `gax print "任务"` / `gax run --print ...`（统一为 `gax print` 子命令）：非交互执行，默认 `Interactive=false` 走失败关闭审批，可显式传 `--approval-mode` 与 `--yolo`（明确警告）；流式输出助手文本到 stdout，工具摘要到 stderr，支持 `--output-format json` 输出关键终态 JSON（事件流为内部 `Observer` 事件编码，不作为稳定外部 ABI 承诺）。
+  - `gax print "任务"`：非交互执行，默认 `Interactive=false` 走失败关闭审批，可显式传 `--approval-mode` 与 `--yolo`（明确警告）；流式输出助手文本到 stdout，工具摘要到 stderr，支持 `--output-format json` 输出关键终态 JSON（事件流为内部 `Observer` 事件编码，不作为稳定外部 ABI 承诺）。
   - `gax chat`：多轮终端交互（简单行编辑/标准 stdin 读取，**不是自研全屏 TUI**），支持 `/exit`、斜杠 `Command`（运行中输入斜杠命令仍按本地命令处理）、运行中输入一行作为 `Steer`（明确提示当前为 `Steer`）、`Ctrl+C` 触发 `Abort(Interrupt)`（再按一次或命令 `/withdraw` 取回）、`/continue` 提交 `Submit(Continue=true)`。
   - `gax sessions list / show <id>`：只读打开 JSONL 会话打印摘要与历史，验证无需凭据打开历史；`gax sessions list` 走 `Runtime.List`（`MetaStore` 字段，不打开日志）。
-- `go.mod` 整理已在第 1 步完成；本步只补 `desktop` 标签下的 `github.com/vivaui/viva v0.7.1`（若批次 2 已开工）并复核 `go.sum`。
+- `go.mod` 整理已在第 1 步完成；本步只复核 `go.sum`（`desktop` 标签下的 `github.com/vivaui/viva v0.7.1` 随批次 2 加入，见 §3.1）。
 - 退出证据：S10 的 Headless 部分与导入图门禁通过，CLI 对临时真实仓库完成端到端修复测试并保存验收记录（平台、模型、命令、期望、实际、状态）。
 
 ## 3. 批次 2 详细范围与稿件映射
 
-### 2.1 批次 2 必须交付的界面闭环
+### 3.1 批次 2 必须交付的界面闭环
 
-1. **窗口壳与多会话**：标题栏、侧栏工作区/会话列表与状态 chip、标签页、可隐藏底部状态条；新建/切换/归档/恢复归档/彻底删除（归档走 `Runtime.Archive`、彻底删除走 `Runtime.Delete`，仅限已归档且未被占用）；会话列表与归档页字段来自 `Runtime.List` / `MetaStore`（`CWD / Title / EntryCount / CreatedAt`）；「后台保留」后用 `Runtime.OpenSessions()` 找回句柄；工作区列表持久化在 `~/.gax/workspaces.json`（宿主状态，移除前用 `Runtime.List(CWD)` 展示关联会话）；关闭运行中标签区分「后台保留」与「停止并释放」；切换标签只换观察对象，不打断任何会话的 Run。不设全局单活动 Run 互斥。
-2. **消息、工具与错误**：虚拟/复用列表或稳定 key 渲染消息；流式文本按 `turn/attempt/block` 暂存、最终消息原位替换；工具卡状态（运行中/完成/失败/未获许可/已取消/执行结果待核实）、展开输出与 diff 块、`pg-tool-unknown` 核实说明追加；单工具失败不染红整轮；审批请求卡（最终参数摘要、允许/拒绝、超时或撤销禁用）；错误卡与「继续请求」（仅在可安全续接时显示，提交 `Submit(Continue=true)`）。状态路由按架构 §8.2：`pg-waiting` 对应 `State==running && len(Questions)>0`，`State==waiting` 只指等待后台命令。
+1. **窗口壳与多会话**：本批在 `desktop` 标签构建下加入 `github.com/vivaui/viva v0.7.1` 并复核 `go.sum`；标题栏、侧栏工作区/会话列表与状态 chip、标签页、可隐藏底部状态条；新建/切换/归档/恢复归档/彻底删除（归档走 `Runtime.Archive`、彻底删除走 `Runtime.Delete`，仅限已归档且未被占用）；会话列表与归档页字段来自 `Runtime.List` / `MetaStore`（`CWD / Title / EntryCount / CreatedAt`）；「后台保留」后用 `Runtime.OpenSessions()` 找回句柄；工作区列表持久化在 `~/.gax/workspaces.json`（宿主状态，移除前用 `Runtime.List(CWD)` 展示关联会话）；关闭运行中标签区分「后台保留」与「停止并释放」；切换标签只换观察对象，不打断任何会话的 Run。不设全局单活动 Run 互斥。
+2. **消息、工具与错误**：虚拟/复用列表或稳定 key 渲染消息；流式文本按 `turn/attempt/block` 暂存、最终消息原位替换；工具卡状态（运行中/完成/失败/未获许可/已取消/已跳过/执行结果待核实；「已跳过」= `ResultSkipped`，样式同「已取消」）、展开输出与 diff 块、`pg-tool-unknown` 核实说明追加；单工具失败不染红整轮；审批请求卡（最终参数摘要、允许/拒绝、超时或撤销禁用）；错误卡与「继续请求」（仅在可安全续接时显示，提交 `Submit(Continue=true)`）。状态路由按架构 §8.2：`pg-waiting` 对应 `State==running && len(Questions)>0`，`State==waiting` 只指等待后台命令。
 3. **输入窗口与精简输入通道**：
    - 草稿经 `Inbox.SaveDraft` 独立保存到 `MetaStore`（防抖保存，`Submit` 只清已提交草稿修订）；
    - 空闲发送 `Prompt`，运行中发送固定为 `Steer`（底栏不再提供三通道切换器，只显示「调整方向 · 下一安全边界生效」提示）；
@@ -68,9 +68,9 @@
 6. **命令面板**：⌘K 打开，聚合窗口动作、`extension.Command`（含进程内扩展注册命令）与 Skill 索引项（选 Skill 动作把 `/skill:<name>` 或加载提示填入草稿，不直接发送）。
 7. **终端 rail（用户 PTY）**：按工作区独立 login shell + PTY + `internal/term` 屏幕仿真与 VT 序列解析（引第三方成熟库须核对许可证并登记 `THIRD_PARTY_NOTICES`）、脏行绘制与宽字符对齐、`term-*` 四色板与行高 1.6、键盘/粘贴/IME 提交文本进 PTY（组词中 Enter 不发送给会话也不误触快捷键）、收起持续读字节、退出保留末屏与退出码和显式重启、终止确认不影响 Agent。
 
-### 2.2 现有 38 页稿在精简核心中的映射（`.pen/gax.ax` 已同步精简文案）
+### 3.2 现有 38 页稿在精简核心中的映射（`.pen/gax.ax` 已同步精简文案）
 
-`.pen/gax.ax` 已于 2026-12-29 完成精简改稿（稿/规范差异项 TC-01、TC-03、TC-06、TC-07 在 `DESIGN.md` §8.3 标 `fixed`）：输入底栏不再含通道选择 chip、`pg-queue` 为单 Steer 顺序列表 + 撤回、占位与待发预览文案统一为「调整方向」、数据目录说明去掉「检查点」。稿内 `state.pending` 字段值 `"channels"` 按约定保留作定位字段。**真机视觉验收仍属批次 2 未执行项**，不得把稿改通过当成真机验收通过。
+`.pen/gax.ax` 已于 2026-12-29 完成精简改稿（稿/规范差异项 TC-01、TC-03、TC-06、TC-07 在 `DESIGN.md` §8.3 标 `fixed`）：输入底栏不再含通道选择 chip、`pg-queue` 为单 Steer 顺序列表 + 撤回、占位与待发预览文案统一为「调整方向」、数据目录说明去掉「检查点」。稿内 `state.pending` 字段值 `"channels"` 按约定保留作定位字段；`pg-waiting` 的 `state.run` 为 `running`（`waiting=approval`，与架构 §8.2 映射一致）；14 个 symbol（`DESIGN.md` §5.6）实现时按展开后的几何核对。**真机视觉验收仍属批次 2 未执行项**，不得把稿改通过当成真机验收通过。
 
 | 稿分组 | 精简核心对应页 | 稿面同步状态与实现注意点 |
 |---|---|---|

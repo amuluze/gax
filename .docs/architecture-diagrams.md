@@ -1,6 +1,6 @@
-# gax 架构图 v2.1（精简核心）
+# gax 架构图 v2.2（精简核心）
 
-> 图形索引 · 2026-12-29（v2.1 同步 v4.1 / v2.1 修订）。依据 [架构设计 v4.1](architecture.md)、[Go 内核设计 v2.1](go-kernel.md) 与 [实现批次拆分 v2.1](batches.md) 整理，不新增行为裁决；与正文冲突时以架构正文为准。
+> 图形索引 · 2026-12-29（v2.2 同步 v4.2 / v2.2 修订）。依据 [架构设计 v4.2](architecture.md)、[Go 内核设计 v2.2](go-kernel.md) 与 [实现批次拆分 v2.2](batches.md) 整理，不新增行为裁决；与正文冲突时以架构正文为准。
 
 ## 1. 分层、依赖与构建隔离
 
@@ -32,20 +32,25 @@ flowchart TB
         PROM["internal/prompt<br/>请求快照"]
         TOOLS["internal/tools<br/>内置工具与审批"]
         SH["internal/shell · internal/jobs<br/>Agent Shell 与后台作业"]
-        ST["internal/store · providers<br/>JSONL / Meta / Blob · 协议适配"]
+        ST["internal/store<br/>JSONL / Meta / Blob 文件实现"]
+        PROV["internal/providers<br/>Anthropic / OpenAI 兼容 / demo 适配器"]
     end
 
     VIVA --> ROOT
     VIVA --> TERM
     CLI --> ROOT
     ROOT --> COD
-    ROOT --> ADAPT["internal/store · tools · shell<br/>providers 装配"]
+    ROOT --> ST
+    ROOT --> TOOLS
+    ROOT --> SH
+    ROOT --> PROV
     ROOT -. 注入接口 .-> SES
 
     COD -. 实现 .-> SES
     COD --> AG
     COD --> HIST
     COD --> COMP
+    COD --> SH
     AG --> PROM
     AG --> AI
     AG --> TOOL
@@ -53,9 +58,9 @@ flowchart TB
     HIST --> JRN
     COMP --> AI
 
-    ADAPT -. 实现 .-> JRN
-    ADAPT -. 实现 .-> TOOL
-    ADAPT -. 实现 .-> MOD
+    ST -. 实现 .-> JRN
+    TOOLS -. 实现 .-> TOOL
+    PROV -. 实现 .-> MOD
 ```
 
 约束：
@@ -63,6 +68,7 @@ flowchart TB
 - `Viva` 只出现在 `-tags desktop` 构建分支；默认构建 `go list -deps` 不含 Viva、`internal/ui` 与用户 PTY 视图。
 - 用户终端（`VIVA + TERM`）与 Agent Shell（`SH`）各自独立进程，互不读写对方屏幕或 stdin。
 - `agent` 不导入 `history`、`store`、`config`、`coding`，只通过端口函数与 `coding` 交接。
+- `history` 只经 `sdk/journal` 端口落盘、`ai` 只经 `sdk/model` 端口出网；`internal/store` 与 `internal/providers` 仅由 `sdk` 装配根构造并注入，内核包不直接依赖。
 - `internal/prompt` 是纯函数库（系统提示块组装、工具 Schema 投影、Skill 索引渲染），由 `agent` 在工作 goroutine 调用；`coding` 不依赖它。
 
 ## 2. 进程内扩展端口与后期扩展挂点
@@ -123,7 +129,7 @@ flowchart TB
     Y --> C
     C --> J{"裁决：还有 Steer / 后续工作 / 等待的后台作业？"}
     J -- "有待投递或续跑" --> L
-    J -- "有后台作业未完成（Run 未停止）" --> WA["Run 置 waiting<br/>等去重作业结果唤醒"]
+    J -- "有后台作业未完成（Run 未停止）" --> WA["Run 置 waiting<br/>等去重作业结果唤醒 / 新 Steer 到达即重启 L"]
     WA --> J
     J -- "无后续" --> E["C 发布唯一 RunResult 终态<br/>静稳后发 EventSettled"]
 
@@ -171,7 +177,7 @@ flowchart LR
     D1 --> E1["磁盘顺序＝真实完成顺序（不保证相邻）<br/>parentID 一律接当前叶；崩溃时 B 真实结果已在盘上"]
     C --> D2["A 后完成 → 立即 Append toolResult(ordinal=0)"]
     D2 --> E1
-    E1 --> P["模型投影纯函数：<br/>先剔除 meta_change / note / exec_start / 旁路<br/>再按 batchId 归组 + ordinal 升序重排"]
+    E1 --> P["模型投影纯函数：<br/>先剔除 meta_change / exec_start / 非 modelVisible note / 旁路<br/>再按 batchId 归组 + ordinal 升序重排"]
     P --> M["Request.History：严格 A→B→C 声明序<br/>全部配对、无悬空 Call"]
 ```
 
