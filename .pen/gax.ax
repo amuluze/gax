@@ -7545,7 +7545,7 @@
                                   {"id": "sa-r-kite-l-d", "kind": "text", "text": "原生窗口与自绘界面。", "fontSize": "$text-xs", "fontWeight": "400", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
                                 ]},
                                 {"id": "sa-r-kite-in", "kind": "frame", "gap": "$space-8", "padding": ["$space-6", "$space-10"], "width": 180, "height": 30, "alignItems": "center", "fill": "$bg-input", "cornerRadius": "$radius-control", "children": [
-                                  {"id": "sa-r-kite-in-v", "kind": "text", "text": "v1.5.0-rc.1", "fontSize": "$text-md", "fontWeight": "400", "fontFamily": "$font-mono", "wrap": "nowrap", "fill": "$text-primary"}
+                                  {"id": "sa-r-kite-in-v", "kind": "text", "text": "v1.5.2", "fontSize": "$text-md", "fontWeight": "400", "fontFamily": "$font-mono", "wrap": "nowrap", "fill": "$text-primary"}
                                 ]}
                               ]
                             },

@@ -1,0 +1,239 @@
+package ui
+
+import (
+	"context"
+	"sync"
+	"testing"
+
+	"github.com/amu/gax/sdk/model"
+	kui "github.com/amuluze/kite/ui"
+)
+
+func TestSettingsDialogCardGeometryAndResize(t *testing.T) {
+	prov := &uiScriptProvider{}
+	r, dataDir := newUITestRuntime(t, prov, nil)
+	var app *DesktopApp
+	tester := kui.NewTester(func() {
+		eng := kui.CurrentContext().Engine()
+		app = NewDesktopApp(r, eng, AppOptions{DataDir: dataDir})
+		app.BuildRootView()
+	}, 1180, 780)
+	tester.Pump()
+
+	app.ApplyViewportOnUI(1180, 780)
+	app.SettingsOpenSig.Set(true)
+	tester.Pump()
+	card := tester.FindKey("ui-dialog-card")
+	if card == nil {
+		t.Fatal("ui-dialog-card missing when settings open")
+	}
+	if b := card.Bounds(); int(b.W) != 760 || int(b.H) != 660 {
+		t.Fatalf("1180x780 settings dialog card = %.0fx%.0f, want 760x660", b.W, b.H)
+	}
+
+	// Nav switch via clickable rows, close via header x.
+	if !tester.ClickKey("settings-nav-terminal") {
+		t.Fatal("settings-nav-terminal not clickable")
+	}
+	tester.Pump()
+	if app.SettingsTabSig.Peek() != "terminal" {
+		t.Fatalf("nav click tab = %q, want terminal", app.SettingsTabSig.Peek())
+	}
+	for _, step := range []struct{ nav, text string }{
+		{"about", "v1.5.2"},
+		{"about", "原生窗口与自绘界面。"},
+		{"about", "internal/term 移植自 motty。"},
+		{"keys", "非 macOS 平台把 ⌘ 换成 Ctrl。快捷键暂不可自定义。"},
+		{"archive", "还没有已归档的会话"},
+	} {
+		if tester.ClickKey("settings-nav-" + step.nav) {
+			tester.Pump()
+		}
+		if !tester.HasText(step.text) {
+			t.Fatalf("settings %s tab missing %q; texts=%v", step.nav, step.text, tester.Texts())
+		}
+	}
+	if !tester.ClickKey("settings-nav-general") {
+		t.Fatal("settings-nav-general not clickable")
+	}
+	tester.Pump()
+	if !tester.ClickKey("select-theme-mode") {
+		t.Fatal("theme dropdown trigger not clickable")
+	}
+	tester.Pump()
+	if !tester.ClickKey("theme-opt-dark") {
+		t.Fatal("theme-opt-dark popover option not clickable")
+	}
+	tester.Pump()
+	if app.ThemeModeSig.Peek() != "dark" {
+		t.Fatalf("theme after picking dark = %q", app.ThemeModeSig.Peek())
+	}
+
+	// Resize down to 800x600 -> 760x560 narrow dialog.
+	app.ApplyViewportOnUI(800, 600)
+	tester.Resize(800, 600)
+	tester.Pump()
+	tester.Pump()
+	card = tester.FindKey("ui-dialog-card")
+	if card == nil {
+		t.Fatal("ui-dialog-card missing after resize to 800x600")
+	}
+	if b := card.Bounds(); int(b.W) != 760 || int(b.H) != 560 {
+		t.Fatalf("800x600 settings dialog card = %.0fx%.0f, want 760x560", b.W, b.H)
+	}
+	if !tester.ClickKey("btn-close-settings") {
+		t.Fatal("btn-close-settings not clickable")
+	}
+	tester.Pump()
+	if app.SettingsOpenSig.Peek() {
+		t.Fatal("close button should set SettingsOpenSig false")
+	}
+}
+
+func TestSettingsModelAccordionAndMissingKeyRadioDisabled(t *testing.T) {
+	prov := &uiScriptProvider{}
+	r, dataDir := newUITestRuntime(t, prov, nil)
+	var app *DesktopApp
+	tester := kui.NewTester(func() {
+		eng := kui.CurrentContext().Engine()
+		app = NewDesktopApp(r, eng, AppOptions{DataDir: dataDir})
+		app.SettingsTabSig.Set("model")
+		app.BuildRootView()
+	}, 1180, 780)
+
+	view := model.CatalogView{
+		Revision:     1,
+		DefaultModel: model.ModelRef{Provider: "deepseek", Model: "ds-chat"},
+		Providers: []model.CatalogProvider{
+			{
+				Spec:     model.ProviderSpec{ID: "ollama", Name: "Ollama", APIType: "openai-compatible", Endpoint: "http://localhost:11434/v1", Enabled: true},
+				KeyState: model.KeyNotRequired,
+			},
+			{
+				Spec:     model.ProviderSpec{ID: "deepseek", Name: "DeepSeek", APIType: "openai-compatible", Endpoint: "https://api.deepseek.com", EnvVar: "DEEPSEEK_API_KEY", Enabled: true},
+				KeyState: model.KeyMissing,
+				Models:   []model.ModelSpec{{Name: "DeepSeek Chat", ModelID: "ds-chat", ContextWindow: 128000, MaxOutput: 8192}},
+			},
+		},
+	}
+	app.catState.applyViewOnUI(view)
+	app.SettingsOpenSig.Set(true)
+	tester.Pump()
+
+	// Default: ONLY first provider expanded; zero-model provider auto-opens add form.
+	if got := app.catState.ExpandedProviderSig.Peek(); got != "ollama" {
+		t.Fatalf("default expanded provider = %q, want ollama", got)
+	}
+	if tester.FindKey("input-new-model-id") == nil {
+		t.Fatal("add-model form should be open by default for expanded zero-model provider")
+	}
+	if !tester.HasText("还没有添加 Ollama 模型") {
+		t.Fatalf("zero-model empty copy missing: %v", tester.Texts())
+	}
+	if tester.FindKey("model-radio-deepseek-ds-chat") != nil {
+		t.Fatal("deepseek model row should be hidden while collapsed")
+	}
+
+	// Click deepseek header -> accordion expands deepseek and collapses ollama.
+	if !tester.ClickKey("provider-toggle-deepseek") {
+		t.Fatal("provider-toggle-deepseek not clickable")
+	}
+	tester.Pump()
+	if got := app.catState.ExpandedProviderSig.Peek(); got != "deepseek" {
+		t.Fatalf("after accordion click expanded = %q, want deepseek", got)
+	}
+	radio := tester.FindKey("model-radio-deepseek-ds-chat")
+	if radio == nil {
+		t.Fatal("deepseek model radio missing when expanded")
+	}
+	// Clicking a missing-key radio must NOT change the default model.
+	tester.ClickKey("model-radio-deepseek-ds-chat")
+	tester.Pump()
+	if app.catState.ViewSig.Peek().DefaultModel != view.DefaultModel {
+		t.Fatalf("missing-key radio changed default model to %+v", app.catState.ViewSig.Peek().DefaultModel)
+	}
+
+	// Collapse again by clicking same header.
+	tester.ClickKey("provider-toggle-deepseek")
+	tester.Pump()
+	if got := app.catState.ExpandedProviderSig.Peek(); got != "" {
+		t.Fatalf("second header click should collapse, got %q", got)
+	}
+}
+
+type modelSaveRecorder struct {
+	model.Catalog
+	mu      sync.Mutex
+	view    model.CatalogView
+	saved   []model.ModelSpec
+	saveErr error
+}
+
+func (m *modelSaveRecorder) Protocols() []model.ProtocolInfo { return nil }
+func (m *modelSaveRecorder) Presets() []model.ProviderPreset { return nil }
+func (m *modelSaveRecorder) View(ctx context.Context) (model.CatalogView, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	return m.view, nil
+}
+func (m *modelSaveRecorder) SaveModel(ctx context.Context, providerID string, spec model.ModelSpec, rev model.CatalogRevision) (model.CatalogRevision, error) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	m.saved = append(m.saved, spec)
+	for i := range m.view.Providers {
+		if m.view.Providers[i].Spec.ID == providerID {
+			m.view.Providers[i].Models = append(m.view.Providers[i].Models, spec)
+		}
+	}
+	m.view.Revision++
+	return m.view.Revision, m.saveErr
+}
+
+func TestSubmitAddModelUsesContextAndOutputInputs(t *testing.T) {
+	rec := &modelSaveRecorder{view: model.CatalogView{Revision: 3}}
+	fp := &fakePoster{}
+	cs := NewCatalogState(rec, NewUIDelivery(fp.post, "test"))
+	p := model.CatalogProvider{Spec: model.ProviderSpec{ID: "p1", Name: "P1"}}
+	cs.applyViewOnUI(model.CatalogView{Revision: 3, Providers: []model.CatalogProvider{p}})
+
+	// Form auto-open semantics for zero-model provider + explicit collapse sentinel.
+	a := &DesktopApp{}
+	if !a.isAddFormOpen(cs, p) {
+		t.Fatal("zero-model provider form should default open")
+	}
+	cs.ActiveFormForSig.Set(closedFormSentinelFor("p1"))
+	if a.isAddFormOpen(cs, p) {
+		t.Fatal("explicit collapse of zero-model form must keep it closed")
+	}
+	cs.ActiveFormForSig.Set("p1")
+
+	// Invalid context rejected locally without SaveModel.
+	cs.NewModelIDSig.Set("m-x")
+	cs.NewModelContextSig.Set("not-a-number")
+	cs.NewModelOutputSig.Set("4096")
+	cs.SubmitAddModel("p1")
+	if cs.FormErrSig.Peek() == "" {
+		t.Fatal("invalid context should set FormErrSig")
+	}
+	rec.mu.Lock()
+	n0 := len(rec.saved)
+	rec.mu.Unlock()
+	if n0 != 0 {
+		t.Fatal("SaveModel must not run on invalid context")
+	}
+
+	cs.NewModelContextSig.Set("64000")
+	cs.NewModelOutputSig.Set("4096")
+	cs.SubmitAddModel("p1")
+	runDeliveryUntil(t, fp, "model saved with custom context/output", func() bool {
+		rec.mu.Lock()
+		defer rec.mu.Unlock()
+		return len(rec.saved) == 1 && cs.NewModelIDSig.Peek() == ""
+	})
+	rec.mu.Lock()
+	got := rec.saved[0]
+	rec.mu.Unlock()
+	if got.ContextWindow != 64000 || got.MaxOutput != 4096 || got.ModelID != "m-x" {
+		t.Fatalf("saved spec = %+v, want ctx 64000 out 4096 model m-x", got)
+	}
+}

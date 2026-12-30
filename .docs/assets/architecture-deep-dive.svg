@@ -1,6 +1,6 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1668" width="1080" height="1668" role="img" aria-labelledby="gax-dd-title gax-dd-desc" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1858" width="1080" height="1858" role="img" aria-labelledby="gax-dd-title gax-dd-desc" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif">
   <title id="gax-dd-title">gax 深度架构图：分层装配、C/L/W 三执行者内核与证据边界</title>
-  <desc id="gax-dd-desc">展示 gax 设计基线的四层结构：宿主与公开 sdk 装配根及进程内扩展端口；单会话内核中主 Loop L、协调者 C、工具批次的所有权和消息汇合；journal、model、shell 端口与默认文件、网络、子进程实现；以及 Agent Shell 与用户终端 rail 的物理隔离、后期适配器挂点和批次落地门禁。设计基线阶段尚无 Go 实现代码。</desc>
+  <desc id="gax-dd-desc">展示宿主和 sdk 装配、单会话执行内核、文件与网络端口、双 Shell 隔离。主 Loop L 认领输入，协调者 C 裁决停止，写者 W 同步工具证据。下方按授权、数据、进程、事务列出撤权、发布、放行和取消的先后顺序。设计基线尚无实现。</desc>
   <defs>
     <marker id="gax-dd-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#315570"/>
@@ -12,11 +12,11 @@
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#6A559E"/>
     </marker>
   </defs>
-  <rect x="0" y="0" width="1080" height="1668" fill="#FAF9F6" data-node="false"/>
+  <rect x="0" y="0" width="1080" height="1858" fill="#FAF9F6" data-node="false"/>
 
   <!-- 标题 -->
   <text x="24" y="38" font-size="26" font-weight="700" fill="#232A2B">gax 深度架构图：分层装配、C/L/W 三执行者内核与证据边界</text>
-  <text x="24" y="66" font-size="15" fill="#535957">依据架构设计 v4.6 · Go 内核 v2.6 · 实现批次 v2.6 ｜ Kite v1.5.0-rc.1 基线（尚无实现代码，验收均未执行）</text>
+  <text x="24" y="66" font-size="15" fill="#535957">依据架构设计 v4.9 · Go 内核 v2.9 · 实现批次 v2.9 ｜ Kite v1.5.2 基线（尚无实现代码，验收均未执行）</text>
 
   <!-- ① 宿主与公开 SDK -->
   <rect x="24" y="84" width="1032" height="256" rx="10" fill="#F2F3EF" stroke="#D8D9D1" data-node="false"/>
@@ -25,7 +25,7 @@
   <rect id="host-gui" data-node="true" x="40" y="124" width="316" height="84" rx="6" fill="#FFFEFA" stroke="#B9C4CF" stroke-width="1.2"/>
   <text x="54" y="149" font-size="18" font-weight="600" fill="#232A2B">Kite 桌面（-tags desktop）</text>
   <text x="54" y="173" font-size="15.5" fill="#232A2B">锁主线程 · internal/ui 自绘</text>
-  <text x="54" y="195" font-size="14.5" fill="#535957">Engine.Post + uiDelivery 合并槽</text>
+  <text x="54" y="195" font-size="14.5" fill="#535957">ViewID 对齐 · 分块合并不跨屏障</text>
 
   <rect id="host-cli" data-node="true" x="382" y="124" width="316" height="84" rx="6" fill="#FFFEFA" stroke="#B9C4CF" stroke-width="1.2"/>
   <text x="396" y="149" font-size="18" font-weight="600" fill="#232A2B">Headless CLI（默认构建）</text>
@@ -40,12 +40,12 @@
   <rect id="sdk-session" data-node="true" x="40" y="244" width="316" height="80" rx="6" fill="#EDF1F3" stroke="#8FA6BF" stroke-width="1.2"/>
   <text x="54" y="269" font-size="18" font-weight="600" fill="#232A2B">session.Session 窄接口</text>
   <text x="54" y="292" font-size="15" fill="#232A2B">Control · Inbox · Tree · Observer</text>
-  <text x="54" y="313" font-size="14.5" fill="#535957">Config · History · Jobs · 附件</text>
+  <text x="54" y="313" font-size="14.5" fill="#535957">Config · History · Jobs · Flush</text>
 
   <rect id="sdk-root" data-node="true" x="382" y="244" width="316" height="80" rx="6" fill="#EDF1F3" stroke="#5B7FA6" stroke-width="1.5"/>
   <text x="396" y="269" font-size="18" font-weight="700" fill="#232A2B">sdk：New / Runtime 装配根</text>
   <text x="396" y="292" font-size="15" fill="#232A2B">构造实现并注入 · 只读扩展快照</text>
-  <text x="396" y="313" font-size="14.5" fill="#535957">Open · List/Archive/Delete · Providers</text>
+  <text x="396" y="313" font-size="14.5" fill="#535957">Open · Rebind · List/Archive/Delete</text>
 
   <rect id="sdk-ports" data-node="true" x="724" y="244" width="316" height="80" rx="6" fill="#EDF1F3" stroke="#8FA6BF" stroke-width="1.2"/>
   <text x="738" y="269" font-size="18" font-weight="600" fill="#232A2B">公开端口包（纯接口与值类型）</text>
@@ -73,30 +73,30 @@
 
   <rect id="loop" data-node="true" x="40" y="436" width="310" height="184" rx="6" fill="#FFFEFA" stroke="#5B7FA6" stroke-width="1.4"/>
   <text x="56" y="463" font-size="19" font-weight="700" fill="#232A2B">主 Loop L · internal/agent</text>
-  <text x="56" y="486" font-size="14.5" font-weight="600" fill="#315570">goroutine L · 一次 Run 常驻</text>
+  <text x="56" y="486" font-size="14.5" font-weight="600" fill="#315570">同一 Run 重启 L 时换 loopGen</text>
   <text x="56" y="510" font-size="16" fill="#232A2B">Turn/Attempt · 组装请求快照</text>
   <text x="56" y="533" font-size="16" fill="#232A2B">prompt 纯函数 + 请求前 Hook</text>
-  <text x="56" y="556" font-size="16" fill="#232A2B">发送前复核 pathEpoch / 代次</text>
+  <text x="56" y="556" font-size="16" fill="#232A2B">发送前复核可见尾、作业与目标</text>
   <text x="56" y="579" font-size="16" fill="#232A2B">让出 waiting / 终结即退出</text>
-  <text x="56" y="608" font-size="19" font-weight="700" fill="#2E6B4E" data-text-role="key">跨 Run 不保留内存态</text>
+  <text x="56" y="608" font-size="19" font-weight="700" fill="#2E6B4E" data-text-role="key">waiting 仍可取消 Run</text>
 
   <rect id="coord" data-node="true" x="385" y="436" width="310" height="184" rx="6" fill="#FFFEFA" stroke="#5B7FA6" stroke-width="1.8"/>
   <text x="401" y="463" font-size="19" font-weight="700" fill="#232A2B">协调者 C · internal/coding</text>
   <text x="401" y="486" font-size="14.5" font-weight="600" fill="#315570">goroutine C · 状态/终态唯一写者</text>
-  <text x="401" y="510" font-size="16" fill="#232A2B">独占 Steer/claimID 与暂存</text>
+  <text x="401" y="510" font-size="16" fill="#232A2B">持久化 Pending 后接收 · 按 ID 认领</text>
   <text x="401" y="533" font-size="16" fill="#232A2B">独占树索引 · pathEpoch</text>
   <text x="401" y="556" font-size="16" fill="#232A2B">优先控制槽 + 普通槽限流</text>
-  <text x="401" y="579" font-size="16" fill="#232A2B">处理认领 / 终态 / metaSaved</text>
+  <text x="401" y="579" font-size="16" fill="#232A2B">串行裁决提交与停止 · 退出前清扫</text>
   <text x="401" y="608" font-size="19" font-weight="700" fill="#A44732" data-text-role="key">不等盘 · 不跑模型与工具</text>
 
   <rect id="tools" data-node="true" x="730" y="436" width="310" height="184" rx="6" fill="#FFFEFA" stroke="#8FA6BF" stroke-width="1.4"/>
   <text x="746" y="463" font-size="19" font-weight="700" fill="#232A2B">工具批次 · internal/tools</text>
   <text x="746" y="486" font-size="14.5" font-weight="600" fill="#315570">槽调度 · 审批 · 有界并发</text>
   <text x="746" y="510" font-size="16" fill="#232A2B">6 内置 + Registration</text>
-  <text x="746" y="533" font-size="16" fill="#232A2B">三档审批 + 硬拒绝规则</text>
-  <text x="746" y="556" font-size="16" fill="#232A2B">资源晚等早 · 并发 4/32</text>
-  <text x="746" y="579" font-size="16" fill="#232A2B">AfterTool 后写结果证据</text>
-  <text x="746" y="608" font-size="19" font-weight="700" fill="#2E6B4E" data-text-role="key">完成即写，不等慢兄弟</text>
+  <text x="746" y="533" font-size="16" fill="#232A2B">工作区授权 · 审批下限 · 硬拒绝</text>
+  <text x="746" y="556" font-size="16" fill="#232A2B">跨会话工作区门禁与路径锁</text>
+  <text x="746" y="579" font-size="16" fill="#232A2B">StopLength 整批不建槽</text>
+  <text x="746" y="608" font-size="19" font-weight="700" fill="#2E6B4E" data-text-role="key">写入或执行前同步声明</text>
 
   <path d="M 350 476 L 385 476" fill="none" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-dd-arrow)" data-from="loop" data-to="coord"/>
   <text x="367.5" y="467" font-size="14" font-weight="700" text-anchor="middle" fill="#315570">①</text>
@@ -108,18 +108,18 @@
   <!-- 支撑模块（C 调用 history / compact，持有 jobs） -->
   <rect id="hist" data-node="true" x="40" y="636" width="316" height="86" rx="6" fill="#FFFEFA" stroke="#B9C4CF" stroke-width="1.2"/>
   <text x="54" y="662" font-size="18" font-weight="600" fill="#232A2B">internal/history</text>
-  <text x="54" y="686" font-size="15.5" fill="#232A2B">树索引 · parentId 拓扑 · 切点</text>
+  <text x="54" y="686" font-size="15.5" fill="#232A2B">按 ViewID 切叶 · 草稿决定同次 CAS</text>
   <text x="54" y="708" font-size="14.5" fill="#535957">投影：过滤 → 压缩 → ordinal 重排</text>
 
   <rect id="compact" data-node="true" x="382" y="636" width="316" height="86" rx="6" fill="#FFFEFA" stroke="#B9C4CF" stroke-width="1.2"/>
   <text x="396" y="662" font-size="18" font-weight="600" fill="#232A2B">internal/compact</text>
-  <text x="396" y="686" font-size="15.5" fill="#232A2B">安全边界摘要（手动/85%/溢出）</text>
-  <text x="396" y="708" font-size="14.5" fill="#535957">coversUpTo 追加 · 不删旧 JSONL</text>
+  <text x="396" y="686" font-size="15.5" fill="#232A2B">累积上次摘要 · 不跨未投递项</text>
+  <text x="396" y="708" font-size="14.5" fill="#535957">异目标须另行确认 · 不递归压缩</text>
 
   <rect id="jobs" data-node="true" x="724" y="636" width="316" height="86" rx="6" fill="#FFFEFA" stroke="#B9C4CF" stroke-width="1.2"/>
   <text x="738" y="662" font-size="18" font-weight="600" fill="#232A2B">internal/jobs（C 持有）</text>
-  <text x="738" y="686" font-size="15.5" fill="#232A2B">后台作业表 · 输出游标 · 回收</text>
-  <text x="738" y="708" font-size="14.5" fill="#535957">JobID+seq 去重 · 结果写 note</text>
+  <text x="738" y="686" font-size="15.5" fill="#232A2B">有限作业：核对原 Run 与原分支</text>
+  <text x="738" y="708" font-size="14.5" fill="#535957">按 EntryID 待投递 · 服务仅旁路</text>
 
   <path d="M 440 620 L 440 628 L 250 628 L 250 636" fill="none" stroke="#315570" stroke-width="1.4" marker-end="url(#gax-dd-arrow)" data-from="coord" data-to="hist"/>
   <path d="M 537 620 L 537 636" fill="none" stroke="#315570" stroke-width="1.4" marker-end="url(#gax-dd-arrow)" data-from="coord" data-to="compact"/>
@@ -128,19 +128,19 @@
   <!-- 汇合与背压卡片 -->
   <rect x="40" y="736" width="492" height="78" rx="6" fill="#EDF1F3" stroke="#D8D9D1" data-node="false"/>
   <text x="54" y="759" font-size="15.5" font-weight="700" fill="#315570">①② C ↔ L 汇合（无锁消息，replyCh 容量恒为 1）</text>
-  <text x="54" y="781" font-size="14.5" fill="#232A2B">L 等待 select replyCh / ctx.Done；取消异步 releaseClaim</text>
-  <text x="54" y="802" font-size="14.5" fill="#232A2B">commit 带 claimID+预分配 EntryID；C→L 覆盖写 notifyGen</text>
+  <text x="54" y="781" font-size="14.5" fill="#232A2B">L 预分配 requestID；C 记取消墓碑，按 Loop 清扫认领</text>
+  <text x="54" y="802" font-size="14.5" fill="#232A2B">Abort 匹配活动句柄 → CAS 冻结策略 → 取消 Run</text>
 
   <rect x="556" y="736" width="484" height="78" rx="6" fill="#EDF1F3" stroke="#D8D9D1" data-node="false"/>
-  <text x="570" y="759" font-size="15.5" font-weight="700" fill="#315570">④ 工具终态回 C 与 8 MiB 写队列背压</text>
-  <text x="570" y="781" font-size="14.5" fill="#232A2B">槽终态投 C 信箱 → 有序写队列 → W 串行 Append / Sync</text>
-  <text x="570" y="802" font-size="14.5" fill="#232A2B">队列满暂停新副作用与新模型请求；Abort 仍可送达</text>
+  <text x="570" y="759" font-size="15.5" font-weight="700" fill="#315570">④ 每槽一个终态 · 迟到证据仅记私有旁路</text>
+  <text x="570" y="781" font-size="14.5" fill="#232A2B">终态投 C 信箱 → 8 MiB 写队列 → W 串行 Append / Sync</text>
+  <text x="570" y="802" font-size="14.5" fill="#232A2B">全部结果同步才可再 Generate；失败不自动重放</text>
 
-  <!-- 四套序号分账 -->
+  <!-- 选叶、同步水位与换代恢复 -->
   <rect x="40" y="826" width="1000" height="90" rx="6" fill="#FBF3E4" stroke="#E3C88F" data-node="false"/>
-  <text x="56" y="850" font-size="16" font-weight="700" fill="#92580A">序号与代次分账（G32 / G33）：四套编号各司其职，绝不混用</text>
-  <text x="56" y="875" font-size="14.5" fill="#232A2B">Revision = 入写队列条目连续逻辑号（含 advance=false 旁路）；水位 Synced ≤ Written ≤ Revision；Position 记物理字节</text>
-  <text x="56" y="898" font-size="14.5" fill="#232A2B">Seq = 观察事件序号；纯 Navigate 只增 pathEpoch 与 Seq（不改 Revision）；MetaCASRevision 仅保护 state.json CAS</text>
+  <text x="56" y="850" font-size="16" font-weight="700" fill="#92580A">重开时 Written = Verified，Synced 从 0 起；持租约 Sync 成功后才可写。纯 Navigate 不改 Revision。</text>
+  <text x="56" y="875" font-size="14.5" fill="#232A2B">Meta.Leaf 可为空根；Position 指整段已同步前缀尾，不是选叶条目的偏移。只重演前缀之后的有效推进。</text>
+  <text x="56" y="898" font-size="14.5" fill="#232A2B">Replace 将 recoveryLeaf / recoveryCount 写入新代 Header，Sync 后再 SaveMeta；元数据仍在旧代时按新代锚点恢复。</text>
 
   <!-- ③ 端口适配与外部边界 -->
   <rect x="24" y="944" width="1032" height="324" rx="10" fill="#F2F3EF" stroke="#D8D9D1" data-node="false"/>
@@ -152,7 +152,7 @@
 
   <rect id="port-model" data-node="true" x="382" y="984" width="316" height="60" rx="6" fill="#EDF1F3" stroke="#5B7FA6" stroke-width="1.2"/>
   <text x="396" y="1008" font-size="17" font-weight="600" fill="#232A2B">sdk/model 模型与目录端口</text>
-  <text x="396" y="1031" font-size="15" fill="#3E4C59">Provider · AuthResolver · Catalog</text>
+  <text x="396" y="1031" font-size="15" fill="#3E4C59">ProviderBinding · TargetDescriptor</text>
 
   <rect id="port-shell" data-node="true" x="724" y="984" width="316" height="60" rx="6" fill="#EDF1F3" stroke="#8FA6BF" stroke-width="1.2"/>
   <text x="738" y="1008" font-size="17" font-weight="600" fill="#232A2B">工具侧 Shell 入口</text>
@@ -161,17 +161,17 @@
   <rect id="impl-store" data-node="true" x="40" y="1066" width="316" height="82" rx="6" fill="#FFFEFA" stroke="#B9C4CF" stroke-width="1.2"/>
   <text x="54" y="1090" font-size="17" font-weight="600" fill="#232A2B">internal/store 与写者 W</text>
   <text x="54" y="1113" font-size="15" fill="#232A2B">W 独占 fd · Offset · 租约</text>
-  <text x="54" y="1135" font-size="14.5" fill="#535957">SaveMeta 单飞 CAS · 先 Sync 后写</text>
+  <text x="54" y="1135" font-size="14.5" fill="#535957">字段意图按已确认 Meta 重建 · 单飞 CAS</text>
 
   <rect id="impl-prov" data-node="true" x="382" y="1066" width="316" height="82" rx="6" fill="#FFFEFA" stroke="#B9C4CF" stroke-width="1.2"/>
   <text x="396" y="1090" font-size="17" font-weight="600" fill="#232A2B">internal/providers + catalog</text>
-  <text x="396" y="1113" font-size="15" fill="#232A2B">Anthropic · OpenAI 兼容 · demo</text>
-  <text x="396" y="1135" font-size="14.5" fill="#535957">models.yml：CAS + 文件指纹 · 损坏拒写</text>
+  <text x="396" y="1113" font-size="15" fill="#232A2B">按模型校验实际路由与代次</text>
+  <text x="396" y="1135" font-size="14.5" fill="#535957">models.yml.lock 内复核删除影响令牌</text>
 
   <rect id="impl-shell" data-node="true" x="724" y="1066" width="316" height="82" rx="6" fill="#FFFEFA" stroke="#B9C4CF" stroke-width="1.2"/>
   <text x="738" y="1090" font-size="17" font-weight="600" fill="#232A2B">internal/shell · 持久 bash</text>
-  <text x="738" y="1113" font-size="15" fill="#232A2B">管道 + fd3 token END 帧</text>
-  <text x="738" y="1135" font-size="14.5" fill="#535957">25ms 收敛窗口 · 不等管道 EOF</text>
+  <text x="738" y="1113" font-size="15" fill="#232A2B">清理环境 · 按 cmdID 隔离输出</text>
+  <text x="738" y="1135" font-size="14.5" fill="#535957">仅 END 判完成 · 25ms 不判归属</text>
 
   <rect id="ext-disk" data-node="true" x="40" y="1170" width="316" height="82" rx="6" fill="#FAF9F6" stroke="#8A99A8" stroke-width="1.2" stroke-dasharray="5 4"/>
   <text x="54" y="1194" font-size="16.5" font-weight="600" fill="#232A2B">~/.gax/sessions/&lt;id&gt;/</text>
@@ -180,13 +180,13 @@
 
   <rect id="ext-net" data-node="true" x="382" y="1170" width="316" height="82" rx="6" fill="#FAF9F6" stroke="#8A99A8" stroke-width="1.2" stroke-dasharray="5 4"/>
   <text x="396" y="1194" font-size="17" font-weight="600" fill="#232A2B">外部模型端点（HTTPS）</text>
-  <text x="396" y="1217" font-size="15" fill="#232A2B">AuthResolver 读环境变量密钥</text>
-  <text x="396" y="1239" font-size="14.5" fill="#535957">Opaque 按 Scope 过滤/重编码</text>
+  <text x="396" y="1217" font-size="15" fill="#232A2B">测试、取凭据与发送共用实际绑定</text>
+  <text x="396" y="1239" font-size="14.5" fill="#535957">只授权可见图片 · 调用结束即撤销</text>
 
   <rect id="ext-os" data-node="true" x="724" y="1170" width="316" height="82" rx="6" fill="#FAF9F6" stroke="#8A99A8" stroke-width="1.2" stroke-dasharray="5 4"/>
   <text x="738" y="1194" font-size="17" font-weight="600" fill="#232A2B">Agent OS 进程组（Setpgid）</text>
-  <text x="738" y="1217" font-size="15" fill="#232A2B">持久 bash · 一次性后台 bash</text>
-  <text x="738" y="1239" font-size="14.5" fill="#535957">超时移交 jobs · 终止杀进程组不重发</text>
+  <text x="738" y="1217" font-size="15" fill="#232A2B">随父进程看护 · 尽力清理进程组</text>
+  <text x="738" y="1239" font-size="14.5" fill="#535957">JobUnknown 不接管、不凭 PID 杀进程</text>
 
   <path d="M 198 1066 L 198 1044" fill="none" stroke="#535957" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#gax-dd-arrow-dash)" data-from="impl-store" data-to="port-journal"/>
   <path d="M 540 1066 L 540 1044" fill="none" stroke="#535957" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#gax-dd-arrow-dash)" data-from="impl-prov" data-to="port-model"/>
@@ -202,16 +202,16 @@
 
   <rect id="agent-shell-box" data-node="true" x="40" y="1324" width="484" height="132" rx="6" fill="#FFFEFA" stroke="#8FA6BF" stroke-width="1.2"/>
   <text x="54" y="1349" font-size="18" font-weight="700" fill="#232A2B">Agent Shell 与后台 jobs（模型侧）</text>
-  <text x="54" y="1374" font-size="15" fill="#232A2B">超时默认：旧进程移交 jobs，槽立即 ResultOK</text>
-  <text x="54" y="1397" font-size="15" fill="#232A2B">前台按 lastCWD 新起干净 bash（env/别名不迁移）</text>
-  <text x="54" y="1420" font-size="15" fill="#232A2B">作业结果写 note(job_result)，不写 toolResult</text>
-  <text x="54" y="1445" font-size="15" font-weight="700" fill="#6A559E">running/waiting 原分支进模型；idle/换分支仅旁路通知</text>
+  <text x="54" y="1374" font-size="15" fill="#232A2B">有限后台作业最多 30 分钟；超时移交仍持锁至退出</text>
+  <text x="54" y="1397" font-size="15" fill="#232A2B">持久 bash 每条命令都须通过启动门</text>
+  <text x="54" y="1420" font-size="15" fill="#232A2B">有限作业结果按 note 投递，主请求成功才消费</text>
+  <text x="54" y="1445" font-size="15" font-weight="700" fill="#6A559E">服务逐次交互确认，不长期占锁、不唤醒、不进模型</text>
 
   <rect id="user-shell-box" data-node="true" x="556" y="1324" width="484" height="132" rx="6" fill="#FFFEFA" stroke="#8FA6BF" stroke-width="1.2"/>
   <text x="570" y="1349" font-size="18" font-weight="700" fill="#232A2B">用户终端 rail（人侧 · 批次 2）</text>
   <text x="570" y="1374" font-size="15" fill="#232A2B">每工作区独立 login shell + creack/pty</text>
   <text x="570" y="1397" font-size="15" fill="#232A2B">internal/term：移植 motty VT（纯 Go，零 Kite）</text>
-  <text x="570" y="1420" font-size="15" fill="#232A2B">10,000 行回滚 · 收起 rail 继续 drain PTY 字节</text>
+  <text x="570" y="1420" font-size="15" fill="#232A2B">网格独立版本 · 收起 rail 后继续读取 PTY</text>
   <text x="570" y="1445" font-size="15" font-weight="700" fill="#2E6B4E">Agent Abort/Close 不杀用户终端 · 互不读写屏幕</text>
 
   <line x1="540" y1="1326" x2="540" y2="1454" stroke="#A44732" stroke-width="2" stroke-dasharray="5 4" data-connector="false"/>
@@ -223,17 +223,30 @@
   <text x="56" y="1518" font-size="14.5" fill="#232A2B">MCP → tool.Registration ｜ task 子代理 → Runtime.Open 子会话 ｜ OAuth → AuthResolver</text>
   <text x="56" y="1544" font-size="14.5" fill="#232A2B">Plan / Goal 模式 → BeforeRequest + 工具 Selection ｜ RPC 宿主 → session.Session 窄接口包装</text>
 
+  <g id="gax-dd-boundaries">
+    <rect x="24" y="1590" width="1032" height="174" rx="10" fill="#EDF1F3" stroke="#D8D9D1" data-node="false"/>
+    <text x="40" y="1618" font-size="19" font-weight="700" fill="#232A2B" data-text-role="key">四个边界：哪些步骤不能颠倒？</text>
+    <text x="40" y="1649" font-size="16" font-weight="700" fill="#315570">授权</text>
+    <text x="102" y="1649" font-size="15" fill="#232A2B">工作区每次打开重新授权；撤权立即阻断 → 持久化拒绝标记 → 清除偏好。模型按实际目标另行确认。</text>
+    <text x="40" y="1679" font-size="16" font-weight="700" fill="#315570">数据</text>
+    <text x="102" y="1679" font-size="15" fill="#232A2B">Blob 校验 → 文件同步 → 原子发布 → 目录同步 → 才可引用。脏尾先备份，只在 Replace 新副本中剔除。</text>
+    <text x="40" y="1709" font-size="16" font-weight="700" fill="#315570">进程</text>
+    <text x="102" y="1709" font-size="15" fill="#232A2B">同步 starting → 受控启动 → 同步 running 与进程身份 → 放行命令 → 同步 terminal。重开缺终态则阻断冲突操作。</text>
+    <text x="40" y="1739" font-size="16" font-weight="700" fill="#315570">事务</text>
+    <text x="102" y="1739" font-size="15" fill="#232A2B">接收前按 PromptID 取消；Pending 写入中先冻结，写成转暂存，不启动。会话只发布 ready，删除后保留墓碑。</text>
+  </g>
+
   <!-- 页脚 -->
-  <text x="24" y="1600" font-size="14.5" fill="#3E4C59">落地顺序：批次 1（存储/树 → 模型/工具/双 Shell → C/L/压缩/Catalog → CLI） → 批次 2（Kite 桌面 + 终端 rail） → 批次 3（生态适配器）</text>
-  <text x="24" y="1624" font-size="14.5" font-weight="600" fill="#92580A">状态提醒：G01–G36 fixed 仅指契约与签名文本闭合；K01–K10 / S1–S12 与 Kite 协同项验收均未执行。</text>
+  <text x="24" y="1790" font-size="14.5" fill="#3E4C59">0 冻结契约 ｜ 1A 内存闭环 → 1B 控制与观察 → 1C 文件恢复 → 1D 工具与作业 → 1E 模型与目录 → 1F 扩展与 CLI ｜ 2 桌面 → 3 插件</text>
+  <text x="24" y="1814" font-size="14.5" font-weight="600" fill="#92580A">G01–G91 是设计裁决；K01–K63 / S1–S12 与 Kite 协同项验收均未执行。</text>
 
   <g data-text-role="aux" data-connector="false">
-    <line x1="24" y1="1650" x2="58" y2="1650" stroke="#315570" stroke-width="1.8" marker-end="url(#gax-dd-arrow)"/>
-    <text x="66" y="1655" font-size="14" fill="#3E4C59">调用 / 驱动</text>
-    <line x1="152" y1="1650" x2="186" y2="1650" stroke="#535957" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#gax-dd-arrow-dash)"/>
-    <text x="194" y="1655" font-size="14" fill="#3E4C59">实现 / 注入</text>
-    <line x1="280" y1="1650" x2="314" y2="1650" stroke="#6A559E" stroke-width="1.8" marker-end="url(#gax-dd-arrow-async)"/>
-    <text x="322" y="1655" font-size="14" fill="#3E4C59">异步通知（C→L 覆盖写 / 信箱投递）</text>
-    <text x="650" y="1655" font-size="14" fill="#535957">虚线框＝外部文件 / 网络 / OS 进程边界</text>
+    <line x1="24" y1="1840" x2="58" y2="1840" stroke="#315570" stroke-width="1.8" marker-end="url(#gax-dd-arrow)"/>
+    <text x="66" y="1845" font-size="14" fill="#3E4C59">调用 / 驱动</text>
+    <line x1="152" y1="1840" x2="186" y2="1840" stroke="#535957" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#gax-dd-arrow-dash)"/>
+    <text x="194" y="1845" font-size="14" fill="#3E4C59">实现 / 注入</text>
+    <line x1="280" y1="1840" x2="314" y2="1840" stroke="#6A559E" stroke-width="1.8" marker-end="url(#gax-dd-arrow-async)"/>
+    <text x="322" y="1845" font-size="14" fill="#3E4C59">异步通知（C→L 覆盖写 / 信箱投递）</text>
+    <text x="650" y="1845" font-size="14" fill="#535957">虚线框＝外部文件 / 网络 / OS 进程边界</text>
   </g>
 </svg>

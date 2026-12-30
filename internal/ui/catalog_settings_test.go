@@ -1,0 +1,181 @@
+package ui
+
+import (
+	"context"
+	"sync"
+	"testing"
+
+	"github.com/amu/gax/sdk/model"
+	"github.com/amu/gax/sdk/session"
+)
+
+type fakeCatalog struct {
+	model.Catalog
+	mu           sync.Mutex
+	view         model.CatalogView
+	impacts      []model.CatalogImpact
+	impactCalls  int
+	removedTok   []model.ImpactToken
+	conflictOnce bool
+	testGate     <-chan struct{}
+	testCalls    int
+	saveCalls    int
+}
+
+func (f *fakeCatalog) View(ctx context.Context) (model.CatalogView, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.view, nil
+}
+func (f *fakeCatalog) Reload(ctx context.Context) (model.CatalogView, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return f.view, nil
+}
+func (f *fakeCatalog) Protocols() []model.ProtocolInfo {
+	return []model.ProtocolInfo{{APIType: "openai-compatible", DisplayName: "OpenAI 兼容"}, {APIType: "anthropic", DisplayName: "Anthropic"}}
+}
+func (f *fakeCatalog) Presets() []model.ProviderPreset { return nil }
+func (f *fakeCatalog) SaveProvider(ctx context.Context, spec model.ProviderSpec, expected model.CatalogRevision) (model.CatalogRevision, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.saveCalls++
+	f.view.Revision++
+	return f.view.Revision, nil
+}
+func (f *fakeCatalog) Impact(ctx context.Context, ref model.ModelRef) (model.CatalogImpact, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	idx := f.impactCalls
+	f.impactCalls++
+	if idx < len(f.impacts) {
+		return f.impacts[idx], nil
+	}
+	return model.CatalogImpact{Token: "tok-last", Revision: f.view.Revision}, nil
+}
+func (f *fakeCatalog) RemoveProvider(ctx context.Context, id string, tok model.ImpactToken) (model.CatalogRevision, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.conflictOnce {
+		f.conflictOnce = false
+		return 0, model.ErrCatalogConflict
+	}
+	f.removedTok = append(f.removedTok, tok)
+	f.view.Revision++
+	return f.view.Revision, nil
+}
+func (f *fakeCatalog) RemoveModel(ctx context.Context, ref model.ModelRef, tok model.ImpactToken) (model.CatalogRevision, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.removedTok = append(f.removedTok, tok)
+	return f.view.Revision, nil
+}
+func (f *fakeCatalog) TestConnection(ctx context.Context, pid, mid string) (model.ConnectionTestResult, error) {
+	f.mu.Lock()
+	f.testCalls++
+	g := f.testGate
+	f.mu.Unlock()
+	if g != nil {
+		<-g
+	}
+	return model.ConnectionTestResult{OK: true, ProviderID: pid, ModelID: "m1"}, nil
+}
+
+func runDeliveryUntil(t *testing.T, fp *fakePoster, desc string, cond func() bool) {
+	t.Helper()
+	pumpUntil(t, fp, desc, cond)
+}
+
+func TestCatalogStateUsesImpactTokenNotRevisionAndReconfirmsOnConflict(t *testing.T) {
+	fc := &fakeCatalog{
+		view: model.CatalogView{Revision: 7},
+		impacts: []model.CatalogImpact{
+			{Token: "impact-tok-1", Revision: 7, SessionCount: 2, DefaultAffected: true},
+			{Token: "impact-tok-2", Revision: 9, SessionCount: 2, DefaultAffected: true}, // same count, different token
+		},
+		conflictOnce: true,
+	}
+	fp := &fakePoster{}
+	d := NewUIDelivery(fp.post, "catalog")
+	cs := NewCatalogState(fc, d)
+
+	cs.RequestRemoveProvider("deepseek")
+	runDeliveryUntil(t, fp, "impact token 1 loaded into modal", func() bool { return cs.ImpactSig.Peek() != nil })
+	pi := cs.ImpactSig.Peek()
+	if pi.Impact.Token != "impact-tok-1" || pi.Title == "" {
+		t.Fatalf("unexpected PendingImpact: %+v", pi)
+	}
+
+	// First confirm hits ErrCatalogConflict -> must re-query Impact and re-open confirm even though count == 2 unchanged.
+	cs.ConfirmRemove()
+	runDeliveryUntil(t, fp, "conflict re-queries Impact token 2 and reopens modal", func() bool { return cs.ImpactSig.Peek() != nil })
+	pi2 := cs.ImpactSig.Peek()
+	if pi2.Impact.Token != "impact-tok-2" {
+		t.Fatalf("after conflict expected new token impact-tok-2, got %+v (len(removed)=%d)", pi2, len(fc.removedTok))
+	}
+	if fc.impactCalls != 2 {
+		t.Fatalf("Impact must be re-queried after conflict: calls=%d", fc.impactCalls)
+	}
+	if len(fc.removedTok) != 0 {
+		t.Fatal("RemoveProvider must not succeed with stale token on conflict")
+	}
+
+	// Second confirm succeeds and submits Impact.Token, NOT expectedRevision.
+	cs.ConfirmRemove()
+	runDeliveryUntil(t, fp, "second confirm removes with token 2", func() bool {
+		fc.mu.Lock()
+		defer fc.mu.Unlock()
+		return len(fc.removedTok) == 1
+	})
+	fc.mu.Lock()
+	gotTok := fc.removedTok[0]
+	fc.mu.Unlock()
+	if gotTok != model.ImpactToken("impact-tok-2") {
+		t.Fatalf("RemoveProvider token = %q, want impact-tok-2 (not revision 9)", gotTok)
+	}
+}
+
+func TestCatalogStateTestConnectionNonReentrantAndLabels(t *testing.T) {
+	gate := make(chan struct{})
+	fc := &fakeCatalog{view: model.CatalogView{Revision: 1}, testGate: gate}
+	fp := &fakePoster{}
+	cs := NewCatalogState(fc, NewUIDelivery(fp.post, "catalog"))
+
+	cs.TestConnection("p1", "")
+	cs.TestConnection("p1", "") // second call while running must be ignored
+	if got := cs.TestConnectionLabel("p1"); got != "正在测试…" {
+		t.Fatalf("label during in-flight = %q, want 正在测试…", got)
+	}
+	close(gate)
+	runDeliveryUntil(t, fp, "test connection finished", func() bool { return cs.TestConnectionLabel("p1") == "连接正常" })
+	if fc.testCalls != 1 {
+		t.Fatalf("concurrent TestConnection should run once, ran %d times", fc.testCalls)
+	}
+}
+
+func TestLabelsAndSafeContinueStates(t *testing.T) {
+	if got := ContextPercentText(session.ContextUsage{}); got != "—" {
+		t.Fatalf("unknown context percent = %q, want —", got)
+	}
+	if got := ContextPercentText(session.ContextUsage{Known: true, Estimated: true, InputTokens: 8000, WindowTokens: 100000}); got != "8% · 估算" {
+		t.Fatalf("estimated context = %q", got)
+	}
+	for st, want := range map[string]string{"ok": "完成", "denied": "未获许可", "canceled": "已取消", "skipped": "已跳过", "unknown": "执行结果待核实", "running": "运行中"} {
+		l, _ := ToolStatusInfo(st)
+		if l != want {
+			t.Fatalf("ToolStatusInfo(%s) = %q want %q", st, l, want)
+		}
+	}
+	base := session.Snapshot{State: session.StateIdle, TargetConfirmed: true, LastRun: &session.RunResult{Outcome: session.RunFailed, Reason: "run_budget"}}
+	if ok, _ := SafeContinue(base, 0); !ok {
+		t.Fatal("run_budget in safe idle state should allow explicit continue")
+	}
+	base.LastRun.Reason = "context_overflow"
+	if ok, why := SafeContinue(base, 0); ok || why != "compact_first" {
+		t.Fatalf("context_overflow should require compact first, got ok=%v why=%s", ok, why)
+	}
+	base.LastRun.Reason = "provider_error"
+	if ok, _ := SafeContinue(base, 1); ok {
+		t.Fatal("unknown tool results must block continue until verified")
+	}
+}
