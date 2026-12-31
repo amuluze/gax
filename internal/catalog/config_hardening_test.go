@@ -379,3 +379,185 @@ func TestRemoveConflictsAfterExternalEditWithoutReload(t *testing.T) {
 		t.Fatal("RemoveProvider overwrote externally edited models.yml")
 	}
 }
+
+func waitForProviderCloses(t *testing.T, p *countingFactoryProvider, want int32) {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for p.closes.Load() != want && time.Now().Before(deadline) {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if got := p.closes.Load(); got != want {
+		t.Fatalf("provider Close calls = %d, want %d", got, want)
+	}
+}
+
+func TestCloseOwnedWaitsForBorrowAndClosesOnce(t *testing.T) {
+	const yaml = "version: 1\nproviders:\n  - id: p1\n    name: P1\n    api_type: openai-compatible\n    endpoint: https://ep.example/v1\n    enabled: true\n    models:\n      - model_id: m1\n        context_window: 100\n        max_output: 10\n"
+	path := filepath.Join(t.TempDir(), "models.yml")
+	if err := os.WriteFile(path, []byte(yaml), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	owned := &countingFactoryProvider{}
+	started := make(chan struct{})
+	release := make(chan struct{})
+	var startOnce sync.Once
+	owned.fn = func(ctx context.Context, _ model.Request) (model.Final, error) {
+		startOnce.Do(func() { close(started) })
+		select {
+		case <-release:
+			return model.Final{Stop: model.StopEnd, Attempts: 1}, nil
+		case <-ctx.Done():
+			return model.Final{}, ctx.Err()
+		}
+	}
+	borrowed := &countingFactoryProvider{}
+	pf := model.ProtocolFactory{
+		Info: model.ProtocolInfo{APIType: "openai-compatible"},
+		New: func(_ context.Context, _ model.ProviderSpec, targets []model.TargetDescriptor, _ model.AuthResolver) (model.ProviderBinding, error) {
+			return model.ProviderBinding{Provider: owned, Targets: append([]model.TargetDescriptor(nil), targets...)}, nil
+		},
+	}
+	cat, err := New(Config{
+		Path:      path,
+		Protocols: []model.ProtocolFactory{pf},
+		Borrowed: map[string]model.ProviderBinding{
+			"borrowed": {Provider: borrowed, Targets: []model.TargetDescriptor{{Provider: "borrowed", Model: "bm"}}},
+		},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	binding, _, ok := cat.ResolveBinding("p1", "m1")
+	if !ok || binding.Provider == nil {
+		t.Fatal("owned factory binding not resolvable")
+	}
+	if _, _, ok := cat.ResolveBinding("borrowed", "bm"); !ok {
+		t.Fatal("borrowed binding not resolvable")
+	}
+	genErr := make(chan error, 1)
+	go func() {
+		_, err := binding.Provider.Generate(context.Background(), model.Request{}, nil)
+		genErr <- err
+	}()
+	select {
+	case <-started:
+	case <-time.After(2 * time.Second):
+		t.Fatal("Generate did not start")
+	}
+
+	shortCtx, cancel := context.WithTimeout(context.Background(), 150*time.Millisecond)
+	err = cat.CloseOwned(shortCtx)
+	cancel()
+	if !errors.Is(err, context.DeadlineExceeded) {
+		t.Fatalf("CloseOwned while Generate in flight = %v, want context.DeadlineExceeded", err)
+	}
+	if owned.closes.Load() != 0 {
+		t.Fatalf("ManagedProvider closed while Generate still in flight: %d", owned.closes.Load())
+	}
+
+	close(release)
+	select {
+	case err := <-genErr:
+		if err != nil {
+			t.Fatalf("in-flight Generate failed: %v", err)
+		}
+	case <-time.After(2 * time.Second):
+		t.Fatal("in-flight Generate did not return")
+	}
+	waitForProviderCloses(t, owned, 1)
+	if err := cat.CloseOwned(context.Background()); err != nil {
+		t.Fatalf("second CloseOwned: %v", err)
+	}
+	if owned.closes.Load() != 1 {
+		t.Fatalf("ManagedProvider Close called %d times, want 1", owned.closes.Load())
+	}
+	if borrowed.closes.Load() != 0 {
+		t.Fatalf("borrowed provider was closed by CloseOwned: %d", borrowed.closes.Load())
+	}
+	if _, err := binding.Provider.Generate(context.Background(), model.Request{}, nil); err == nil {
+		t.Fatal("retired proxy keeps serving Generate after CloseOwned")
+	}
+	if owned.closes.Load() != 1 {
+		t.Fatalf("failed post-CloseOwned Generate re-closed provider: %d", owned.closes.Load())
+	}
+}
+
+func TestFactoryCandidateDiscardedOnCommitConflict(t *testing.T) {
+	const yaml = "version: 1\nproviders:\n  - id: p1\n    name: P1\n    api_type: openai-compatible\n    endpoint: https://ep.example/v1\n    enabled: true\n    models:\n      - model_id: m1\n        context_window: 100\n        max_output: 10\n"
+	path := filepath.Join(t.TempDir(), "models.yml")
+	if err := os.WriteFile(path, []byte(yaml), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	var calls atomic.Int32
+	var mu sync.Mutex
+	var created []*countingFactoryProvider
+	pf := model.ProtocolFactory{
+		Info: model.ProtocolInfo{APIType: "openai-compatible"},
+		New: func(_ context.Context, _ model.ProviderSpec, targets []model.TargetDescriptor, _ model.AuthResolver) (model.ProviderBinding, error) {
+			n := calls.Add(1)
+			p := &countingFactoryProvider{}
+			mu.Lock()
+			created = append(created, p)
+			mu.Unlock()
+			if n == 2 {
+				// Simulate an external editor racing outside the factory call; the
+				// candidate built in Phase 2 must be rejected and released.
+				raw, err := os.ReadFile(path)
+				if err != nil {
+					return model.ProviderBinding{}, err
+				}
+				if err := os.WriteFile(path, append(raw, []byte("\n# external edit during factory\n")...), 0o600); err != nil {
+					return model.ProviderBinding{}, err
+				}
+			}
+			return model.ProviderBinding{Provider: p, Targets: append([]model.TargetDescriptor(nil), targets...)}, nil
+		},
+	}
+	cat, err := New(Config{Path: path, Protocols: []model.ProtocolFactory{pf}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if calls.Load() != 1 {
+		t.Fatalf("initial factory calls = %d, want 1", calls.Load())
+	}
+	ctx := context.Background()
+	v, err := cat.View(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = cat.SaveProvider(ctx, model.ProviderSpec{ID: "p1", Name: "P1", APIType: "openai-compatible", Endpoint: "https://ep2.example/v1"}, v.Revision)
+	if !errors.Is(err, model.ErrCatalogConflict) {
+		t.Fatalf("SaveProvider after concurrent external edit = %v, want ErrCatalogConflict", err)
+	}
+	if calls.Load() != 2 {
+		t.Fatalf("factory calls = %d, want 2", calls.Load())
+	}
+	mu.Lock()
+	if len(created) != 2 {
+		mu.Unlock()
+		t.Fatalf("created providers = %d, want 2", len(created))
+	}
+	first, second := created[0], created[1]
+	mu.Unlock()
+	waitForProviderCloses(t, second, 1)
+	rawAfter, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !strings.Contains(string(rawAfter), "# external edit during factory") {
+		t.Fatal("conflict overwrote externally edited models.yml")
+	}
+	if _, _, ok := cat.ResolveBinding("p1", "m1"); !ok {
+		t.Fatal("conflict retired the previously published binding")
+	}
+	if err := cat.CloseOwned(ctx); err != nil {
+		t.Fatalf("CloseOwned after conflict: %v", err)
+	}
+	waitForProviderCloses(t, first, 1)
+	if err := cat.CloseOwned(ctx); err != nil {
+		t.Fatalf("repeat CloseOwned: %v", err)
+	}
+	if first.closes.Load() != 1 || second.closes.Load() != 1 {
+		t.Fatalf("Close calls first=%d second=%d, want 1 each", first.closes.Load(), second.closes.Load())
+	}
+}

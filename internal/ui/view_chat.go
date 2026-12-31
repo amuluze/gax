@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"time"
 
@@ -16,11 +17,12 @@ import (
 
 type chatItem struct {
 	Key      string
-	Kind     string // "user" | "assistant" | "compaction" | "verification" | "note-side" | "note-info" | "tool"
+	Kind     string // "user" | "assistant" | "compaction" | "verification" | "note-side" | "note-info" | "tool" | "toolgroup" | "reasoning" | "command"
 	Text     string
 	Meta     string
 	Extra    string
 	Target   string
+	Command  string
 	Card     session.Card
 	ToolName string
 	Args     string
@@ -55,6 +57,43 @@ func chatContentWidth(a *DesktopApp) float64 {
 		w = 840
 	}
 	return w
+}
+
+// messagesScrollKeys handles keyboard scrolling for the transcript. Keys bubble
+// here from whatever inside the message area has focus, so the composer keeps
+// its own Home/End/arrow handling. End re-arms bottom follow; the other keys
+// move by page or line steps and turn follow off exactly like a wheel scroll.
+func messagesScrollKeys(msgs *kui.Node) kui.KeyHandler {
+	return func(ev kui.KeyEvent) bool {
+		if ev.Mods != 0 {
+			return false
+		}
+		page := msgs.Bounds().H * 0.8
+		if page < 40 {
+			page = 40
+		}
+		switch ev.Key {
+		case "End":
+			msgs.ScrollToBottom()
+			return true
+		case "Home":
+			msgs.ScrollTo(0)
+			return true
+		case "PageDown":
+			msgs.ScrollTo(msgs.ScrollOffset() + page)
+			return true
+		case "PageUp":
+			msgs.ScrollTo(msgs.ScrollOffset() - page)
+			return true
+		case "Down":
+			msgs.ScrollTo(msgs.ScrollOffset() + 48)
+			return true
+		case "Up":
+			msgs.ScrollTo(msgs.ScrollOffset() - 48)
+			return true
+		}
+		return false
+	}
 }
 
 // enterSpace activates onClick for keyboard Enter/Space without Repeat.
@@ -141,6 +180,12 @@ func buildChatItems(items []session.HistoryItem) []chatItem {
 // orderedTimelineItems interleaves user/assistant text, tool cards, and notes in
 // history part order. Cards not yet present in history append at the end.
 func orderedTimelineItems(hist []session.HistoryItem, cards []session.Card) []chatItem {
+	return orderedTimelineItemsWithReasoning(hist, cards, nil)
+}
+
+// orderedTimelineItemsWithReasoning additionally projects reasoning retained for
+// a finalized assistant entry as a collapsible row ahead of that entry's parts.
+func orderedTimelineItemsWithReasoning(hist []session.HistoryItem, cards []session.Card, reasoning map[message.EntryID]string) []chatItem {
 	cardsByCall := map[string]session.Card{}
 	for _, c := range cards {
 		sk := cardStableKey(c)
@@ -179,7 +224,15 @@ func orderedTimelineItems(hist []session.HistoryItem, cards []session.Card) []ch
 		switch {
 		case h.Message != nil:
 			role := h.Message.Role
+			if role != "user" {
+				if r := strings.TrimSpace(reasoning[h.ID]); r != "" {
+					out = append(out, chatItem{Key: "reasoning:" + string(h.ID), Kind: "reasoning", Text: r, Meta: string(h.ID)})
+				}
+			}
 			textIdx := 0
+			userItemIdx := -1
+			isUserBubble := role == "user" && !(h.Source != "" && h.Source != "user" && h.Type != "message")
+			var attachFields []string
 			var buf []string
 			flushText := func() {
 				if len(buf) == 0 {
@@ -193,9 +246,12 @@ func orderedTimelineItems(hist []session.HistoryItem, cards []session.Card) []ch
 				}
 				textIdx++
 				if role == "user" {
-					if h.Source != "" && h.Source != "user" && h.Type != "message" {
+					if !isUserBubble {
 						out = append(out, chatItem{Key: key, Kind: "note-info", Text: body, Meta: h.Source})
 						return
+					}
+					if userItemIdx < 0 {
+						userItemIdx = len(out)
 					}
 					out = append(out, chatItem{Key: key, Kind: "user", Text: body})
 					return
@@ -209,6 +265,12 @@ func orderedTimelineItems(hist []session.HistoryItem, cards []session.Card) []ch
 					if s != "" {
 						buf = append(buf, s)
 					}
+				case message.Attachment:
+					// Attachments ride on the user bubble as metadata chips; the
+					// stored bytes are never loaded for display.
+					if isUserBubble {
+						attachFields = append(attachFields, p.Ref.ID, p.Ref.MediaType, strconv.FormatInt(p.Ref.Size, 10))
+					}
 				case message.Call:
 					flushText()
 					callID := string(p.ID)
@@ -216,8 +278,22 @@ func orderedTimelineItems(hist []session.HistoryItem, cards []session.Card) []ch
 				}
 			}
 			flushText()
+			if len(attachFields) > 0 {
+				if userItemIdx >= 0 {
+					out[userItemIdx].Extra = encodeStrings(attachFields)
+				} else {
+					// An attachment-only submission still gets its bubble.
+					out = append(out, chatItem{Key: string(h.ID), Kind: "user", Extra: encodeStrings(attachFields)})
+				}
+			}
 		case h.Type == "compaction":
 			out = append(out, chatItem{Key: string(h.ID), Kind: "compaction", Text: "已压缩上下文", Meta: firstLine(h.Summary)})
+		case h.Source == "command":
+			// Local slash/extension command output: persisted as a non-model note
+			// with the submitted command text so the echo is visible above output.
+			out = append(out, chatItem{Key: string(h.ID), Kind: "command", Text: h.Summary, Command: h.Command, Meta: "本地命令"})
+		case h.Type == "note" && h.Source == "" && h.Summary == "continue":
+			out = append(out, chatItem{Key: string(h.ID), Kind: "note-info", Text: "继续请求", Meta: "续跑"})
 		case h.Verification != nil:
 			concl := map[string]string{"applied": "已生效", "not_applied": "未生效", "partial": "部分生效"}[h.Verification.Conclusion]
 			out = append(out, chatItem{Key: string(h.ID), Kind: "verification", Text: h.Verification.Text, Meta: "核实：" + concl})
@@ -253,7 +329,229 @@ func orderedTimelineItems(hist []session.HistoryItem, cards []session.Card) []ch
 			ToolName: c.Preview, Args: args, Target: callID,
 		})
 	}
+	return groupConsecutiveReads(out)
+}
+
+// toolGroupMember is one read card inside a collapsed group row.
+type toolGroupMember struct {
+	Key     string
+	Name    string
+	Args    string
+	Status  string
+	Preview string
+}
+
+// groupConsecutiveReads collapses runs of adjacent read tool rows into one group
+// row: a burst of reads is a single activity, and N identical rows push the
+// answer out of view. Any other row (text, other tools, a read without a call
+// key yet) breaks a run; single reads keep their standalone card.
+func groupConsecutiveReads(items []chatItem) []chatItem {
+	out := make([]chatItem, 0, len(items))
+	for i := 0; i < len(items); {
+		it := items[i]
+		if !groupableReadItem(it) {
+			out = append(out, it)
+			i++
+			continue
+		}
+		j := i + 1
+		for j < len(items) && groupableReadItem(items[j]) {
+			j++
+		}
+		if j-i < 2 {
+			out = append(out, it)
+			i++
+			continue
+		}
+		members := make([]toolGroupMember, 0, j-i)
+		for _, m := range items[i:j] {
+			members = append(members, toolGroupMember{
+				Key: m.Card.Key, Name: m.ToolName, Args: m.Args,
+				Status: m.Card.Status, Preview: m.Card.Preview,
+			})
+		}
+		out = append(out, chatItem{
+			Key:   "toolgroup:" + members[0].Key,
+			Kind:  "toolgroup",
+			Text:  fmt.Sprintf("读取 %d 个文件", len(members)),
+			Extra: encodeToolGroupMembers(members),
+		})
+		i = j
+	}
 	return out
+}
+
+func groupableReadItem(it chatItem) bool {
+	return it.Kind == "tool" && it.ToolName == "read" && it.Card.Key != ""
+}
+
+// encodeStrings packs fields length-prefixed: chatItem must stay comparable for
+// kui.Each, and tool output text may contain any byte.
+func encodeStrings(fields []string) string {
+	var b strings.Builder
+	for _, s := range fields {
+		b.WriteString(strconv.Itoa(len(s)))
+		b.WriteByte(':')
+		b.WriteString(s)
+	}
+	return b.String()
+}
+
+// decodeStrings is the inverse of encodeStrings; ok is false for any
+// truncated or malformed payload.
+func decodeStrings(s string) ([]string, bool) {
+	var out []string
+	i := 0
+	for i < len(s) {
+		j := strings.IndexByte(s[i:], ':')
+		if j < 0 {
+			return nil, false
+		}
+		n, err := strconv.Atoi(s[i : i+j])
+		if err != nil || n < 0 || i+j+1+n > len(s) {
+			return nil, false
+		}
+		out = append(out, s[i+j+1:i+j+1+n])
+		i = i + j + 1 + n
+	}
+	return out, true
+}
+
+func encodeToolGroupMembers(members []toolGroupMember) string {
+	fields := make([]string, 0, len(members)*5)
+	for _, m := range members {
+		fields = append(fields, m.Key, m.Name, m.Args, m.Status, m.Preview)
+	}
+	return encodeStrings(fields)
+}
+
+func decodeToolGroupMembers(s string) []toolGroupMember {
+	fields, ok := decodeStrings(s)
+	if !ok || len(fields) == 0 || len(fields)%5 != 0 {
+		return nil
+	}
+	out := make([]toolGroupMember, 0, len(fields)/5)
+	for i := 0; i < len(fields); i += 5 {
+		out = append(out, toolGroupMember{Key: fields[i], Name: fields[i+1], Args: fields[i+2], Status: fields[i+3], Preview: fields[i+4]})
+	}
+	return out
+}
+
+// attachmentInfo is one user-submitted attachment shown as a bubble chip.
+type attachmentInfo struct {
+	ID        string
+	MediaType string
+	Size      int64
+}
+
+func decodeAttachments(s string) []attachmentInfo {
+	fields, ok := decodeStrings(s)
+	if !ok || len(fields) == 0 || len(fields)%3 != 0 {
+		return nil
+	}
+	out := make([]attachmentInfo, 0, len(fields)/3)
+	for i := 0; i < len(fields); i += 3 {
+		size, _ := strconv.ParseInt(fields[i+2], 10, 64)
+		out = append(out, attachmentInfo{ID: fields[i], MediaType: fields[i+1], Size: size})
+	}
+	return out
+}
+
+// label names the attachment by kind, subtype and size without loading bytes.
+func (att attachmentInfo) label() string {
+	kind, sub := att.MediaType, ""
+	if i := strings.IndexByte(kind, '/'); i >= 0 {
+		kind, sub = att.MediaType[:i], att.MediaType[i+1:]
+	}
+	name := "文件"
+	if kind == "image" {
+		name = "图片"
+	}
+	sub = strings.ToUpper(sub)
+	if sub == "JPEG" {
+		sub = "JPG"
+	}
+	parts := []string{name}
+	if sub != "" {
+		parts = append(parts, sub)
+	}
+	if att.Size > 0 {
+		parts = append(parts, formatToolBytes(int(att.Size)))
+	}
+	return strings.Join(parts, " · ")
+}
+
+// toolStatusRank orders statuses by how much attention a group needs:
+// success < in-flight < canceled/skipped < failure/denied/unverified.
+func toolStatusRank(status string) int {
+	switch status {
+	case "error", "failed", string(message.ResultDenied), string(message.ResultUnknown):
+		return 3
+	case string(message.ResultCanceled), "cancelled", string(message.ResultSkipped):
+		return 2
+	case "running", "pending", "starting", "":
+		return 1
+	default:
+		return 0
+	}
+}
+
+func toolGroupStatus(members []toolGroupMember) string {
+	worst, rank := "", -1
+	for _, m := range members {
+		if r := toolStatusRank(m.Status); r > rank {
+			rank, worst = r, m.Status
+		}
+	}
+	if worst == "" {
+		return "running"
+	}
+	return worst
+}
+
+// buildToolGroupNode renders a collapsed read group: one header row carrying the
+// aggregate status, expanding to the individual read cards.
+func buildToolGroupNode(a *DesktopApp, ctrl *SessionController, c chatItem) {
+	members := decodeToolGroupMembers(c.Extra)
+	if len(members) == 0 {
+		return
+	}
+	stateKey := "group:" + c.Key
+	expanded := func() bool { return ctrl.ExpandedCardsSig.Get()[stateKey] }
+	container := kui.Column().FillWidth().Background(func() kui.Color { return a.activePaletteOnUI().BgCard }).
+		Radius(RadiusItem).PadXY(12, 8).Gap(8).Key("tool-group-" + members[0].Key)
+	container.Children(func() {
+		head := pressableRow(func() { setCardExpanded(ctrl, stateKey, !expanded()) }).
+			FillWidth().Gap(8).Align(kui.AlignCenter).Key("tool-group-toggle-" + members[0].Key)
+		head.Children(func() {
+			lucideIcon(toolIconName("read"), 13, func() kui.Color { return a.activePaletteOnUI().Accent })
+			t := kui.Text(c.Text).FontSize(a.fs(FontSM)).NoShrink().
+				Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
+			semibold(t)
+			kui.Spacer()
+			a.chip(func() string { l, _ := ToolStatusInfo(toolGroupStatus(members)); return l },
+				func() string { _, tone := ToolStatusInfo(toolGroupStatus(members)); return tone })
+			kui.Each(func() []string {
+				if expanded() {
+					return []string{"chevron-down"}
+				}
+				return []string{"chevron-right"}
+			}, func(s string) string { return s }, func(ic string) {
+				lucideIcon(ic, 13, func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+			})
+		})
+		kui.Show(expanded, func() {
+			// Members sit under a divider and are inset so the hierarchy reads
+			// even though member cards share the group's card surface.
+			a.subtleDivider()
+			col := kui.Column().FillWidth().Gap(8).PadXY(12, 0)
+			col.Children(func() {
+				for _, m := range members {
+					buildToolCardMeta(a, ctrl, session.Card{Key: m.Key, Kind: "tool", Status: m.Status, Preview: m.Preview}, m.Name, m.Args)
+				}
+			})
+		})
+	})
 }
 
 func toolCallArgsRaw(hist []session.HistoryItem, callID string) string {
@@ -549,7 +847,19 @@ func buildSessionView(a *DesktopApp, ctrl *SessionController) {
 		})
 
 		// Message scroll area (always mounted so height is preserved while loading).
-		msgs := kui.Scroll().FillWidth().Grow(1).Key("messages-scroll")
+		// Follow the newest transcript content (sticky bottom) unless the user
+		// scrolls up; scrolling back to the bottom re-arms follow.
+		msgs := kui.Scroll().FillWidth().Grow(1).Key("messages-scroll").ScrollToBottom()
+		msgs.Focusable(true)
+		msgs.OnClick(func() { msgs.Focus() })
+		msgs.OnKey(messagesScrollKeys(msgs))
+		// A submission always shows the new turn: re-arm bottom follow even if the
+		// user had scrolled up to read older content.
+		kui.Watch(ctrl.SubmitInFlightSig.Get, func(inFlight, _ bool) {
+			if inFlight {
+				msgs.ScrollToBottom()
+			}
+		})
 		msgs.Children(func() {
 			wrap := kui.Row().FillWidth().Justify(kui.JustifyCenter).PadXY(24, 16)
 			wrap.Children(func() {
@@ -580,35 +890,76 @@ func buildSessionView(a *DesktopApp, ctrl *SessionController) {
 
 					kui.Show(func() bool { return a.LoadStateSig.Get() == "" }, func() {
 						kui.Each(func() []chatItem {
-							return orderedTimelineItems(ctrl.HistSig.Get(), ctrl.CardsSig.Get())
+							return orderedTimelineItemsWithReasoning(ctrl.HistSig.Get(), ctrl.CardsSig.Get(), ctrl.ReasoningSig.Get())
 						}, func(c chatItem) string { return c.Key }, func(c chatItem) {
 							if c.Kind == "tool" {
 								buildToolCardMeta(a, ctrl, c.Card, c.ToolName, c.Args)
 								return
 							}
-							buildChatItemNode(a, c)
-						})
-
-						// Live stream blocks keyed by run/turn/attempt/block.
-						kui.Each(ctrl.StreamsSig, func(sp session.StreamPreview) string {
-							return streamKey(sp.Run, sp.Turn, sp.Attempt, sp.Block)
-						}, func(sp session.StreamPreview) {
-							buildStreamNode(a, sp)
-						})
-
-						// Failed stream previews (instance-local only).
-						kui.Each(ctrl.FailedSig, func(sp session.StreamPreview) string {
-							return streamKey(sp.Run, sp.Turn, sp.Attempt, sp.Block) + "/failed"
-						}, func(sp session.StreamPreview) {
-							if strings.TrimSpace(sp.Text) == "" {
+							if c.Kind == "toolgroup" {
+								buildToolGroupNode(a, ctrl, c)
 								return
 							}
-							box := kui.Column().FillWidth().Background(func() kui.Color { return a.activePaletteOnUI().BgInput }).Radius(RadiusItem).PadXY(10, 8).Gap(4)
+							buildChatItemNode(a, ctrl, c)
+						})
+
+						// Live stream rows keyed by stable identity (run/turn/attempt/block/kind).
+						// Text updates ride reactive bindings, so fragments repair only changed
+						// Markdown blocks instead of rebuilding the row node each time.
+						kui.Each(func() []streamRowKey {
+							return streamRows(ctrl.StreamsSig.Get())
+						}, func(id streamRowKey) string {
+							return streamKey(id.Run, id.Turn, id.Attempt, id.Block, id.Kind)
+						}, func(id streamRowKey) {
+							buildStreamNode(a, ctrl, id)
+						})
+
+						// Failed stream previews (instance-local only): one card per
+						// attempt, with reasoning and answer blocks stacked instead of
+						// duplicate "未完成预览" cards.
+						kui.Show(func() bool {
+							for _, sp := range ctrl.FailedSig.Get() {
+								if strings.TrimSpace(sp.Text) != "" {
+									return true
+								}
+							}
+							return false
+						}, func() {
+							box := kui.Column().FillWidth().Background(func() kui.Color { return a.activePaletteOnUI().BgInput }).
+								Radius(RadiusItem).PadXY(10, 8).Gap(4).Key("failed-stream-preview")
 							box.Children(func() {
 								t := kui.Text("未完成预览").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
 								medium(t)
-								kui.Text(sp.Text).FontSize(a.fs(FontMD)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+								kui.Each(ctrl.FailedSig, func(sp session.StreamPreview) string {
+									return streamKey(sp.Run, sp.Turn, sp.Attempt, sp.Block, sp.Kind) + "/failed"
+								}, func(sp session.StreamPreview) {
+									if strings.TrimSpace(sp.Text) == "" {
+										return
+									}
+									block := kui.Column().FillWidth().Gap(1).
+										Key("failed-stream-block-" + streamKey(sp.Run, sp.Turn, sp.Attempt, sp.Block, sp.Kind))
+									block.Children(func() {
+										if streamKind(sp.Kind) == "reasoning" {
+											kui.Text("思考过程（未完成）").FontSize(a.fs(FontXS)).
+												Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+											kui.Wrap(sp.Text).FontSize(a.fs(FontSM)).FillWidth().
+												Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+											return
+										}
+										kui.Text(sp.Text).FontSize(a.fs(FontMD)).
+											Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+									})
+								})
 							})
+						})
+
+						// Queued inputs not yet delivered (steer / unclaimed prompt):
+						// shown in the transcript so a submitted message never vanishes
+						// between the composer and history.
+						kui.Each(func() []queuedItem {
+							return queuedTranscriptItems(ctrl.HistSig.Get(), ctrl.SnapSig.Get())
+						}, func(q queuedItem) string { return q.Key }, func(q queuedItem) {
+							buildQueuedItemNode(a, ctrl, q)
 						})
 
 						// End-of-run hint line.
@@ -666,7 +1017,12 @@ func buildRunHint(a *DesktopApp, ctrl *SessionController) {
 			if s.Compacting {
 				return hintInfo{text: "正在压缩…", sub: modelID, dotKind: "accent", show: true}
 			}
-			return hintInfo{text: "正在生成…", sub: modelID, dotKind: "accent", show: true}
+			act := ctrl.runActivityOnUI()
+			dot := "accent"
+			if act.Warn {
+				dot = "warn"
+			}
+			return hintInfo{text: act.Text, sub: modelID, dotKind: dot, show: true}
 		case session.StateStopping:
 			return hintInfo{text: "正在停止…", sub: modelID, dotKind: "warn", show: true}
 		case session.StateWaiting:
@@ -688,7 +1044,10 @@ func buildRunHint(a *DesktopApp, ctrl *SessionController) {
 		}
 		return hintInfo{}
 	}
-	fn := func() hintInfo { return calc(ctrl.SnapSig.Get()) }
+	fn := func() hintInfo {
+		ctrl.RunClockSig.Get() // subscribe: the activity text is time-based
+		return calc(ctrl.SnapSig.Get())
+	}
 	kui.Show(func() bool { return fn().show }, func() {
 		r := kui.Row().Gap(8).Align(kui.AlignCenter).FillWidth().Key("run-hint")
 		r.Children(func() {
@@ -969,8 +1328,38 @@ func jobChipTone(j session.JobSummary, unknown bool) string {
 	}
 }
 
-func buildChatItemNode(a *DesktopApp, c chatItem) {
+func buildChatItemNode(a *DesktopApp, ctrl *SessionController, c chatItem) {
 	switch c.Kind {
+	case "reasoning":
+		// Finished thinking stays in the transcript, collapsed by default; the
+		// kernel does not persist reasoning text, so this row exists only for
+		// turns streamed in this window.
+		b := kui.Column().FillWidth().Gap(2).Key("reasoning-row-" + c.Meta)
+		b.Children(func() {
+			expanded := func() bool { return ctrl.ExpandedCardsSig.Get()[c.Key] }
+			head := pressableRow(func() { setCardExpanded(ctrl, c.Key, !expanded()) }).
+				FillWidth().Gap(6).Align(kui.AlignCenter).Key("reasoning-toggle-" + c.Meta)
+			head.Children(func() {
+				kui.Each(func() []string {
+					if expanded() {
+						return []string{"chevron-down"}
+					}
+					return []string{"chevron-right"}
+				}, func(s string) string { return s }, func(ic string) {
+					lucideIcon(ic, 13, func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+				})
+				kui.Text("思考过程").FontSize(a.fs(FontXS)).NoShrink().
+					Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+				kui.Show(func() bool { return !expanded() }, func() {
+					kui.Text(firstLine(c.Text)).FontSize(a.fs(FontXS)).MaxLines(1, true).Ellipsis("…").Grow(1).MinWidth(0).
+						Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+				})
+			})
+			kui.Show(expanded, func() {
+				kui.Wrap(c.Text).FillWidth().FontSize(a.fs(FontSM)).LineHeight(18).
+					Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+			})
+		})
 	case "user":
 		row := kui.Row().FillWidth().Justify(kui.JustifyEnd).Key("user-row-" + c.Key)
 		row.Children(func() {
@@ -979,13 +1368,51 @@ func buildChatItemNode(a *DesktopApp, c chatItem) {
 				MaxWidth(func() float64 { return chatContentWidth(a) * 0.8 }).
 				Key("user-bubble-" + c.Key)
 			b.Children(func() {
-				kui.Wrap(c.Text).FillWidth().FontSize(a.fs(FontMD)).LineHeight(20).Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
+				if strings.TrimSpace(c.Text) != "" {
+					kui.Wrap(c.Text).FillWidth().FontSize(a.fs(FontMD)).LineHeight(20).Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
+				}
+				for i, att := range decodeAttachments(c.Extra) {
+					blob := message.Blob{ID: att.ID, MediaType: att.MediaType, Size: att.Size}
+					key := fmt.Sprintf("attach-%s-%d", c.Key, i)
+					var chip *kui.Node
+					if ctrl != nil && attachmentPreviewable(blob) {
+						chip = pressableRow(func() { ctrl.OpenAttachmentPreview(blob, att.label()) }).
+							Gap(6).Align(kui.AlignCenter).NoShrink().Key(key).Tooltip("点击预览本地附件")
+					} else {
+						chip = kui.Row().Gap(6).Align(kui.AlignCenter).NoShrink().Key(key)
+						if attachmentPreviewUnsupported(blob) {
+							chip.Tooltip("当前格式不支持应用内预览：" + att.MediaType)
+						}
+					}
+					chip.Children(func() {
+						lucideIcon("file-text", 13, func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+						kui.Text(att.label()).FontSize(a.fs(FontXS)).NoShrink().Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
+					})
+				}
 			})
 		})
 	case "assistant":
 		b := kui.Column().FillWidth().Gap(4).Key("chat-text-" + c.Key)
 		b.Children(func() {
 			a.markdownNode(c.Text)
+		})
+		// Copy action for the finished answer text (user bubbles stay clean).
+		copyKey := "copy-" + c.Key
+		act := kui.Row().FillWidth().Justify(kui.JustifyEnd).Key("copy-row-" + c.Key)
+		act.Children(func() {
+			btn := kui.Button(func() string {
+				switch a.CopyStateSig.Get() {
+				case copyKey:
+					return "已复制"
+				case copyKey + "|fail":
+					return "复制失败"
+				}
+				return "复制"
+			}).Height(22).PadXY(8, 0).Radius(RadiusItem).FontSize(a.fs(Font2XS)).Key(copyKey).
+				OnClick(func() { a.copyTextOnUI(copyKey, c.Text) })
+			btn.Background(kui.ColorClear)
+			btn.Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+			regular(btn)
 		})
 	case "compaction":
 		b := kui.Column().FillWidth().Background(func() kui.Color { return a.activePaletteOnUI().BgInput }).Radius(RadiusItem).PadXY(10, 8).Gap(2)
@@ -994,6 +1421,20 @@ func buildChatItemNode(a *DesktopApp, c chatItem) {
 			semibold(t)
 			if strings.TrimSpace(c.Meta) != "" {
 				kui.Text(c.Meta).FontSize(a.fs(FontXS)).Monospace().Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+			}
+		})
+	case "command":
+		b := kui.Column().FillWidth().Background(func() kui.Color { return a.activePaletteOnUI().BgInput }).Radius(RadiusItem).PadXY(10, 8).Gap(4).
+			Key("cmd-" + c.Key)
+		b.Children(func() {
+			kui.Text(c.Meta).FontSize(a.fs(FontXS)).NoShrink().Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+			if strings.TrimSpace(c.Command) != "" {
+				kui.Wrap(c.Command).FillWidth().FontSize(a.fs(FontXS)).Monospace().LineHeight(18).
+					Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
+			}
+			if strings.TrimSpace(c.Text) != "" {
+				kui.Wrap(c.Text).FillWidth().FontSize(a.fs(FontXS)).Monospace().LineHeight(18).
+					Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
 			}
 		})
 	case "verification":
@@ -1016,17 +1457,148 @@ func buildChatItemNode(a *DesktopApp, c chatItem) {
 	}
 }
 
-func buildStreamNode(a *DesktopApp, sp session.StreamPreview) {
-	box := kui.Column().FillWidth().Gap(2)
+// streamRowKey is the stable identity of one live stream row; text and version
+// are read reactively so Kite Each keeps the row node across fragments.
+type streamRowKey struct {
+	Run     message.RunID
+	Turn    uint64
+	Attempt uint64
+	Block   int
+	Kind    string
+}
+
+func streamRows(streams []session.StreamPreview) []streamRowKey {
+	out := make([]streamRowKey, 0, len(streams))
+	for _, sp := range streams {
+		out = append(out, streamRowKey{
+			Run: sp.Run, Turn: sp.Turn, Attempt: sp.Attempt, Block: sp.Block, Kind: streamKind(sp.Kind),
+		})
+	}
+	return out
+}
+
+func streamRowText(ctrl *SessionController, id streamRowKey) string {
+	for _, sp := range ctrl.StreamsSig.Get() {
+		if sp.Run == id.Run && sp.Turn == id.Turn && sp.Attempt == id.Attempt &&
+			sp.Block == id.Block && streamKind(sp.Kind) == id.Kind {
+			return sp.Text
+		}
+	}
+	return ""
+}
+
+func streamRowLive(ctrl *SessionController, id streamRowKey) bool {
+	return reasoningStillLive(ctrl.StreamsSig.Get(), session.StreamPreview{
+		Run: id.Run, Turn: id.Turn, Attempt: id.Attempt, Block: id.Block, Kind: id.Kind,
+	})
+}
+
+// reasoningStillLive reports whether an attempt is still only thinking: once
+// answer text for the same attempt exists, its reasoning block is finished.
+func reasoningStillLive(streams []session.StreamPreview, sp session.StreamPreview) bool {
+	for _, other := range streams {
+		if other.Run != sp.Run || other.Turn != sp.Turn || other.Attempt != sp.Attempt {
+			continue
+		}
+		if streamKind(other.Kind) != "reasoning" && strings.TrimSpace(other.Text) != "" {
+			return false
+		}
+	}
+	return true
+}
+
+// queuedItem is one accepted-but-undelivered input rendered in the transcript.
+type queuedItem struct {
+	Key     string
+	Prompt  message.PromptID
+	Text    string
+	Files   int
+	Order   int
+	Claimed bool
+}
+
+// queuedTranscriptItems projects Snapshot.Pending minus inputs already present
+// in history (delivery removes the pending record and appends the entry in one
+// kernel step, so both can be observed briefly).
+func queuedTranscriptItems(hist []session.HistoryItem, s session.Snapshot) []queuedItem {
+	delivered := make(map[message.InputID]bool, len(hist))
+	for _, h := range hist {
+		if h.InputID != "" {
+			delivered[h.InputID] = true
+		}
+	}
+	out := make([]queuedItem, 0, len(s.Pending))
+	for i, p := range s.Pending {
+		if p.Receipt.InputID != "" && delivered[p.Receipt.InputID] {
+			continue
+		}
+		key := string(p.Receipt.ID)
+		if key == "" {
+			key = string(p.Receipt.InputID)
+		}
+		if key == "" {
+			key = fmt.Sprintf("pending-%d", i)
+		}
+		out = append(out, queuedItem{Key: "queued-" + key, Prompt: p.Receipt.ID, Text: p.Text, Files: len(p.Files), Order: len(out) + 1, Claimed: p.Claimed})
+	}
+	return out
+}
+
+func buildQueuedItemNode(a *DesktopApp, ctrl *SessionController, q queuedItem) {
+	row := kui.Row().FillWidth().Justify(kui.JustifyEnd).Key("queued-row-" + q.Key)
+	row.Children(func() {
+		b := kui.Column().Background(func() kui.Color { return a.activePaletteOnUI().BgInput }).
+			Radius(RadiusSurface).PadXY(12, 10).Gap(6).
+			MaxWidth(func() float64 { return chatContentWidth(a) * 0.8 }).
+			Key("queued-bubble-" + q.Key)
+		b.Children(func() {
+			if strings.TrimSpace(q.Text) != "" {
+				kui.Wrap(q.Text).FillWidth().FontSize(a.fs(FontMD)).LineHeight(20).
+					Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+			}
+			if q.Files > 0 {
+				kui.Text(fmt.Sprintf("附件 %d 项", q.Files)).FontSize(a.fs(FontXS)).
+					Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+			}
+			meta := kui.Row().Gap(8).Align(kui.AlignCenter)
+			meta.Children(func() {
+				label := fmt.Sprintf("待投递 · 顺序 %d", q.Order)
+				if q.Claimed {
+					label = "正在投递"
+				}
+				t := kui.Text(label).FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+				medium(t)
+				if !q.Claimed && q.Prompt != "" {
+					wb := a.secBtn(func() string { return "撤回" }, "withdraw-queued-"+string(q.Prompt), func() {
+						ctrl.CancelPendingInput(q.Prompt, false)
+					})
+					wb.Height(24).PadXY(8, 0).FontSize(a.fs(Font2XS))
+				}
+			})
+		})
+	})
+}
+
+func buildStreamNode(a *DesktopApp, ctrl *SessionController, id streamRowKey) {
+	box := kui.Column().FillWidth().Gap(2).
+		Key("stream-" + streamKey(id.Run, id.Turn, id.Attempt, id.Block, id.Kind))
+	text := func() string { return streamRowText(ctrl, id) }
 	box.Children(func() {
-		if sp.Kind == "reasoning" {
-			kui.Text("思考中…").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
-			kui.Text(sp.Text).FontSize(a.fs(FontSM)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+		if id.Kind == "reasoning" {
+			// Reactive: the same reasoning row flips to finished once answer text
+			// for its attempt appears, without the row being rebuilt.
+			kui.Text(func() string {
+				if streamRowLive(ctrl, id) {
+					return "思考中…"
+				}
+				return "思考过程"
+			}).FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+			kui.Text(text).FontSize(a.fs(FontSM)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
 			return
 		}
-		if strings.TrimSpace(sp.Text) != "" {
-			a.markdownNode(sp.Text)
-		}
+		kui.Show(func() bool { return strings.TrimSpace(text()) != "" }, func() {
+			a.markdownNodeFunc(text)
+		})
 	})
 }
 
@@ -1087,7 +1659,10 @@ func buildToolCardMeta(a *DesktopApp, ctrl *SessionController, c session.Card, t
 		head := pressableRow(headToggle).FillWidth().Gap(8).Align(kui.AlignCenter).Key("tool-toggle-" + key)
 		head.Children(func() {
 			lucideIcon(iconName, 13, func() kui.Color { return a.activePaletteOnUI().Accent })
-			nt := kui.Text(nameFn).Monospace().FontSize(a.fs(FontSM)).NoShrink().Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
+			// Single-line, width-capped: a name must never push the args and status
+			// chip out of the header row.
+			nt := kui.Text(nameFn).Monospace().FontSize(a.fs(FontSM)).MaxLines(1, true).Ellipsis("…").MaxWidth(240).NoShrink().
+				Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
 			semibold(nt)
 			argsText := argsFn()
 			if argsText != "" {
@@ -1548,11 +2123,12 @@ func buildContextBarRow(a *DesktopApp, trackWidthFn func() float64, usageFn func
 // buildDraftTextArea renders the transparent auto-growing draft TextArea inside
 // a FillWidth wrapper. Placeholder changes rebuild the TextArea via keyed Each
 // while DraftSig preserves the draft text.
-func buildDraftTextArea(a *DesktopApp, sig *kui.Signal[string], placeholderFn func() string, disabledFn func() bool, onSubmit func()) *kui.Node {
+func buildDraftTextArea(a *DesktopApp, sig *kui.Signal[string], placeholderFn func() string, disabledFn func() bool, keyFn func(kui.KeyEvent) bool, onSubmit func()) (*kui.Node, func() *kui.Node) {
+	var input *kui.Node
 	holder := kui.Column().FillWidth().MinWidth(0)
 	holder.Children(func() {
 		kui.Each(func() []string { return []string{placeholderFn()} }, func(s string) string { return s }, func(ph string) {
-			kui.TextArea(sig).
+			ta := kui.TextArea(sig).
 				Placeholder(ph).
 				FontSize(a.fs(FontMD)).
 				LineHeight(20).
@@ -1579,9 +2155,13 @@ func buildDraftTextArea(a *DesktopApp, sig *kui.Signal[string], placeholderFn fu
 					}
 				}).
 				Style(kui.Disabled(disabledFn))
+			if keyFn != nil {
+				ta.OnKey(keyFn)
+			}
+			input = ta
 		})
 	})
-	return holder
+	return holder, func() *kui.Node { return input }
 }
 
 type composerBarConfig struct {
@@ -1592,6 +2172,7 @@ type composerBarConfig struct {
 	activeFn     func() bool   // solid accent with draft-inactive styling
 	disabledFn   func() bool
 	actionTextFn func() string
+	attachFn     func() // optional "添加图片" action (new-chat composer)
 	onPress      func()
 }
 
@@ -1625,6 +2206,16 @@ func buildComposerBottomBar(a *DesktopApp, cfg composerBarConfig) *kui.Node {
 				kui.Text(branch).FontSize(a.fs(FontXS)).Monospace().MaxLines(1, true).Ellipsis("…").MaxWidth(96).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
 			})
 		})
+
+		if cfg.attachFn != nil {
+			ab := kui.ButtonBase().Height(30).Gap(6).Align(kui.AlignCenter).NoShrink().
+				Background(kui.ColorClear).Key("btn-new-chat-attach-image").OnClick(cfg.attachFn)
+			ab.Children(func() {
+				lucideIcon("file-text", 13, func() kui.Color { return a.activePaletteOnUI().Accent })
+				kui.Text("添加图片").FontSize(a.fs(FontXS)).NoShrink().
+					Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+			})
+		}
 
 		kui.Spacer()
 
@@ -1675,6 +2266,37 @@ func buildComposerBottomBar(a *DesktopApp, cfg composerBarConfig) *kui.Node {
 	return bar
 }
 
+// buildDeferredAttachmentChips renders retained new-chat image paths with a
+// remove action while no workspace/session exists yet.
+func buildDeferredAttachmentChips(a *DesktopApp) *kui.Node {
+	flow := kui.Flow().FillWidth().Gap(6).Align(kui.AlignCenter).Key("new-chat-deferred-attachments")
+	flow.Children(func() {
+		kui.Each(func() []string { return a.NewChatDeferredSig.Get() },
+			func(path string) string { return path }, func(path string) {
+				chip := kui.Row().Height(26).Gap(6).Align(kui.AlignCenter).NoShrink().
+					Background(func() kui.Color { return a.activePaletteOnUI().BgInput }).
+					Radius(RadiusItem).Style(kui.PaddingLTRB(8, 0, 2, 0)).
+					Key("deferred-attach-" + path)
+				chip.Children(func() {
+					lucideIcon("file-text", 13, func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+					kui.Text(filepath.Base(path)).FontSize(a.fs(FontXS)).MaxLines(1, true).Ellipsis("…").
+						MaxWidth(160).MinWidth(0).Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
+					st := kui.Text("待附加").FontSize(a.fs(Font2XS)).NoShrink().
+						Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+					st.Tooltip("添加工作区或重新发送时自动存入本地")
+					p := path
+					rm := pressableRow(func() { a.RemoveDeferredAttachPathOnUI(p) }).
+						Width(22).Height(22).Align(kui.AlignCenter).Justify(kui.JustifyCenter).
+						Key("btn-remove-deferred-" + p).Tooltip("移除待附加图片")
+					rm.Children(func() {
+						lucideIcon("x", 11, func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+					})
+				})
+			})
+	})
+	return flow
+}
+
 // buildNewChatComposer builds the standalone composer for the empty new-chat page.
 // Parent places the returned node inside its centered max-840 wrapper.
 func buildNewChatComposer(a *DesktopApp) *kui.Node {
@@ -1682,11 +2304,28 @@ func buildNewChatComposer(a *DesktopApp) *kui.Node {
 		v := a.catState.ViewSig.Get()
 		return v.Path != "" && !catalogHasUsableModel(v)
 	}
+	itemsFn := func() []completionItem {
+		return a.completionItemsForDraft(a.NewChatDraftSig.Get())
+	}
+	var focusInput func() *kui.Node
+	acceptCompletion := func(it completionItem) {
+		a.NewChatDraftSig.Set(it.Insert)
+		a.NewChatCompletionIndexSig.Set(0)
+		if focusInput != nil {
+			if n := focusInput(); n != nil {
+				n.Focus()
+			}
+		}
+	}
+	completionKeys := completionKeyHandler(
+		func() string { return a.NewChatDraftSig.Get() }, itemsFn,
+		a.NewChatCompletionIndexSig, a.NewChatCompletionSuppressedSig, acceptCompletion)
 
 	root := kui.Column().FillWidth().Gap(8).Key("new-chat-composer")
 	root.Children(func() {
 		card := kui.Column().FillWidth().Background(func() kui.Color { return a.activePaletteOnUI().BgCard }).
 			Radius(RadiusSurface).Style(kui.PaddingLTRB(16, 10, 16, 12)).Gap(10)
+		card.OnDropFiles(func(paths []string) { a.attachNewChatImages(paths) })
 		card.Children(func() {
 			kui.Show(modelUnavailable, func() {
 				buildModelUnavailableNotice(a)
@@ -1695,13 +2334,39 @@ func buildNewChatComposer(a *DesktopApp) *kui.Node {
 			buildContextBarRow(a, func() float64 { return chatContentWidth(a) - 32 - 28 - 6 },
 				func() session.ContextUsage { return session.ContextUsage{} }, nil, nil)
 
+			kui.Show(func() bool {
+				if modelUnavailable() {
+					return false
+				}
+				return completionVisible(a.NewChatDraftSig.Get(), itemsFn(), a.NewChatCompletionSuppressedSig.Get())
+			}, func() {
+				buildCompletionBox(a, "new-chat", itemsFn, a.NewChatCompletionIndexSig, acceptCompletion)
+			})
+
+			// Deferred images retained while no workspace/session exists yet.
+			kui.Show(func() bool { return len(a.NewChatDeferredSig.Get()) > 0 }, func() {
+				buildDeferredAttachmentChips(a)
+			})
+
 			inputRow := kui.Row().FillWidth().Gap(10).Align(kui.AlignStart)
 			inputRow.Children(func() {
 				ic := lucideIcon("text-cursor-input", 15, func() kui.Color { return a.activePaletteOnUI().TextTertiary })
 				ic.MarginXY(0, 3)
-				buildDraftTextArea(a, a.NewChatDraftSig,
+				_, focusInput = buildDraftTextArea(a, a.NewChatDraftSig,
 					func() string { return "向 gax 描述任务，⌘回车发送。运行中投递调整方向。" },
-					modelUnavailable, func() {
+					modelUnavailable, func(ev kui.KeyEvent) bool {
+						if modelUnavailable() {
+							return false
+						}
+						if isPasteImageChord(ev) {
+							if path, ok := a.clipboardImageTempOnUI(); ok {
+								a.attachNewChatImages([]string{path})
+								return true
+							}
+							return false
+						}
+						return completionKeys(ev)
+					}, func() {
 						txt := a.NewChatDraftSig.Peek()
 						if !modelUnavailable() && strings.TrimSpace(txt) != "" {
 							a.submitNewChatDraft(txt)
@@ -1737,6 +2402,11 @@ func buildNewChatComposer(a *DesktopApp) *kui.Node {
 						return ""
 					}
 					return "⌘回车 发送"
+				},
+				attachFn: func() {
+					if a.opts.OpenFiles != nil {
+						a.attachNewChatImages(a.opts.OpenFiles())
+					}
 				},
 				onPress: func() { a.submitNewChatDraft(a.NewChatDraftSig.Peek()) },
 			})
@@ -1825,14 +2495,155 @@ func buildPendingSummaryStrip(a *DesktopApp, ctrl *SessionController) {
 	})
 }
 
+// buildComposerAttachments renders one chip per pending attachment: filename,
+// local save status, retry for failed saves, and remove. It replaces the old
+// count-only hint so failure, removal and late receipts stay visible per item.
+func buildComposerAttachments(a *DesktopApp, ctrl *SessionController) {
+	flow := kui.Flow().FillWidth().Gap(6).Align(kui.AlignCenter).Key("composer-attachments")
+	flow.Children(func() {
+		kui.Each(func() []PendingAttachment { return ctrl.AttachmentsSig.Get() },
+			func(it PendingAttachment) string { return it.Key },
+			func(it PendingAttachment) {
+				chip := kui.Row().Height(26).Gap(6).Align(kui.AlignCenter).NoShrink().
+					Background(func() kui.Color { return a.activePaletteOnUI().BgInput }).
+					Radius(RadiusItem).Style(kui.PaddingLTRB(8, 0, 2, 0)).
+					Key("attach-chip-" + it.Key)
+				info := func() {
+					lucideIcon("file-text", 13, func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+					name := it.Name
+					if strings.TrimSpace(name) == "" {
+						name = "附件"
+					}
+					kui.Text(name).FontSize(a.fs(FontXS)).MaxLines(1, true).Ellipsis("…").
+						MaxWidth(160).MinWidth(0).Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
+					statusLabel := "正在存入本地…"
+					switch it.Status {
+					case AttachmentSaved:
+						statusLabel = "已存入本地"
+					case AttachmentFailed:
+						statusLabel = "保存失败"
+					}
+					tone := func() kui.Color {
+						switch it.Status {
+						case AttachmentSaved:
+							return a.activePaletteOnUI().DiffGreen
+						case AttachmentFailed:
+							return a.activePaletteOnUI().DiffRed
+						default:
+							return a.activePaletteOnUI().TextTertiary
+						}
+					}
+					st := kui.Text(statusLabel).FontSize(a.fs(Font2XS)).NoShrink().Foreground(tone)
+					if it.Status == AttachmentFailed && it.Err != "" {
+						st.Tooltip(it.Err)
+					} else if it.Status == AttachmentSaved && attachmentPreviewUnsupported(it.Blob) {
+						st.Tooltip("当前格式不支持应用内预览：" + it.Blob.MediaType)
+					}
+				}
+				chip.Children(func() {
+					if it.Status == AttachmentSaved && attachmentPreviewable(it.Blob) {
+						pr := pressableRow(func() { ctrl.OpenAttachmentPreview(it.Blob, it.Name) }).
+							Gap(6).Align(kui.AlignCenter).Key("attach-preview-" + it.Key).Tooltip("点击预览本地附件")
+						pr.Children(info)
+					} else {
+						row := kui.Row().Gap(6).Align(kui.AlignCenter)
+						row.Children(info)
+					}
+					if it.Status == AttachmentFailed {
+						key := it.Key
+						rb := a.secBtn(func() string { return "重试" }, "attach-retry-"+key, func() {
+							ctrl.RetryAttachment(key)
+						})
+						rb.Height(22).PadXY(6, 0).FontSize(a.fs(Font2XS))
+					}
+					key := it.Key
+					rm := pressableRow(func() { ctrl.RemoveAttachment(key) }).
+						Width(22).Height(22).Align(kui.AlignCenter).Justify(kui.JustifyCenter).
+						Key("attach-remove-" + key).Tooltip("移除附件")
+					rm.Children(func() {
+						lucideIcon("x", 11, func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+					})
+				})
+			})
+	})
+}
+
+func previewImageBox(img *kui.Image) (float64, float64) {
+	if img == nil {
+		return 0, 0
+	}
+	const maxW, maxH = 720.0, 480.0
+	w, h := float64(img.Width()), float64(img.Height())
+	if w <= 0 || h <= 0 {
+		return maxW, maxH
+	}
+	scale := math.Min(1, math.Min(maxW/w, maxH/h))
+	return math.Round(w * scale), math.Round(h * scale)
+}
+
+// buildAttachmentPreviewContent renders the image preview modal: title,
+// loading/error feedback, and the decoded image constrained to 720x480.
+func buildAttachmentPreviewContent(a *DesktopApp, ctrl *SessionController) {
+	box := kui.Column().FillWidth().Pad(4).Gap(12).Key("pg-attachment-preview")
+	box.Children(func() {
+		head := kui.Row().FillWidth().Align(kui.AlignCenter).Gap(8)
+		head.Children(func() {
+			lucideIcon("file-text", 15, func() kui.Color { return a.activePaletteOnUI().Accent })
+			tt := kui.Text(func() string { return ctrl.PreviewTitleSig.Get() }).FontSize(a.fs(FontLG)).NoShrink().
+				MaxLines(1, true).Ellipsis("…").MinWidth(0).Grow(1).
+				Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
+			semibold(tt)
+			a.iconBtn("x", 16, func() kui.Color { return a.activePaletteOnUI().TextTertiary },
+				"btn-close-attachment-preview", ctrl.DismissAttachmentPreviewOnUI)
+		})
+		kui.Show(func() bool { return ctrl.PreviewLoadingSig.Get() }, func() {
+			kui.Text("正在打开本地附件…").FontSize(a.fs(FontSM)).
+				Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+		})
+		kui.Show(func() bool { return ctrl.PreviewErrSig.Get() != "" }, func() {
+			kui.Wrap(func() string { return ctrl.PreviewErrSig.Get() }).FontSize(a.fs(FontSM)).FillWidth().
+				Foreground(func() kui.Color { return a.activePaletteOnUI().DiffRed })
+		})
+		kui.Show(func() bool {
+			return !ctrl.PreviewLoadingSig.Get() && ctrl.PreviewImgSig.Get() != nil
+		}, func() {
+			img := ctrl.PreviewImgSig.Get()
+			w, h := previewImageBox(img)
+			wrap := kui.Row().FillWidth().Justify(kui.JustifyCenter)
+			wrap.Children(func() {
+				kui.ImageView(img).Width(w).Height(h).Fit(kui.FitContain).Radius(RadiusItem).
+					Key("attachment-preview-image")
+			})
+		})
+	})
+}
+
 func buildComposer(a *DesktopApp, ctrl *SessionController) {
 	modelUnavailable := func() bool { return sessionModelUnavailable(a, ctrl.SnapSig.Get()) }
 	inputDisabled := func() bool {
 		return sessionLoadBlocked(a) || ctrl.SnapSig.Get().ReadOnly || modelUnavailable()
 	}
+	completionItems := func() []completionItem {
+		return a.completionItemsForDraft(ctrl.DraftSig.Get())
+	}
+	var focusInput func() *kui.Node
+	acceptCompletion := func(it completionItem) {
+		ctrl.CompletionIndexSig.Set(0)
+		ctrl.OnDraftEdited(it.Insert)
+		if focusInput != nil {
+			if n := focusInput(); n != nil {
+				n.Focus()
+			}
+		}
+	}
+	completionKeys := completionKeyHandler(
+		func() string { return ctrl.DraftSig.Get() }, completionItems,
+		ctrl.CompletionIndexSig, ctrl.CompletionSuppressedSig, acceptCompletion)
 	sendDisabled := func() bool {
 		s := ctrl.SnapSig.Get()
-		return inputDisabled() || s.State == session.StateStopping || s.Compacting || ctrl.CancellingAdmissionSig.Get()
+		return inputDisabled() || s.State == session.StateStopping || s.Compacting ||
+			ctrl.CancellingAdmissionSig.Get() || ctrl.SubmitInFlightSig.Get() ||
+			ctrl.attachmentsBlockSubmitOnUI()
 	}
 
 	outer := kui.Row().FillWidth().Justify(kui.JustifyCenter)
@@ -1902,6 +2713,7 @@ func buildComposer(a *DesktopApp, ctrl *SessionController) {
 			kui.Show(func() bool { return !ctrl.SnapSig.Get().ReadOnly }, func() {
 				card := kui.Column().FillWidth().Background(func() kui.Color { return a.activePaletteOnUI().BgCard }).
 					Radius(RadiusSurface).Style(kui.PaddingLTRB(16, 10, 16, 12)).Gap(10).Key("composer-card")
+				card.OnDropFiles(func(paths []string) { ctrl.AttachImages(paths) })
 				card.Children(func() {
 					// Context row with popover actions.
 					buildContextBarRow(a, func() float64 { return chatContentWidth(a) - 32 - 28 - 6 },
@@ -1931,11 +2743,19 @@ func buildComposer(a *DesktopApp, ctrl *SessionController) {
 							})
 						})
 
-					// Local image count hint above input when images attached.
-					kui.Show(func() bool { return len(ctrl.PendingFilesSig.Get()) > 0 }, func() {
-						kui.Text(func() string {
-							return fmt.Sprintf("本地图片 %d 张（发送时上传）", len(ctrl.PendingFilesSig.Get()))
-						}).FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+					// Inline slash command / skill suggestions.
+					kui.Show(func() bool {
+						if inputDisabled() {
+							return false
+						}
+						return completionVisible(ctrl.DraftSig.Get(), completionItems(), ctrl.CompletionSuppressedSig.Get())
+					}, func() {
+						buildCompletionBox(a, "session", completionItems, ctrl.CompletionIndexSig, acceptCompletion)
+					})
+
+					// Per-item attachment chips (saving / saved / failed, remove, retry).
+					kui.Show(func() bool { return len(ctrl.AttachmentsSig.Get()) > 0 }, func() {
+						buildComposerAttachments(a, ctrl)
 					})
 
 					// Input row.
@@ -1943,7 +2763,7 @@ func buildComposer(a *DesktopApp, ctrl *SessionController) {
 					inputRow.Children(func() {
 						ic := lucideIcon("text-cursor-input", 15, func() kui.Color { return a.activePaletteOnUI().TextTertiary })
 						ic.MarginXY(0, 3)
-						buildDraftTextArea(a, ctrl.DraftSig, func() string {
+						_, focusInput = buildDraftTextArea(a, ctrl.DraftSig, func() string {
 							switch a.LoadStateSig.Get() {
 							case "loading":
 								return "载入后可继续输入。"
@@ -1952,7 +2772,19 @@ func buildComposer(a *DesktopApp, ctrl *SessionController) {
 							default:
 								return "向 gax 描述任务，⌘回车发送。运行中投递调整方向。"
 							}
-						}, inputDisabled, func() { ctrl.SubmitDraft(false) })
+						}, inputDisabled, func(ev kui.KeyEvent) bool {
+							if inputDisabled() {
+								return false
+							}
+							if isPasteImageChord(ev) {
+								if path, ok := a.clipboardImageTempOnUI(); ok {
+									ctrl.AttachImages([]string{path})
+									return true
+								}
+								return false
+							}
+							return completionKeys(ev)
+						}, func() { ctrl.SubmitDraft(false) })
 					})
 
 					// Draft notice line (image save status, submit feedback).
@@ -1996,6 +2828,14 @@ func buildComposer(a *DesktopApp, ctrl *SessionController) {
 							if inputDisabled() {
 								return ""
 							}
+							if ctrl.attachmentsBlockSubmitOnUI() {
+								for _, it := range ctrl.AttachmentsSig.Get() {
+									if it.Status == AttachmentSaving {
+										return "附件正在存入本地…"
+									}
+								}
+								return "请重试或移除保存失败的附件"
+							}
 							s := ctrl.SnapSig.Get()
 							if s.State == session.StateStopping {
 								return "停止期间不可提交"
@@ -2003,7 +2843,8 @@ func buildComposer(a *DesktopApp, ctrl *SessionController) {
 							if s.State == session.StateRunning || s.State == session.StateWaiting {
 								return "⌘回车 投递调整方向"
 							}
-							if (s.LastRun != nil && s.LastRun.Outcome == session.RunStopped) || strings.TrimSpace(ctrl.DraftSig.Get()) != "" {
+							if (s.LastRun != nil && s.LastRun.Outcome == session.RunStopped) || strings.TrimSpace(ctrl.DraftSig.Get()) != "" ||
+								len(ctrl.PendingFilesSig.Get()) > 0 {
 								return "⌘回车 发送"
 							}
 							return ""

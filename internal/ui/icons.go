@@ -16,6 +16,7 @@ var lucideIconSources = map[string]string{
 	"archive-restore":            "M21 8v13H3V8M1 3h22v5H1zM9 15l3-3 3 3M12 12v9",
 	"arrow-up":                   "M12 19V5m-7 7 7-7 7 7",
 	"chevron-down":               "m6 9 6 6 6-6",
+	"chevron-right":              "m9 18 6-6-6-6",
 	"chevron-up":                 "m18 15-6-6-6 6",
 	"circle-plus":                "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM8 12h8m-4-4v8",
 	"circle-x":                   "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zm3-13-6 6m0-6 6 6",

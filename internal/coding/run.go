@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"sort"
 	"strings"
 	"sync"
 	"time"
@@ -21,34 +22,36 @@ import (
 const offlineMaxOutput = 262144
 
 type run struct {
-	id              message.RunID
-	done            chan struct{}
-	ctx             context.Context
-	cancel          context.CancelFunc
-	policy          session.StopPolicy
-	stopReason      string
-	result          session.RunResult
-	stopResult      session.StopResult
-	stopErr         error
-	ended           time.Time
-	ending          bool
-	version         uint64
-	text            strings.Builder
-	turn            uint64
-	generations     int
-	tokensUsed      int64
-	turnTicket      *ticket
-	lastPrompt      message.PromptID
-	batch           uint64
-	cards           []session.Card
-	questionIDs     []string
-	batchCalls      []message.Call
-	batchResults    []message.Result
-	lastBatchFP     string
-	repeatBatches   int
-	resultsRecorded map[int]message.EntryID
-	yieldWaiting    bool
-	genJobNotes     []message.EntryID
+	id                 message.RunID
+	done               chan struct{}
+	ctx                context.Context
+	cancel             context.CancelFunc
+	policy             session.StopPolicy
+	stopReason         string
+	result             session.RunResult
+	stopResult         session.StopResult
+	stopErr            error
+	ended              time.Time
+	ending             bool
+	version            uint64
+	text               strings.Builder
+	previews           map[streamBlockKey]session.StreamPreview
+	turn               uint64
+	generations        int
+	tokensUsed         int64
+	autoCompactCrossed bool
+	turnTicket         *ticket
+	lastPrompt         message.PromptID
+	batch              uint64
+	cards              []session.Card
+	questionIDs        []string
+	batchCalls         []message.Call
+	batchResults       []message.Result
+	lastBatchFP        string
+	repeatBatches      int
+	resultsRecorded    map[int]message.EntryID
+	yieldWaiting       bool
+	genJobNotes        []message.EntryID
 
 	loopGen         uint64
 	loopRunning     bool
@@ -412,12 +415,10 @@ func (c *coordinator) loopExited(r *run, gen uint64) {
 	r.claim = nil
 	r.clearRequests()
 	if r.yieldWaiting && r.policy == 0 && !r.ending && !c.s.Disposed() {
-		r.yieldWaiting = false
-		c.state = session.StateWaiting
-		c.publish(session.EventRun, session.RunEvent{State: c.state})
-		if len(c.pendingJobNotes) > 0 {
-			c.wakeWaiting(r)
+		if c.maybeRunPendingCompact(r, func(c *coordinator) { c.enterWaiting(r) }) {
+			return
 		}
+		c.enterWaiting(r)
 		return
 	}
 	if !r.ending {
@@ -497,6 +498,9 @@ func (c *coordinator) startLoopTurn(r *run, resp chan<- loopTurn) {
 		exitWith("save_failed")
 		return
 	}
+	if c.maybeRunPendingCompact(r, func(c *coordinator) { c.startLoopTurn(r, resp) }) {
+		return
+	}
 	c.refreshModelTargets()
 	if !c.targetConfirmed {
 		exitWith("target_unconfirmed")
@@ -515,6 +519,9 @@ func (c *coordinator) startLoopTurn(r *run, resp chan<- loopTurn) {
 	remaining := c.s.cfg.Loop.MaxTokens - r.tokensUsed
 	if remaining <= inputEst {
 		exitWith("run_budget")
+		return
+	}
+	if c.maybeAutoCompact(r, inputEst, func(c *coordinator) { c.startLoopTurn(r, resp) }) {
 		return
 	}
 	maxOut := int(min(int64(offlineMaxOutput), remaining-inputEst))
@@ -555,7 +562,7 @@ func (c *coordinator) startLoopTurn(r *run, resp chan<- loopTurn) {
 	r.generations++
 	c.stamp.Turn = r.turn
 	c.stamp.Attempt = 1
-	r.text.Reset()
+	r.resetPreview()
 	r.claim = nil
 	r.genJobNotes = append(r.genJobNotes[:0], c.unconsumedJobNotesOnPath()...)
 	c.replyTurn(resp, loopTurn{kind: loopTurnGenerate, request: req, turn: r.turn, inputEst: inputEst, maxOut: maxOut, provider: prov, attachments: att, targetID: c.model.TargetID, revision: c.stamp.View.Revision})
@@ -588,7 +595,11 @@ func (c *coordinator) generated(r *run, final model.Final, err error, inputEst i
 	}
 	r.tokensUsed += usedIn + usedOut
 	if final.Usage.Input != nil && final.Usage.Output != nil {
-		c.usage = session.ContextUsage{Known: true, InputTokens: *final.Usage.Input, OutputTokens: *final.Usage.Output, WindowTokens: 1_000_000}
+		window := c.contextWindow()
+		if window <= 0 {
+			window = 1_000_000
+		}
+		c.usage = session.ContextUsage{Known: true, InputTokens: *final.Usage.Input, OutputTokens: *final.Usage.Output, WindowTokens: window}
 		c.inputTokens += *final.Usage.Input
 		c.outputTokens += *final.Usage.Output
 	}
@@ -671,8 +682,8 @@ func (c *coordinator) rememberPreview(r *run, m *message.Message) {
 			r.version++
 		}
 	}
-	if r.text.Len() > 0 {
-		c.failed = []session.StreamPreview{c.preview(r)}
+	if ps := r.failedPreviews(); len(ps) > 0 {
+		c.failed = ps
 	}
 }
 
@@ -704,6 +715,7 @@ func (c *coordinator) commitAssistant(r *run, assistant message.Message, calls b
 	c.history = append(c.history, e)
 	c.historyEvent(&e)
 	r.version++
+	r.resetPreview()
 	c.publish(session.EventMessage, session.MessageEvent{Version: r.version, Entry: e.ID, Kind: "text", Final: &assistant})
 	mutate := func(m *journal.Meta) {
 		m.Leaf = e.ID
@@ -718,7 +730,6 @@ func (c *coordinator) commitAssistant(r *run, assistant message.Message, calls b
 			return
 		}
 		c.historyEvent(&e)
-		r.text.Reset()
 		if calls {
 			c.beginToolBatch(r, e.ID, batch, callList)
 			return
@@ -796,6 +807,9 @@ func (c *coordinator) continueAfterToolBatch(r *run) {
 		c.tryEndRun(r)
 		return
 	}
+	if c.maybeRunPendingCompact(r, func(c *coordinator) { c.continueAfterToolBatch(r) }) {
+		return
+	}
 	if c.s.cfg.MaxNoProgress > 0 && c.repeatedBatch(r) {
 		c.directLoop(r, loopExit)
 		c.endRun(r, false, "no_progress")
@@ -853,8 +867,70 @@ func (c *coordinator) repeatedBatch(r *run) bool {
 	return r.repeatBatches >= c.s.cfg.MaxNoProgress
 }
 
-func (c *coordinator) preview(r *run) session.StreamPreview {
-	return session.StreamPreview{Run: r.id, Turn: r.turn, Attempt: 1, Kind: "text", Text: r.text.String(), Version: r.version}
+type streamBlockKey struct {
+	block int
+	kind  string
+}
+
+func streamBlockKind(kind string) string {
+	if kind == "" {
+		return "text"
+	}
+	return kind
+}
+
+func streamBlockOrder(a, b session.StreamPreview) bool {
+	if a.Block != b.Block {
+		return a.Block < b.Block
+	}
+	if a.Kind != b.Kind {
+		return a.Kind == "reasoning"
+	}
+	return false
+}
+
+// streamPreviews returns the currently visible block previews (reasoning,
+// answer, or both) in stable transcript order.
+func (r *run) streamPreviews() []session.StreamPreview {
+	if len(r.previews) == 0 {
+		if r.text.Len() == 0 {
+			return nil
+		}
+		return []session.StreamPreview{{Run: r.id, Turn: r.turn, Attempt: 1, Kind: "text", Text: r.text.String(), Version: r.version}}
+	}
+	out := make([]session.StreamPreview, 0, len(r.previews))
+	for _, sp := range r.previews {
+		out = append(out, sp)
+	}
+	sort.SliceStable(out, func(i, j int) bool { return streamBlockOrder(out[i], out[j]) })
+	return out
+}
+
+func (r *run) resetPreview() {
+	r.text.Reset()
+	r.previews = nil
+}
+
+func (r *run) addPreview(d model.Delta) {
+	if d.Fragment == "" {
+		return
+	}
+	kind := streamBlockKind(d.Kind)
+	key := streamBlockKey{block: d.Block, kind: kind}
+	sp := r.previews[key]
+	if sp.Run == "" {
+		sp = session.StreamPreview{Run: r.id, Turn: r.turn, Attempt: 1, Block: d.Block, Kind: kind}
+	}
+	sp.Text += d.Fragment
+	sp.Version = r.version
+	if r.previews == nil {
+		r.previews = map[streamBlockKey]session.StreamPreview{}
+	}
+	r.previews[key] = sp
+}
+
+func (r *run) failedPreviews() []session.StreamPreview {
+	return r.streamPreviews()
 }
 
 func (c *coordinator) stop(r *run, policy session.StopPolicy, why string) {
@@ -863,13 +939,16 @@ func (c *coordinator) stop(r *run, policy session.StopPolicy, why string) {
 	}
 	r.policy = policy
 	r.stopReason = why
-	if r.text.Len() > 0 {
-		c.failed = []session.StreamPreview{c.preview(r)}
+	if ps := r.failedPreviews(); len(ps) > 0 {
+		c.failed = ps
 	}
 	c.state = session.StateStopping
 	c.invalidateQuestions("run_canceled")
 	if r.cancel != nil {
 		r.cancel()
+	}
+	if c.compact != nil && c.compact.runID == r.id {
+		c.cancelCompactState(c.compact)
 	}
 	c.publish(session.EventRun, session.RunEvent{State: c.state})
 	if !r.loopRunning && !r.toolRunning {
@@ -883,6 +962,9 @@ func (c *coordinator) endRun(r *run, success bool, why string) {
 		return
 	}
 	r.ending = true
+	if c.compact != nil && c.compact.runID == r.id {
+		c.cancelCompactState(c.compact)
+	}
 	result := session.RunResult{ID: r.id, Outcome: session.RunCompleted, Reason: "completed"}
 	if r.policy != 0 {
 		result.Outcome = session.RunStopped

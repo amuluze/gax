@@ -83,6 +83,8 @@ func TestEntryRoundTrip(t *testing.T) {
 			}}}},
 		{ID: "n1", ParentID: "rB", Advance: false, Type: "note", At: t0.Add(3 * time.Second), Summary: "已核实", Source: "verification",
 			Verification: &session.Verification{ID: "v1", Target: "rB", Conclusion: "applied", Text: "已核实"}},
+		{ID: "c1", ParentID: "n1", Advance: false, Type: "note", At: t0.Add(4 * time.Second), Source: "command",
+			Command: "/status extra args", Summary: "模型：fake/m1"},
 	}
 	data, err := EncodeFull(Header{Session: "s", Generation: "g2", CWD: "/p", CreatedAt: t0}, entries)
 	if err != nil {
@@ -92,7 +94,7 @@ func TestEntryRoundTrip(t *testing.T) {
 		t.Fatalf("arguments not raw JSON object: %s", data)
 	}
 	hdr, got, badOff, err := DecodeLines(bytes.NewReader(data))
-	if err != nil || badOff != int64(len(data)) || hdr.Generation != "g2" || len(got) != 4 {
+	if err != nil || badOff != int64(len(data)) || hdr.Generation != "g2" || len(got) != 5 {
 		t.Fatalf("decode failed: hdr=%+v n=%d off=%d/%d err=%v", hdr, len(got), badOff, len(data), err)
 	}
 	if got[0].InputID != "in1" || got[0].Message.Parts[1].(message.Attachment).Ref != blob {
@@ -120,6 +122,11 @@ func TestEntryRoundTrip(t *testing.T) {
 	note := got[3]
 	if note.Verification == nil || note.Verification.Target != "rB" || note.Summary != "已核实" || note.ToHistoryItem().Verification == nil {
 		t.Fatalf("verification note roundtrip failed: %+v", note)
+	}
+	cmdNote := got[4]
+	if cmdNote.Source != "command" || cmdNote.Command != "/status extra args" || cmdNote.Summary != "模型：fake/m1" ||
+		cmdNote.ToHistoryItem().Command != "/status extra args" {
+		t.Fatalf("command note echo roundtrip failed: %+v", cmdNote)
 	}
 	if !reflectEqualEntries(entries[0], got[0]) {
 		t.Fatalf("user entry not equal after roundtrip")

@@ -224,6 +224,8 @@ func (s *Session) SetWorkspaceEnabled(ctx context.Context, expectedWorkspaceID s
 		if expectedWorkspaceID == "" || expectedWorkspaceID != c.workspaceID || !c.verifyWorkspace() {
 			return nil, session.ErrWorkspaceChanged
 		}
+		c.workspaceEpoch++
+		epoch := c.workspaceEpoch
 		out := make(chan reply[session.ConfigRevision], 1)
 		if enabled {
 			// Remain fail-closed until manifest and Meta both confirm.
@@ -235,6 +237,14 @@ func (s *Session) SetWorkspaceEnabled(ctx context.Context, expectedWorkspaceID s
 					if err != nil {
 						c.workspaceEnabled = false
 						out <- reply[session.ConfigRevision]{err: err}
+						return
+					}
+					if c.workspaceEpoch != epoch {
+						// A later revocation/fence superseded this enable; never
+						// let a late enable receipt reopen execution.
+						c.workspaceEnabled = false
+						c.revocationPending = true
+						out <- reply[session.ConfigRevision]{err: session.ErrConflict}
 						return
 					}
 					c.workspaceEnabled = true
@@ -264,6 +274,11 @@ func (s *Session) SetWorkspaceEnabled(ctx context.Context, expectedWorkspaceID s
 					return
 				}
 				c.workspaceEnabled = false
+				if c.workspaceEpoch != epoch {
+					c.revocationPending = true
+					out <- reply[session.ConfigRevision]{value: c.configRevision}
+					return
+				}
 				c.revocationPending = false
 				rev := c.configDone()
 				c.publish(session.EventConfig, session.ConfigEvent{Revision: rev})
@@ -310,7 +325,7 @@ func (s *Session) Reload(ctx context.Context, scope session.ReloadScope) (sessio
 		})
 		return rev, rerr
 	}
-	project, err := loadProjectConfig(info.cwd)
+	policy, err := loadConfig(info.cwd)
 	if err != nil {
 		// Parse/validation happened outside C; a failure leaves the active
 		// snapshot and project policy unchanged.
@@ -325,10 +340,10 @@ func (s *Session) Reload(ctx context.Context, scope session.ReloadScope) (sessio
 		if c.saveErr != nil {
 			return nil, c.saveErr
 		}
-		floor := combineFloor(c.s.cfg.ApprovalFloor, project.floor)
+		floor := combineFloor(c.s.cfg.ApprovalFloor, policy.floor)
 		nextMode := stricterApproval(c.approvalMode, floor)
 		c.approvalFloor = floor
-		c.projectDeny = append([]string(nil), project.denyPaths...)
+		c.configDeny = append([]string(nil), policy.denyPaths...)
 		out := make(chan reply[session.ConfigRevision], 1)
 		if nextMode == c.approvalMode {
 			rev := c.configDone()

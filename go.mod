@@ -11,3 +11,5 @@ require (
 )
 
 require github.com/ebitengine/purego v0.11.1
+
+require golang.org/x/image v0.41.0

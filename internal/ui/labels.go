@@ -3,6 +3,7 @@ package ui
 import (
 	"fmt"
 	"strings"
+	"time"
 
 	"github.com/amu/gax/sdk/message"
 	"github.com/amu/gax/sdk/session"
@@ -28,6 +29,18 @@ func ToolStatusInfo(status string) (label, tone string) {
 	default:
 		return status, "muted"
 	}
+}
+
+// formatElapsed renders a short elapsed duration for status lines.
+func formatElapsed(d time.Duration) string {
+	if d < 0 {
+		d = 0
+	}
+	s := int(d / time.Second)
+	if s < 60 {
+		return fmt.Sprintf("%ds", s)
+	}
+	return fmt.Sprintf("%dm%ds", s/60, s%60)
 }
 
 // RunChipLabel computes the sidebar/tab/session status chip label.

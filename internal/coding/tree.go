@@ -335,15 +335,15 @@ func createTreeCopy(ctx context.Context, cfg Config, src treeCapture, cwd string
 	if err := writer.Sync(context.Background(), pos); err != nil {
 		return nil, err
 	}
-	project := projectConfig{}
+	policy := configPolicy{}
 	if !cfg.Offline {
-		project, err = loadProjectConfig(cwd)
+		policy, err = loadConfig(cwd)
 		if err != nil {
 			return nil, err
 		}
 	}
 	mode := src.approval
-	floor := combineFloor(cfg.ApprovalFloor, project.floor)
+	floor := combineFloor(cfg.ApprovalFloor, policy.floor)
 	if approvalStrict(mode) < approvalStrict(floor) {
 		mode = floor
 	}
@@ -378,7 +378,7 @@ func createTreeCopy(ctx context.Context, cfg Config, src treeCapture, cwd string
 	}
 	return assembleSession(cfg, OpenOptions{CWD: cwd, Interactive: src.interactive}, openAssembly{
 		meta: meta, manifest: manifest, entries: src.copyItems, leaf: src.leaf, pos: pos, lease: writer,
-		guard: shared, project: project,
+		guard: shared, policy: policy,
 	})
 }
 

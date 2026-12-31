@@ -19,7 +19,7 @@ func ValidateProjectConfig(cwd string) error {
 		}
 		return session.ErrWorkspaceChanged
 	}
-	_, err := loadProjectConfig(cwd)
+	_, err := loadConfig(cwd)
 	return err
 }
 

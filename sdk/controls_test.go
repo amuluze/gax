@@ -101,6 +101,15 @@ func TestOfflineControls(t *testing.T) {
 
 func TestOfflineDemoNeverReadsProjectConfig(t *testing.T) {
 	ctx := t.Context()
+	home := t.TempDir()
+	t.Setenv("HOME", home)
+	globalDir := filepath.Join(home, ".gax")
+	if err := os.MkdirAll(globalDir, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(filepath.Join(globalDir, "config.yml"), []byte("approval_floor: always-ask\ndeny_paths: [broken\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
 	dir := t.TempDir()
 	cfgDir := filepath.Join(dir, ".gax")
 	if err := os.MkdirAll(cfgDir, 0o700); err != nil {

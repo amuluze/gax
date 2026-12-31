@@ -34,3 +34,11 @@ License: MIT License and Apache License, Version 2.0
 Copyright: Copyright (c) 2006-2011 Kirill Simonov (MIT, libyaml port files);
 Copyright (c) 2011-2019 Canonical Ltd (Apache-2.0, remaining files)
 (see module cache or https://github.com/go-yaml/yaml/blob/v3.0.1/LICENSE for the full license texts).
+
+5. golang.org/x/image
+---------------------
+Module: golang.org/x/image
+Version: v0.41.0 (WebP attachment preview decoding in internal/ui)
+License: BSD-3-Clause License
+Copyright: Copyright 2009 The Go Authors
+(see module cache or https://cs.opensource.google/go/x/image/+/v0.41.0:LICENSE for the full BSD-3-Clause license text).

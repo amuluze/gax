@@ -6,7 +6,11 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"io"
+	"sort"
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/amu/gax/sdk/message"
@@ -50,51 +54,85 @@ type SessionController struct {
 	TreePickSig   *kui.Signal[string]
 	CompactErrSig *kui.Signal[string]
 
-	PendingFilesSig        *kui.Signal[[]message.Blob]
-	ExpandedCardsSig       *kui.Signal[map[string]bool]
-	ShowContextPopSig      *kui.Signal[bool]
-	ShowPendingPanelSig    *kui.Signal[bool]
-	ShowCloseMenuSig       *kui.Signal[bool]
-	VerificationNoteSig    *kui.Signal[string]
-	TreeDraftActionSig     *kui.Signal[string]
-	TreeModeSig            *kui.Signal[string]
-	ShowSessionMenuSig     *kui.Signal[bool]
-	EnableDialogSig        *kui.Signal[bool]
-	VerifChoiceSig         *kui.Signal[string]
-	VerifChoiceKeySig      *kui.Signal[string]
-	VerifBusySig           *kui.Signal[bool]
-	CancellingAdmissionSig *kui.Signal[bool]
-	stagedDrafts           map[message.InputID]*kui.Signal[string]
+	PendingFilesSig         *kui.Signal[[]message.Blob]
+	AttachmentsSig          *kui.Signal[[]PendingAttachment]
+	attachSeq               uint64 // UI thread only
+	ExpandedCardsSig        *kui.Signal[map[string]bool]
+	ReasoningSig            *kui.Signal[map[message.EntryID]string]
+	ShowContextPopSig       *kui.Signal[bool]
+	ShowPendingPanelSig     *kui.Signal[bool]
+	ShowCloseMenuSig        *kui.Signal[bool]
+	VerificationNoteSig     *kui.Signal[string]
+	TreeDraftActionSig      *kui.Signal[string]
+	TreeModeSig             *kui.Signal[string]
+	ShowSessionMenuSig      *kui.Signal[bool]
+	EnableDialogSig         *kui.Signal[bool]
+	VerifChoiceSig          *kui.Signal[string]
+	VerifChoiceKeySig       *kui.Signal[string]
+	VerifBusySig            *kui.Signal[bool]
+	CancellingAdmissionSig  *kui.Signal[bool]
+	SubmitInFlightSig       *kui.Signal[bool]
+	RunClockSig             *kui.Signal[uint64] // ticks every second while a run is active
+	PreviewOpenSig          *kui.Signal[bool]
+	PreviewTitleSig         *kui.Signal[string]
+	PreviewLoadingSig       *kui.Signal[bool]
+	PreviewErrSig           *kui.Signal[string]
+	PreviewImgSig           *kui.Signal[*kui.Image]
+	previewSeq              uint64 // UI thread only
+	previewStream           io.ReadCloser
+	CompletionIndexSig      *kui.Signal[int]
+	CompletionSuppressedSig *kui.Signal[string]
+	stagedDrafts            map[message.InputID]*kui.Signal[string]
 
 	// Plain projection state — UI thread only.
-	snap      session.Snapshot
-	cursor    session.Cursor
-	blocks    map[string]session.StreamPreview
-	blockVer  map[string]uint64
-	cards     map[string]session.Card
-	cardOrder []string
-	toolOut   map[string]message.Result
-	toolNames map[string]string
-	jobs      map[message.JobID]session.JobSummary
-	jobOrder  []message.JobID
-	jobOut    map[message.JobID]string
-	jobCur    map[message.JobID]uint64
-	jobGaps   map[message.JobID]bool
-	questions map[string]session.Interaction
+	snap     session.Snapshot
+	cursor   session.Cursor
+	blocks   map[string]session.StreamPreview
+	blockVer map[string]uint64
+	// reasoningOrder bounds retained reasoning (oldest first); ReasoningSig holds
+	// the text per finalized assistant entry.
+	reasoningOrder []message.EntryID
+	// Run activity clock: UI-observed timings (the kernel publishes no request
+	// phase or retry timings). UI-thread only except clockGen, which the tick
+	// worker reads to notice retirement.
+	runStartedAt   time.Time
+	lastActivityAt time.Time
+	clockRun       message.RunID
+	clockRunning   bool
+	clockGen       atomic.Uint64
+	cards          map[string]session.Card
+	cardOrder      []string
+	toolOut        map[string]message.Result
+	toolNames      map[string]string
+	jobs           map[message.JobID]session.JobSummary
+	jobOrder       []message.JobID
+	jobOut         map[message.JobID]string
+	jobCur         map[message.JobID]uint64
+	jobGaps        map[message.JobID]bool
+	questions      map[string]session.Interaction
 
-	curSub          session.Subscription
-	subCancel       context.CancelFunc
-	resyncInFlight  bool
-	refreshInFlight bool
-	refreshDirty    bool
-	refBarrierOpen  bool
-	heldEvents      []session.Event
-	closedOnUI      bool
-	draftEditing    bool
-	draftRev        uint64
-	draftTimer      *time.Timer
-	gen             uint64
-	onRunChanged    func() // invoked on UI thread on Run lifecycle / submit changes
+	curSub                 session.Subscription
+	subCancel              context.CancelFunc
+	resyncInFlight         bool
+	refreshInFlight        bool
+	refreshDirty           bool
+	refBarrierOpen         bool
+	heldEvents             []session.Event
+	closedOnUI             bool
+	draftEditing           bool
+	syncedDraft            string
+	syncedFiles            []message.Blob
+	submitAfterAttachments bool
+	draftRev               uint64
+	draftTimer             *time.Timer
+	// histFetch* is shared with historyEntryWorker; guarded by histFetchMu and
+	// never read as a projection field.
+	histFetchMu    sync.Mutex
+	histFetchQueue []message.EntryID
+	histFetchBusy  bool
+	histFetchGen   uint64
+	gen            uint64
+	onRunChanged   func() // invoked on UI thread on Run lifecycle / submit changes
 }
 
 func newSignal[T any](v T) *kui.Signal[T] {
@@ -105,68 +143,113 @@ func newSignal[T any](v T) *kui.Signal[T] {
 // called on the UI thread when Branch/Fork yields a new session handle.
 func NewSessionController(sess session.Session, d *UIDelivery, onNew func(s session.Session, background bool)) *SessionController {
 	return &SessionController{
-		sess:                   sess,
-		obs:                    sess.Observer(),
-		d:                      d,
-		onNew:                  onNew,
-		SnapSig:                newSignal(session.Snapshot{}),
-		HistSig:                newSignal([]session.HistoryItem{}),
-		StreamsSig:             newSignal([]session.StreamPreview{}),
-		FailedSig:              newSignal([]session.StreamPreview{}),
-		CardsSig:               newSignal([]session.Card{}),
-		JobsSig:                newSignal([]session.JobSummary{}),
-		QuestionsSig:           newSignal([]session.Interaction{}),
-		ToolOutSig:             newSignal(map[string]message.Result{}),
-		ToolNamesSig:           newSignal(map[string]string{}),
-		TreeItemsSig:           newSignal([]session.HistoryItem{}),
-		TreeViewSig:            newSignal(session.ViewID{}),
-		DraftSig:               newSignal(""),
-		NoticeSig:              newSignal(""),
-		ActionErrSig:           newSignal(""),
-		ShowTreeSig:            newSignal(false),
-		JobOutSig:              newSignal(map[message.JobID]string{}),
-		JobGapSig:              newSignal(map[message.JobID]bool{}),
-		TreePickSig:            newSignal(""),
-		CompactErrSig:          newSignal(""),
-		PendingFilesSig:        newSignal([]message.Blob{}),
-		ExpandedCardsSig:       newSignal(map[string]bool{}),
-		ShowContextPopSig:      newSignal(false),
-		ShowPendingPanelSig:    newSignal(false),
-		ShowCloseMenuSig:       newSignal(false),
-		VerificationNoteSig:    newSignal(""),
-		TreeDraftActionSig:     newSignal("preserve"),
-		TreeModeSig:            newSignal("navigate"),
-		ShowSessionMenuSig:     newSignal(false),
-		EnableDialogSig:        newSignal(false),
-		VerifChoiceSig:         newSignal(""),
-		VerifChoiceKeySig:      newSignal(""),
-		VerifBusySig:           newSignal(false),
-		CancellingAdmissionSig: newSignal(false),
-		stagedDrafts:           map[message.InputID]*kui.Signal[string]{},
-		blocks:                 map[string]session.StreamPreview{},
-		blockVer:               map[string]uint64{},
-		cards:                  map[string]session.Card{},
-		toolOut:                map[string]message.Result{},
-		toolNames:              map[string]string{},
-		jobs:                   map[message.JobID]session.JobSummary{},
-		jobOut:                 map[message.JobID]string{},
-		jobCur:                 map[message.JobID]uint64{},
-		jobGaps:                map[message.JobID]bool{},
-		questions:              map[string]session.Interaction{},
-		gen:                    1,
+		sess:                    sess,
+		obs:                     sess.Observer(),
+		d:                       d,
+		onNew:                   onNew,
+		SnapSig:                 newSignal(session.Snapshot{}),
+		HistSig:                 newSignal([]session.HistoryItem{}),
+		StreamsSig:              newSignal([]session.StreamPreview{}),
+		FailedSig:               newSignal([]session.StreamPreview{}),
+		CardsSig:                newSignal([]session.Card{}),
+		JobsSig:                 newSignal([]session.JobSummary{}),
+		QuestionsSig:            newSignal([]session.Interaction{}),
+		ToolOutSig:              newSignal(map[string]message.Result{}),
+		ToolNamesSig:            newSignal(map[string]string{}),
+		TreeItemsSig:            newSignal([]session.HistoryItem{}),
+		TreeViewSig:             newSignal(session.ViewID{}),
+		DraftSig:                newSignal(""),
+		NoticeSig:               newSignal(""),
+		ActionErrSig:            newSignal(""),
+		ShowTreeSig:             newSignal(false),
+		JobOutSig:               newSignal(map[message.JobID]string{}),
+		JobGapSig:               newSignal(map[message.JobID]bool{}),
+		TreePickSig:             newSignal(""),
+		CompactErrSig:           newSignal(""),
+		PendingFilesSig:         newSignal([]message.Blob{}),
+		AttachmentsSig:          newSignal([]PendingAttachment{}),
+		ExpandedCardsSig:        newSignal(map[string]bool{}),
+		ReasoningSig:            newSignal(map[message.EntryID]string{}),
+		ShowContextPopSig:       newSignal(false),
+		ShowPendingPanelSig:     newSignal(false),
+		ShowCloseMenuSig:        newSignal(false),
+		VerificationNoteSig:     newSignal(""),
+		TreeDraftActionSig:      newSignal("preserve"),
+		TreeModeSig:             newSignal("navigate"),
+		ShowSessionMenuSig:      newSignal(false),
+		EnableDialogSig:         newSignal(false),
+		VerifChoiceSig:          newSignal(""),
+		VerifChoiceKeySig:       newSignal(""),
+		VerifBusySig:            newSignal(false),
+		CancellingAdmissionSig:  newSignal(false),
+		SubmitInFlightSig:       newSignal(false),
+		RunClockSig:             newSignal(uint64(0)),
+		PreviewOpenSig:          newSignal(false),
+		PreviewTitleSig:         newSignal(""),
+		PreviewLoadingSig:       newSignal(false),
+		PreviewErrSig:           newSignal(""),
+		PreviewImgSig:           newSignal[*kui.Image](nil),
+		CompletionIndexSig:      newSignal(0),
+		CompletionSuppressedSig: newSignal(""),
+		stagedDrafts:            map[message.InputID]*kui.Signal[string]{},
+		blocks:                  map[string]session.StreamPreview{},
+		blockVer:                map[string]uint64{},
+		cards:                   map[string]session.Card{},
+		toolOut:                 map[string]message.Result{},
+		toolNames:               map[string]string{},
+		jobs:                    map[message.JobID]session.JobSummary{},
+		jobOut:                  map[message.JobID]string{},
+		jobCur:                  map[message.JobID]uint64{},
+		jobGaps:                 map[message.JobID]bool{},
+		questions:               map[string]session.Interaction{},
+		gen:                     1,
 	}
 }
 
 // Session returns the underlying session handle.
 func (c *SessionController) Session() session.Session { return c.sess }
 
+const (
+	historyPageLimit = 200
+	// maxHistoryPages bounds one transcript load; older entries beyond the cap
+	// are dropped from the front so the newest activity always stays visible.
+	maxHistoryPages = 50
+)
+
 // StartOnUI performs initial SnapshotPage load on a worker and starts subscription.
 func (c *SessionController) StartOnUI() { go c.initialLoadWorker(c.gen) }
+
+// loadHistoryPages completes the prefix captured by first (atomic with the
+// snapshot) with every following page. HistoryPage token "" is the oldest page,
+// so a transcript built from one page alone would drop everything newer.
+func (c *SessionController) loadHistoryPages(ctx context.Context, first session.Page) (session.Page, error) {
+	entries := append([]session.HistoryItem(nil), first.Entries...)
+	page := first
+	for i := 0; page.Next != "" && i < maxHistoryPages; i++ {
+		next, err := c.obs.HistoryPage(ctx, page.Next, historyPageLimit)
+		if err != nil {
+			return session.Page{}, err
+		}
+		if next.View != page.View {
+			return session.Page{}, errors.New("history page view mismatch")
+		}
+		entries = append(entries, next.Entries...)
+		page.Next = next.Next
+	}
+	if max := maxHistoryPages * historyPageLimit; len(entries) > max {
+		entries = entries[len(entries)-max:]
+	}
+	page.Entries = entries
+	return page, nil
+}
 
 func (c *SessionController) initialLoadWorker(gen uint64) {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()
-	snap, page, err := c.obs.SnapshotPage(ctx, 200)
+	snap, page, err := c.obs.SnapshotPage(ctx, historyPageLimit)
+	if err == nil {
+		page, err = c.loadHistoryPages(ctx, page)
+	}
 	if err != nil {
 		c.postUI(func() { c.ActionErrSig.Set("载入会话失败：" + safeErrText(err)) })
 		return
@@ -232,6 +315,7 @@ func (c *SessionController) requestResyncOnUI(reason string) {
 		_ = c.curSub.Close()
 		c.curSub = nil
 	}
+	c.resetHistoryFetchQueue()
 	c.d.BeginBarrier()
 	go c.resyncWorker(gen)
 	_ = reason
@@ -242,9 +326,12 @@ func (c *SessionController) resyncWorker(gen uint64) {
 	defer cancel()
 	var lastErr error
 	for attempt := 0; attempt < 3; attempt++ {
-		snap, page, err := c.obs.SnapshotPage(ctx, 200)
+		snap, page, err := c.obs.SnapshotPage(ctx, historyPageLimit)
 		if err == nil && !viewMatchesSnapshot(page.View, snap.View) {
 			err = errors.New("snapshot page view mismatch")
+		}
+		if err == nil {
+			page, err = c.loadHistoryPages(ctx, page)
 		}
 		if err == nil {
 			sub, sErr := c.obs.Subscribe(ctx, snap.Stamp.At)
@@ -294,22 +381,288 @@ func viewMatchesSnapshot(v, sv session.ViewID) bool {
 func (c *SessionController) installBaselineOnUI(snap session.Snapshot, page session.Page) {
 	c.snap = snap
 	c.cursor = snap.Stamp.At
-	c.draftRev = snap.Draft.Revision
-	if !c.draftEditing {
-		c.DraftSig.Set(snap.Draft.Text)
+	c.syncRunClockOnUI(snap.State)
+	if snap.State == session.StateRunning {
+		c.markRunStartOnUI(snap.Stamp.Run)
 	}
+	c.syncDraftFromSnapshotOnUI(snap.Draft)
 	c.blocks = map[string]session.StreamPreview{}
 	c.blockVer = map[string]uint64{}
-	for _, sp := range snap.Streams {
-		k := streamKey(sp.Run, sp.Turn, sp.Attempt, sp.Block)
-		c.blocks[k] = sp
-		c.blockVer[k] = sp.Version
+	if snap.State == session.StateRunning {
+		for _, sp := range snap.Streams {
+			sp.Kind = streamKind(sp.Kind)
+			k := streamKey(sp.Run, sp.Turn, sp.Attempt, sp.Block, sp.Kind)
+			c.blocks[k] = sp
+			c.blockVer[k] = sp.Version
+		}
 	}
 	c.FailedSig.Set(slicesCopyStream(snap.FailedStreams))
 	c.SnapSig.Set(snap)
 	c.StreamsSig.Set(orderedStreams(c.blocks))
 	c.syncSideChannelsOnUI(snap)
 	c.applyPageOnUI(page)
+}
+
+// syncDraftFromSnapshotOnUI adopts the authoritative persisted draft without
+// treating that programmatic sync as a local edit (which would echo a
+// SaveDraft back with a stale revision).
+func (c *SessionController) syncDraftFromSnapshotOnUI(d message.DraftState) {
+	c.draftRev = d.Revision
+	c.syncedDraft = d.Text
+	c.syncedFiles = append([]message.Blob(nil), d.Files...)
+	if !c.draftEditing && !c.hasTransientAttachmentsOnUI() {
+		c.DraftSig.Set(d.Text)
+		c.setPendingFilesOnUI(d.Files)
+	}
+}
+
+func (c *SessionController) hasTransientAttachmentsOnUI() bool {
+	for _, it := range c.AttachmentsSig.Peek() {
+		if it.Status != AttachmentSaved {
+			return true
+		}
+	}
+	return false
+}
+
+func (c *SessionController) setPendingFilesOnUI(files []message.Blob) {
+	cur := c.AttachmentsSig.Peek()
+	curBlobs := make([]message.Blob, 0, len(cur))
+	allSaved := true
+	for _, it := range cur {
+		if it.Status != AttachmentSaved {
+			allSaved = false
+			break
+		}
+		curBlobs = append(curBlobs, it.Blob)
+	}
+	if allSaved && blobListEqual(curBlobs, files) {
+		// Same blob references: keep the local chip keys and filenames.
+		if !blobListEqual(c.PendingFilesSig.Peek(), files) {
+			c.PendingFilesSig.Set(append([]message.Blob{}, files...))
+		}
+		return
+	}
+	items := make([]PendingAttachment, 0, len(files))
+	used := map[string]bool{}
+	for i, b := range files {
+		it := PendingAttachment{
+			Key:    fmt.Sprintf("blob-%s-%d", b.ID, i),
+			Name:   attachmentInfo{MediaType: b.MediaType, Size: b.Size}.label(),
+			Blob:   b,
+			Status: AttachmentSaved,
+		}
+		for _, old := range cur {
+			if !used[old.Key] && old.Status == AttachmentSaved && old.Blob == b {
+				if old.Name != "" {
+					it.Name = old.Name
+				}
+				it.Key = old.Key
+				break
+			}
+		}
+		used[it.Key] = true
+		items = append(items, it)
+	}
+	c.AttachmentsSig.Set(items)
+	if blobListEqual(c.PendingFilesSig.Peek(), files) {
+		return
+	}
+	c.PendingFilesSig.Set(append([]message.Blob{}, files...))
+}
+
+// publishAttachmentsOnUI replaces the composer attachment list and derives the
+// saved blob references (ordered) that SubmitDraft sends and SaveDraft persists.
+func (c *SessionController) publishAttachmentsOnUI(items []PendingAttachment) {
+	blobs := make([]message.Blob, 0, len(items))
+	for _, it := range items {
+		if it.Status == AttachmentSaved && it.Blob.ID != "" {
+			blobs = append(blobs, it.Blob)
+		}
+	}
+	c.AttachmentsSig.Set(items)
+	if !blobListEqual(c.PendingFilesSig.Peek(), blobs) {
+		c.PendingFilesSig.Set(blobs)
+	}
+}
+
+// clearAttemptBlocksOnUI removes every live stream block for one Run attempt
+// (reasoning and text) and advances their version fences so late fragments
+// from the same attempt cannot resurrect cleared text.
+func (c *SessionController) clearAttemptBlocksOnUI(run message.RunID, turn, attempt, version uint64) bool {
+	changed := false
+	for k, sp := range c.blocks {
+		if sp.Run == run && sp.Turn == turn && sp.Attempt == attempt {
+			delete(c.blocks, k)
+			if version > c.blockVer[k] {
+				c.blockVer[k] = version
+			}
+			changed = true
+		}
+	}
+	return changed
+}
+
+// runActivity is one status-line phase of an active Run.
+type runActivity struct {
+	Text string
+	Warn bool
+}
+
+// markRunStartOnUI resets activity tracking when a new Run begins; a snapshot or
+// resync for the Run already being tracked keeps its timings.
+func (c *SessionController) markRunStartOnUI(run message.RunID) {
+	if run != "" && run == c.clockRun {
+		return
+	}
+	c.clockRun = run
+	c.runStartedAt = time.Now()
+	c.lastActivityAt = time.Time{}
+}
+
+// markActivityOnUI records that model output or a tool event just arrived.
+func (c *SessionController) markActivityOnUI() {
+	if c.runStartedAt.IsZero() {
+		return
+	}
+	c.lastActivityAt = time.Now()
+}
+
+// syncRunClockOnUI runs the 1s tick while a Run is active and tears the clock
+// down (clearing activity state) once the session is idle.
+func (c *SessionController) syncRunClockOnUI(state session.RunState) {
+	switch state {
+	case session.StateRunning, session.StateWaiting, session.StateStopping:
+		c.startRunClockOnUI()
+	default:
+		c.stopRunClockOnUI()
+		c.clockRun = ""
+		c.runStartedAt = time.Time{}
+		c.lastActivityAt = time.Time{}
+	}
+}
+
+func (c *SessionController) startRunClockOnUI() {
+	if c.clockRunning {
+		return
+	}
+	c.clockRunning = true
+	go c.runClockWorker(c.clockGen.Add(1))
+}
+
+func (c *SessionController) stopRunClockOnUI() {
+	c.clockGen.Add(1)
+	c.clockRunning = false
+}
+
+// runClockWorker posts one tick per second to the UI thread. A bumped clockGen
+// retires the worker on its next tick without touching state a newer worker owns.
+func (c *SessionController) runClockWorker(gen uint64) {
+	ticker := time.NewTicker(time.Second)
+	defer ticker.Stop()
+	for range ticker.C {
+		if c.clockGen.Load() != gen {
+			return
+		}
+		if !c.d.Post(func() {
+			if c.closedOnUI || c.clockGen.Load() != gen {
+				return
+			}
+			c.RunClockSig.Set(c.RunClockSig.Peek() + 1)
+		}) {
+			return
+		}
+	}
+}
+
+// runActivityOnUI describes what the active Run is doing from UI-observed
+// timings: waiting for the first event, executing a tool, receiving, or silent.
+func (c *SessionController) runActivityOnUI() runActivity {
+	if c.runStartedAt.IsZero() {
+		return runActivity{Text: "正在生成…"}
+	}
+	now := time.Now()
+	elapsed := formatElapsed(now.Sub(c.runStartedAt))
+	if c.lastActivityAt.IsZero() {
+		return runActivity{Text: "正在等待模型响应 · " + elapsed}
+	}
+	for _, card := range c.cards {
+		if card.Status == "running" || card.Status == "pending" {
+			return runActivity{Text: "正在执行工具 · " + elapsed}
+		}
+	}
+	silence := now.Sub(c.lastActivityAt)
+	switch {
+	case silence >= 30*time.Second:
+		return runActivity{Text: "已 " + formatElapsed(silence) + " 无新数据 · 共 " + elapsed, Warn: true}
+	case silence >= 20*time.Second:
+		return runActivity{Text: "已 " + formatElapsed(silence) + " 无新数据 · 共 " + elapsed}
+	default:
+		return runActivity{Text: "正在生成… · " + elapsed}
+	}
+}
+
+// retainedReasoningCap bounds in-memory reasoning kept for finished turns.
+const retainedReasoningCap = 256
+
+// attemptReasoningOnUI concatenates one attempt's live reasoning blocks in
+// transcript order; empty when the attempt produced none.
+func (c *SessionController) attemptReasoningOnUI(run message.RunID, turn, attempt uint64) string {
+	var parts []string
+	for _, sp := range orderedStreams(c.blocks) {
+		if sp.Run != run || sp.Turn != turn || sp.Attempt != attempt || streamKind(sp.Kind) != "reasoning" {
+			continue
+		}
+		if s := strings.TrimSpace(sp.Text); s != "" {
+			parts = append(parts, s)
+		}
+	}
+	return strings.Join(parts, "\n\n")
+}
+
+// retainReasoningOnUI keeps finished reasoning attached to its assistant entry.
+// The kernel never hands reasoning text back to the UI after finalization
+// (Final and HistoryPage strip Opaque; reasoning deltas are display-only), so
+// without this the thinking the user just watched vanishes from the transcript.
+func (c *SessionController) retainReasoningOnUI(entry message.EntryID, text string) {
+	if entry == "" || strings.TrimSpace(text) == "" {
+		return
+	}
+	cur := c.ReasoningSig.Peek()
+	if cur[entry] == text {
+		return
+	}
+	next := make(map[message.EntryID]string, len(cur)+1)
+	for k, v := range cur {
+		next[k] = v
+	}
+	next[entry] = text
+	order := make([]message.EntryID, 0, len(c.reasoningOrder)+1)
+	for _, id := range c.reasoningOrder {
+		if id != entry {
+			order = append(order, id)
+		}
+	}
+	order = append(order, entry)
+	for len(order) > retainedReasoningCap {
+		delete(next, order[0])
+		order = order[1:]
+	}
+	c.reasoningOrder = order
+	c.ReasoningSig.Set(next)
+}
+
+func (c *SessionController) clearAllBlocksOnUI(version uint64) bool {
+	if len(c.blocks) == 0 {
+		return false
+	}
+	for k := range c.blocks {
+		delete(c.blocks, k)
+		if version > c.blockVer[k] {
+			c.blockVer[k] = version
+		}
+	}
+	return true
 }
 
 func (c *SessionController) applyPageOnUI(page session.Page) {
@@ -324,7 +677,17 @@ func (c *SessionController) applyHistoryItemsOnUI(entries []session.HistoryItem,
 	if pv.PathEpoch != 0 && (pv.PathEpoch != c.snap.View.PathEpoch || pv.Generation != c.snap.View.Generation) {
 		return // never mix history pages from a different path epoch into current view
 	}
-	c.HistSig.Set(selectBranchItems(entries, c.snap.View.Leaf))
+	// Select against the page's own leaf: the snapshot may already be newer than
+	// this page. A page that does not contain its leaf (stale or truncated) falls
+	// back to the page's OnPath flags instead of emptying the transcript.
+	leaf := pv.Leaf
+	if leaf == "" {
+		leaf = c.snap.View.Leaf
+	}
+	if leaf != "" && !historyHasEntry(entries, leaf) {
+		leaf = ""
+	}
+	c.HistSig.Set(selectBranchItems(entries, leaf))
 	// Preserve live ToolEvent toolOut entries that haven't landed in HistoryPage yet.
 	liveOut := cloneResultMap(c.toolOut)
 	liveNames := cloneStrMap(c.toolNames)
@@ -332,29 +695,34 @@ func (c *SessionController) applyHistoryItemsOnUI(entries []session.HistoryItem,
 	liveOrder := append([]string(nil), c.cardOrder...)
 	c.rebuildCardsFromHistoryOnUI()
 	for k, v := range liveOut {
-		if _, exists := c.toolOut[k]; !exists || liveCards[k].Status == "ok" || liveCards[k].Status == "error" || liveCards[k].Status == "unknown" {
-			if _, inRebuild := c.toolOut[k]; !inRebuild {
-				c.toolOut[k] = v
-			}
+		if _, inRebuild := c.toolOut[k]; !inRebuild {
+			c.toolOut[k] = v
 		}
 	}
-	// Re-apply non-terminal live card statuses where history still pending.
-	for k, lc := range liveCards {
-		if cur, ok := c.cards[k]; ok {
-			if cur.Status == "running" && lc.Status != "running" {
-				cur.Status = lc.Status
-				c.cards[k] = cur
-			}
+	// Merge live cards back over the rebuilt history projection: advance a
+	// still-running history card to the live status, and restore live cards
+	// whose call has not reached the history page yet instead of dropping them.
+	for _, k := range liveOrder {
+		lc, ok := liveCards[k]
+		if !ok {
+			continue
 		}
+		if cur, exists := c.cards[k]; exists {
+			if cur.Status == "running" || cur.Status == "pending" || cur.Status == "" {
+				if lc.Status != "" && lc.Status != "running" && lc.Status != "pending" {
+					cur.Status = lc.Status
+					c.cards[k] = cur
+				}
+			}
+			continue
+		}
+		lc.Key = k
+		c.cards[k] = lc
+		c.cardOrder = append(c.cardOrder, k)
 	}
 	for k, v := range liveNames {
 		if c.toolNames[k] == "" {
 			c.toolNames[k] = v
-		}
-	}
-	for _, k := range liveOrder {
-		if _, ok := c.cards[k]; ok {
-			// upsertCard keeps order below
 		}
 	}
 	c.CardsSig.Set(c.orderedCardsOnUI())
@@ -369,7 +737,10 @@ func (c *SessionController) refreshHistoryOnUI() {
 func (c *SessionController) historyWorker(gen uint64) {
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
-	pg, err := c.obs.HistoryPage(ctx, "", 300)
+	pg, err := c.obs.HistoryPage(ctx, "", historyPageLimit)
+	if err == nil {
+		pg, err = c.loadHistoryPages(ctx, pg)
+	}
 	if err != nil {
 		return
 	}
@@ -379,6 +750,87 @@ func (c *SessionController) historyWorker(gen uint64) {
 		}
 		c.applyHistoryItemsOnUI(pg.Entries, pg.View)
 	})
+}
+
+// enqueueHistoryEntryOnUI fetches one appended entry by ID and projects it in
+// event order; a full page walk per history event would re-truncate long
+// sessions and cost O(history) on every tool result.
+func (c *SessionController) enqueueHistoryEntryOnUI(id message.EntryID) {
+	if c.closedOnUI || id == "" {
+		return
+	}
+	c.histFetchMu.Lock()
+	if n := len(c.histFetchQueue); n > 0 && c.histFetchQueue[n-1] == id {
+		c.histFetchMu.Unlock()
+		return // commit + durable notifications repeat the same entry
+	}
+	c.histFetchQueue = append(c.histFetchQueue, id)
+	start := !c.histFetchBusy
+	gen, fetchGen := c.gen, c.histFetchGen
+	if start {
+		c.histFetchBusy = true
+	}
+	c.histFetchMu.Unlock()
+	if start {
+		go c.historyEntryWorker(gen, fetchGen)
+	}
+}
+
+// resetHistoryFetchQueue drops pending entry fetches and retires the running
+// worker; the baseline reload projects the whole prefix anyway.
+func (c *SessionController) resetHistoryFetchQueue() {
+	c.histFetchMu.Lock()
+	c.histFetchGen++
+	c.histFetchQueue = nil
+	c.histFetchBusy = false
+	c.histFetchMu.Unlock()
+}
+
+// historyEntryWorker drains the queue in event order. gen guards the UI-thread
+// projection (resync bumps it); fetchGen retires this worker when the queue is
+// reset so a stale worker can never consume entries queued for the new baseline.
+func (c *SessionController) historyEntryWorker(gen, fetchGen uint64) {
+	for {
+		c.histFetchMu.Lock()
+		if c.histFetchGen != fetchGen {
+			c.histFetchMu.Unlock()
+			return
+		}
+		if len(c.histFetchQueue) == 0 {
+			c.histFetchBusy = false
+			c.histFetchMu.Unlock()
+			return
+		}
+		id := c.histFetchQueue[0]
+		c.histFetchQueue = c.histFetchQueue[1:]
+		c.histFetchMu.Unlock()
+
+		ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+		snap, err := c.obs.Snapshot(ctx)
+		var item *session.HistoryItem
+		if err == nil {
+			it, eErr := c.obs.HistoryEntry(ctx, snap.View, id)
+			if eErr == nil {
+				item = &it
+			} else {
+				err = eErr
+			}
+		}
+		cancel()
+		if !c.d.Post(func() {
+			if c.closedOnUI || gen != c.gen {
+				return
+			}
+			if err != nil || item == nil {
+				// Never drop an entry silently: reconcile the whole prefix.
+				c.refreshHistoryOnUI()
+				return
+			}
+			c.upsertHistoryItemOnUI(*item)
+		}) {
+			return
+		}
+	}
 }
 
 func (c *SessionController) syncSideChannelsOnUI(snap session.Snapshot) {
@@ -487,8 +939,24 @@ func (c *SessionController) publishJobsOnUI() {
 	c.JobsSig.Set(out)
 }
 
-func streamKey(r message.RunID, turn, attempt uint64, block int) string {
-	return fmt.Sprintf("%s/%d/%d/%d", r, turn, attempt, block)
+func streamKind(kind string) string {
+	if kind == "" {
+		return "text"
+	}
+	return kind
+}
+
+func streamKindRank(kind string) int {
+	if streamKind(kind) == "reasoning" {
+		return 0
+	}
+	return 1
+}
+
+// streamKey separates blocks by kind because OpenAI-style providers reuse block
+// 0 for both reasoning and answer text.
+func streamKey(r message.RunID, turn, attempt uint64, block int, kind string) string {
+	return fmt.Sprintf("%s/%d/%d/%d/%s", r, turn, attempt, block, streamKind(kind))
 }
 
 func orderedStreams(m map[string]session.StreamPreview) []session.StreamPreview {
@@ -496,6 +964,23 @@ func orderedStreams(m map[string]session.StreamPreview) []session.StreamPreview 
 	for _, sp := range m {
 		out = append(out, sp)
 	}
+	// Map iteration order is randomized; transcript order must be stable.
+	sort.SliceStable(out, func(i, j int) bool {
+		a, b := out[i], out[j]
+		if a.Run != b.Run {
+			return a.Run < b.Run
+		}
+		if a.Turn != b.Turn {
+			return a.Turn < b.Turn
+		}
+		if a.Attempt != b.Attempt {
+			return a.Attempt < b.Attempt
+		}
+		if a.Block != b.Block {
+			return a.Block < b.Block
+		}
+		return streamKindRank(a.Kind) < streamKindRank(b.Kind)
+	})
 	return out
 }
 
@@ -551,23 +1036,39 @@ func (c *SessionController) applyOneEventOnUI(ev session.Event) {
 		if !ok {
 			return
 		}
-		k := streamKey(ev.Stamp.Run, ev.Stamp.Turn, ev.Stamp.Attempt, me.Block)
+		if me.Kind == "reset" {
+			// Retry attempt starts with r.text reset in the kernel; drop the
+			// accumulated live blocks instead of concatenating attempts.
+			k := streamKey(ev.Stamp.Run, ev.Stamp.Turn, ev.Stamp.Attempt, me.Block, "reset")
+			if prev, exists := c.blockVer[k]; exists && me.Version < prev {
+				return
+			}
+			c.blockVer[k] = me.Version
+			if c.clearAttemptBlocksOnUI(ev.Stamp.Run, ev.Stamp.Turn, ev.Stamp.Attempt, me.Version) {
+				c.StreamsSig.Set(orderedStreams(c.blocks))
+			}
+			return
+		}
+		kind := streamKind(me.Kind)
+		k := streamKey(ev.Stamp.Run, ev.Stamp.Turn, ev.Stamp.Attempt, me.Block, kind)
 		if prev, exists := c.blockVer[k]; exists && me.Version < prev {
 			return // K38: stale late block version ignored
 		}
 		c.blockVer[k] = me.Version
 		if me.Final != nil {
-			delete(c.blocks, k)
+			c.retainReasoningOnUI(me.Entry, c.attemptReasoningOnUI(ev.Stamp.Run, ev.Stamp.Turn, ev.Stamp.Attempt))
+			// The finalized assistant message owns the whole attempt: remove
+			// every live block (including reasoning) before projecting history.
+			c.clearAttemptBlocksOnUI(ev.Stamp.Run, ev.Stamp.Turn, ev.Stamp.Attempt, me.Version)
 			c.mergeFinalMessageOnUI(me.Entry, me.Final)
 			c.StreamsSig.Set(orderedStreams(c.blocks))
 		} else {
 			sp := c.blocks[k]
 			sp.Version = me.Version
 			sp.Run, sp.Turn, sp.Attempt, sp.Block = ev.Stamp.Run, ev.Stamp.Turn, ev.Stamp.Attempt, me.Block
-			if me.Kind != "" {
-				sp.Kind = me.Kind
-			}
+			sp.Kind = kind
 			sp.Text += me.Fragment
+			c.markActivityOnUI()
 			c.blocks[k] = sp
 			c.StreamsSig.Set(orderedStreams(c.blocks))
 		}
@@ -576,6 +1077,7 @@ func (c *SessionController) applyOneEventOnUI(ev session.Event) {
 		if !ok {
 			return
 		}
+		c.markActivityOnUI()
 		card := te.Card
 		if card.Status == "" || card.Status == "pending" {
 			if cur, exists := c.cards[card.Key]; exists && cur.Status != "pending" {
@@ -585,8 +1087,12 @@ func (c *SessionController) applyOneEventOnUI(ev session.Event) {
 			}
 		}
 		c.upsertCardOnUI(card)
-		if card.Preview != "" {
+		if te.Result == nil && card.Preview != "" && c.toolNames[card.Key] != card.Preview {
+			// A running card's Preview is the tool name; once a result lands the
+			// kernel replaces Preview with the output text, which must never be
+			// shown as the tool name.
 			c.toolNames[card.Key] = card.Preview
+			c.ToolNamesSig.Set(cloneStrMap(c.toolNames))
 		}
 		if te.Result != nil {
 			key := card.Key
@@ -611,6 +1117,10 @@ func (c *SessionController) applyOneEventOnUI(ev session.Event) {
 		}
 		prevRun := c.snap.Stamp.Run
 		c.snap.State = re.State
+		c.syncRunClockOnUI(re.State)
+		if re.State == session.StateRunning {
+			c.markRunStartOnUI(ev.Stamp.Run)
+		}
 		if re.State != session.StateIdle {
 			// EventRun proves no admission is pending anymore; drop the stale
 			// snapshot field until the async snapshot refresh confirms it.
@@ -628,6 +1138,18 @@ func (c *SessionController) applyOneEventOnUI(ev session.Event) {
 		if re.State == session.StateRunning && ev.Stamp.Run != "" && ev.Stamp.Run != prevRun {
 			// New Run started: old failed previews are not shown on new Run.
 			c.FailedSig.Set([]session.StreamPreview{})
+		}
+		if re.State != session.StateRunning {
+			if c.NoticeSig.Peek() == "正在停止…" {
+				c.NoticeSig.Set("")
+			}
+			if c.clearAllBlocksOnUI(ev.Stamp.At.Seq) {
+				c.StreamsSig.Set(orderedStreams(c.blocks))
+			}
+		} else if ev.Stamp.Run != prevRun {
+			if c.clearAllBlocksOnUI(ev.Stamp.At.Seq) {
+				c.StreamsSig.Set(orderedStreams(c.blocks))
+			}
 		}
 		c.snap.Stamp = ev.Stamp
 		c.SnapSig.Set(c.snap)
@@ -665,7 +1187,11 @@ func (c *SessionController) applyOneEventOnUI(ev session.Event) {
 		c.publishJobsOnUI()
 	case session.EventHistory:
 		c.refreshSnapshotOnUI()
-		c.refreshHistoryOnUI()
+		if he, ok := ev.Payload.(session.HistoryEvent); ok && he.EntryID != "" {
+			c.enqueueHistoryEntryOnUI(he.EntryID)
+		} else {
+			c.refreshHistoryOnUI()
+		}
 	case session.EventInbox, session.EventConfig, session.EventInput, session.EventSettled:
 		c.refreshSnapshotOnUI()
 	case session.EventView:
@@ -746,22 +1272,32 @@ func (c *SessionController) applySnapshotOverlayOnUI(snap session.Snapshot) {
 		return // stale snapshot older than applied cursor
 	}
 	c.snap = snap
+	c.syncRunClockOnUI(snap.State)
+	if snap.State == session.StateRunning {
+		c.markRunStartOnUI(snap.Stamp.Run)
+	}
 	if snap.Stamp.At.Seq > c.cursor.Seq {
 		c.cursor = snap.Stamp.At
 	}
-	if !c.draftEditing {
-		c.DraftSig.Set(snap.Draft.Text)
-	}
-	c.draftRev = snap.Draft.Revision
-	for _, sp := range snap.Streams {
-		k := streamKey(sp.Run, sp.Turn, sp.Attempt, sp.Block)
-		cur, exists := c.blocks[k]
-		if !exists || sp.Version >= cur.Version {
-			c.blocks[k] = sp
+	c.syncDraftFromSnapshotOnUI(snap.Draft)
+	if snap.State == session.StateRunning {
+		// Drop live blocks from a stale Run; current-run blocks are merged by
+		// key/version because the snapshot may not yet include every block.
+		for k, sp := range c.blocks {
+			if snap.Stamp.Run != "" && sp.Run != snap.Stamp.Run {
+				delete(c.blocks, k)
+			}
 		}
-	}
-	if snap.State != session.StateRunning && len(snap.Streams) == 0 {
-		c.blocks = map[string]session.StreamPreview{}
+		for _, sp := range snap.Streams {
+			sp.Kind = streamKind(sp.Kind)
+			k := streamKey(sp.Run, sp.Turn, sp.Attempt, sp.Block, sp.Kind)
+			cur, exists := c.blocks[k]
+			if !exists || sp.Version >= cur.Version {
+				c.blocks[k] = sp
+			}
+		}
+	} else {
+		c.clearAllBlocksOnUI(snap.Stamp.At.Seq)
 	}
 	c.SnapSig.Set(snap)
 	c.StreamsSig.Set(orderedStreams(c.blocks))
@@ -817,6 +1353,7 @@ func (c *SessionController) finishReferenceOnUI(item *session.HistoryItem, snap 
 }
 
 func (c *SessionController) upsertHistoryItemOnUI(it session.HistoryItem) {
+	c.projectHistoryItemCardsOnUI(it)
 	cur := append([]session.HistoryItem(nil), c.HistSig.Peek()...)
 	for i := range cur {
 		if cur[i].ID == it.ID {
@@ -825,9 +1362,125 @@ func (c *SessionController) upsertHistoryItemOnUI(it session.HistoryItem) {
 			return
 		}
 	}
-	if it.OnPath {
-		c.HistSig.Set(append(cur, it))
+	if !c.projectsHistoryItemOnUI(it, cur) {
+		return
 	}
+	c.HistSig.Set(insertHistoryItem(cur, it))
+}
+
+// projectHistoryItemCardsOnUI folds one entry's tool parts into the card
+// projection. Incremental entries must keep tool names, outputs and statuses
+// authoritative without waiting for a full page rebuild.
+func (c *SessionController) projectHistoryItemCardsOnUI(it session.HistoryItem) {
+	if it.Message == nil {
+		return
+	}
+	changed := false
+	for _, part := range it.Message.Parts {
+		switch p := part.(type) {
+		case message.Call:
+			key := string(p.ID)
+			if _, ok := c.cards[key]; !ok {
+				c.cardOrder = append(c.cardOrder, key)
+				c.cards[key] = session.Card{Key: key, Kind: "tool", Status: "running", Preview: p.Name}
+				changed = true
+			}
+			if c.toolNames[key] != p.Name {
+				c.toolNames[key] = p.Name
+				changed = true
+			}
+		case message.Result:
+			key := string(p.For)
+			c.toolOut[key] = p
+			card, ok := c.cards[key]
+			if !ok {
+				c.cardOrder = append(c.cardOrder, key)
+				card = session.Card{Key: key, Kind: "tool"}
+			}
+			if card.Status != string(p.Status) {
+				card.Status = string(p.Status)
+				c.cards[key] = card
+			}
+			changed = true
+		}
+	}
+	if !changed {
+		return
+	}
+	c.CardsSig.Set(c.orderedCardsOnUI())
+	c.ToolOutSig.Set(cloneResultMap(c.toolOut))
+	c.ToolNamesSig.Set(cloneStrMap(c.toolNames))
+}
+
+// insertHistoryItem places an entry after its parent's subtree so entries that
+// arrive out of order (async per-entry fetches racing synchronous final-message
+// appends) still project in kernel order. Entries whose parent has not arrived
+// append at the tail; roots go first.
+func insertHistoryItem(cur []session.HistoryItem, it session.HistoryItem) []session.HistoryItem {
+	idx := historyInsertIndex(cur, it)
+	cur = append(cur, session.HistoryItem{})
+	copy(cur[idx+1:], cur[idx:])
+	cur[idx] = it
+	return cur
+}
+
+func historyInsertIndex(cur []session.HistoryItem, it session.HistoryItem) int {
+	if it.ParentID == "" {
+		return 0
+	}
+	parentIdx := -1
+	parents := make(map[message.EntryID]message.EntryID, len(cur))
+	for i := range cur {
+		parents[cur[i].ID] = cur[i].ParentID
+		if cur[i].ID == it.ParentID {
+			parentIdx = i
+		}
+	}
+	if parentIdx < 0 {
+		return len(cur)
+	}
+	idx := parentIdx + 1
+	for i := parentIdx + 1; i < len(cur); i++ {
+		for p := cur[i].ParentID; p != ""; {
+			if p == it.ParentID {
+				idx = i + 1
+				break
+			}
+			next, ok := parents[p]
+			if !ok {
+				break
+			}
+			p = next
+		}
+	}
+	return idx
+}
+
+func historyHasEntry(entries []session.HistoryItem, id message.EntryID) bool {
+	for _, it := range entries {
+		if it.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// projectsHistoryItemOnUI mirrors selectBranchItems for a single appended item:
+// on-path entries always project, non-advancing notes only when attached to an
+// entry already in the transcript (the current branch), never off-branch tips.
+func (c *SessionController) projectsHistoryItemOnUI(it session.HistoryItem, cur []session.HistoryItem) bool {
+	if it.OnPath {
+		return true
+	}
+	if it.Advance || it.ID == "" {
+		return false
+	}
+	for _, have := range cur {
+		if have.ID == it.ParentID {
+			return true
+		}
+	}
+	return false
 }
 
 // CloseOnUI stops observation, releases slots and cancels timers on UI thread.
@@ -836,6 +1489,12 @@ func (c *SessionController) CloseOnUI() {
 		return
 	}
 	c.closedOnUI = true
+	c.submitAfterAttachments = false
+	for _, it := range c.AttachmentsSig.Peek() {
+		cleanupClipboardTempAttachment(it.Path)
+	}
+	c.stopRunClockOnUI()
+	c.resetHistoryFetchQueue()
 	if c.draftTimer != nil {
 		c.draftTimer.Stop()
 	}
@@ -846,6 +1505,14 @@ func (c *SessionController) CloseOnUI() {
 	if c.curSub != nil {
 		_ = c.curSub.Close()
 	}
+	c.previewSeq++
+	c.closePreviewStreamOnUI()
+	if c.PreviewOpenSig.Peek() {
+		c.PreviewOpenSig.Set(false)
+	}
+	c.PreviewLoadingSig.Set(false)
+	c.PreviewImgSig.Set(nil)
+	c.PreviewErrSig.Set("")
 	c.d.Release()
 }
 
@@ -862,33 +1529,53 @@ func newPromptID() message.PromptID {
 
 // OnDraftEdited records local edit on UI thread and schedules debounced SaveDraft.
 func (c *SessionController) OnDraftEdited(text string) {
+	if text == c.syncedDraft && blobListEqual(c.PendingFilesSig.Peek(), c.syncedFiles) {
+		// Snapshot baseline/overlay, submit clear and tree decisions write the
+		// authoritative draft through DraftSig; those programmatic syncs must
+		// not be echoed back as a new SaveDraft or mark the draft dirty.
+		if c.draftTimer != nil {
+			c.draftTimer.Stop()
+			c.draftTimer = nil
+		}
+		c.draftEditing = false
+		if c.DraftSig.Peek() != text {
+			c.DraftSig.Set(text)
+		}
+		return
+	}
 	c.draftEditing = true
 	if c.DraftSig.Peek() != text {
 		c.DraftSig.Set(text)
 	}
+	c.scheduleDraftSaveOnUI()
+}
+
+func (c *SessionController) scheduleDraftSaveOnUI() {
 	if c.draftTimer != nil {
 		c.draftTimer.Stop()
 	}
 	c.draftTimer = time.AfterFunc(400*time.Millisecond, func() {
 		// Timer goroutine only posts to target engine UI thread (no Signal writes here).
-		_ = c.d.Post(func() { c.flushDraftOnUI(text) })
+		_ = c.d.Post(func() { c.flushDraftOnUI() })
 	})
 }
 
-func (c *SessionController) flushDraftOnUI(text string) {
+func (c *SessionController) flushDraftOnUI() {
 	if c.closedOnUI {
 		return
 	}
-	go c.saveDraftWorker(message.DraftState{Text: text, Revision: c.draftRev}, text)
+	text := c.DraftSig.Peek()
+	files := append([]message.Blob(nil), c.PendingFilesSig.Peek()...)
+	go c.saveDraftWorker(message.DraftState{Text: text, Files: files, Revision: c.draftRev}, text, files)
 }
 
-func (c *SessionController) saveDraftWorker(d message.DraftState, orig string) {
+func (c *SessionController) saveDraftWorker(d message.DraftState, origText string, origFiles []message.Blob) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	rev, err := c.sess.Inbox().SaveDraft(ctx, d)
 	if err != nil && (errors.Is(err, session.ErrBusy) || errors.Is(err, session.ErrConflict)) {
 		// Concurrent submit cleared draft or another writer advanced revision.
-		// Refresh authoritative draft revision and re-save only if local edit is still unsaved & non-empty.
+		// Refresh authoritative draft revision and re-save only if local content still differs.
 		snap, sErr := c.obs.Snapshot(ctx)
 		if sErr == nil {
 			c.postUI(func() {
@@ -896,9 +1583,16 @@ func (c *SessionController) saveDraftWorker(d message.DraftState, orig string) {
 					return
 				}
 				c.draftRev = snap.Draft.Revision
-				cur := c.DraftSig.Peek()
-				if c.draftEditing && strings.TrimSpace(cur) != "" && cur != snap.Draft.Text {
-					go c.saveDraftWorker(message.DraftState{Text: cur, Revision: c.draftRev}, cur)
+				c.syncedDraft = snap.Draft.Text
+				c.syncedFiles = append([]message.Blob(nil), snap.Draft.Files...)
+				curText := c.DraftSig.Peek()
+				curFiles := c.PendingFilesSig.Peek()
+				if curText == snap.Draft.Text && blobListEqual(curFiles, snap.Draft.Files) {
+					c.draftEditing = false
+					return
+				}
+				if c.draftEditing {
+					go c.saveDraftWorker(message.DraftState{Text: curText, Files: append([]message.Blob(nil), curFiles...), Revision: c.draftRev}, curText, curFiles)
 				}
 			})
 			return
@@ -911,8 +1605,10 @@ func (c *SessionController) saveDraftWorker(d message.DraftState, orig string) {
 			c.ActionErrSig.Set("保存草稿失败：" + safeErrText(err))
 			return
 		}
-		if c.draftEditing && c.DraftSig.Peek() == orig {
+		if c.draftEditing && c.DraftSig.Peek() == origText && blobListEqual(c.PendingFilesSig.Peek(), origFiles) {
 			c.draftEditing = false
+			c.syncedDraft = origText
+			c.syncedFiles = append([]message.Blob(nil), origFiles...)
 			c.draftRev = rev
 		}
 	})
@@ -920,35 +1616,48 @@ func (c *SessionController) saveDraftWorker(d message.DraftState, orig string) {
 
 // SubmitDraft submits Prompt (idle) or Steer (running) with DraftRevision.
 func (c *SessionController) SubmitDraft(continueRun bool) {
-	text := strings.TrimSpace(c.DraftSig.Peek())
-	if text == "" && !continueRun {
+	if c.SubmitInFlightSig.Peek() || c.CancellingAdmissionSig.Peek() {
+		return
+	}
+	rawDraft := c.DraftSig.Peek()
+	text := strings.TrimSpace(rawDraft)
+	if text == "" && !continueRun && len(c.PendingFilesSig.Peek()) == 0 {
 		return
 	}
 	if c.snap.Compacting {
 		c.ActionErrSig.Set("正在压缩，请等待完成后再发送")
 		return
 	}
+	if c.snap.State == session.StateStopping {
+		c.ActionErrSig.Set("正在停止，暂不可提交")
+		return
+	}
+	if c.attachmentsBlockSubmitOnUI() {
+		c.ActionErrSig.Set("附件仍在保存或保存失败，请重试或移除后再发送")
+		return
+	}
+	c.SubmitInFlightSig.Set(true)
 	if continueRun {
 		// Kernel requires Continue inputs to carry no Text/Files/DraftRevision/Origin/Target.
 		in := session.Input{ID: newPromptID(), Route: session.Prompt, Continue: true}
 		c.NoticeSig.Set("正在提交…")
-		go c.submitWorker(in, false)
+		go c.submitWorker(in, false, "")
 		return
 	}
 	in := session.Input{ID: newPromptID(), Route: session.Prompt, Text: text, Files: append([]message.Blob(nil), c.PendingFilesSig.Peek()...)}
 	dr := c.draftRev
 	in.DraftRevision = &dr
-	if c.snap.State == session.StateRunning || c.snap.State == session.StateStopping {
+	if c.snap.State == session.StateRunning || c.snap.State == session.StateWaiting {
 		in.Route = session.Steer
 		in.Target = c.snap.Stamp.Run
 	} else {
 		in.Route = session.Prompt
 	}
 	c.NoticeSig.Set("正在提交…")
-	go c.submitWorker(in, true)
+	go c.submitWorker(in, true, rawDraft)
 }
 
-func (c *SessionController) submitWorker(in session.Input, clearDraftOnAccept bool) {
+func (c *SessionController) submitWorker(in session.Input, clearDraftOnAccept bool, submittedDraft string) {
 	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
 	defer cancel()
 	rc, err := c.sess.Control().Submit(ctx, in)
@@ -961,6 +1670,7 @@ func (c *SessionController) submitWorker(in session.Input, clearDraftOnAccept bo
 			rc, err = lrc, nil
 		} else {
 			c.postUI(func() {
+				c.SubmitInFlightSig.Set(false)
 				c.NoticeSig.Set("")
 				c.ActionErrSig.Set("提交结果未确认，草稿已保留")
 				c.refreshSnapshotOnUI()
@@ -970,6 +1680,7 @@ func (c *SessionController) submitWorker(in session.Input, clearDraftOnAccept bo
 	}
 	if rc.Disposition == session.Rejected {
 		c.postUI(func() {
+			c.SubmitInFlightSig.Set(false)
 			c.NoticeSig.Set("")
 			c.ActionErrSig.Set("提交被拒绝：" + reasonOrErr(rc, nil))
 			c.refreshSnapshotOnUI()
@@ -977,18 +1688,44 @@ func (c *SessionController) submitWorker(in session.Input, clearDraftOnAccept bo
 		return
 	}
 	c.postUI(func() {
+		c.SubmitInFlightSig.Set(false)
 		c.NoticeSig.Set("")
 		c.ActionErrSig.Set("")
-		if clearDraftOnAccept && strings.TrimSpace(c.DraftSig.Peek()) == strings.TrimSpace(in.Text) {
+		if clearDraftOnAccept && c.DraftSig.Peek() == submittedDraft {
 			c.draftEditing = false
+			if c.draftTimer != nil {
+				c.draftTimer.Stop()
+				c.draftTimer = nil
+			}
+			c.syncedDraft = ""
+			// While DraftSig clears, the submitted files are still in
+			// PendingFilesSig; mirror them so the draft watcher recognizes the
+			// programmatic clear instead of scheduling a rebroadcast save.
+			c.syncedFiles = append([]message.Blob(nil), in.Files...)
 			c.DraftSig.Set("")
-			c.PendingFilesSig.Set([]message.Blob{})
+			c.syncedFiles = nil
+			if c.removeSubmittedAttachmentsOnUI(in.Files) {
+				// Images attached or still saving after this submission remain local edits.
+				c.markLocalDraftChangedOnUI()
+			}
 		}
 		if in.OriginInputID != "" {
 			go c.removeStagedWorker(in.OriginInputID)
 		}
 		c.refreshSnapshotOnUI()
 	})
+}
+
+func blobListEqual(a, b []message.Blob) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if a[i] != b[i] {
+			return false
+		}
+	}
+	return true
 }
 
 func (c *SessionController) removeStagedWorker(id message.InputID) {
@@ -1025,7 +1762,12 @@ func (c *SessionController) PrimaryButtonAction() {
 		go c.simpleOpWorker("停止失败：", func(ctx context.Context) error {
 			_, err := c.sess.Control().Abort(ctx, rid, session.Interrupt)
 			return err
-		}, func() { c.refreshSnapshotOnUI() })
+		}, func() {
+			if c.NoticeSig.Peek() == "正在停止…" {
+				c.NoticeSig.Set("")
+			}
+			c.refreshSnapshotOnUI()
+		})
 		return
 	case session.StateStopping:
 		return // disabled while stopping
@@ -1037,6 +1779,9 @@ func (c *SessionController) PrimaryButtonAction() {
 		go c.cancelAdmissionWorker(pid)
 		return
 	}
+	if c.SubmitInFlightSig.Peek() {
+		return // first submission still awaiting admission; never duplicate it
+	}
 	c.SubmitDraft(false)
 }
 
@@ -1046,6 +1791,9 @@ func (c *SessionController) cancelAdmissionWorker(pid message.PromptID) {
 	err := c.sess.Control().CancelAdmission(ctx, pid)
 	c.postUI(func() {
 		c.CancellingAdmissionSig.Set(false)
+		if c.NoticeSig.Peek() == "正在取消提交…" {
+			c.NoticeSig.Set("")
+		}
 		if err != nil {
 			c.ActionErrSig.Set("取消提交失败：" + safeErrText(err))
 		}
@@ -1109,7 +1857,10 @@ func (c *SessionController) resolveRestoreWorker(restoreID string, toStaged bool
 		}
 		if !toStaged {
 			c.draftEditing = false
+			c.syncedDraft = mergedText
+			c.syncedFiles = nil
 			c.DraftSig.Set(mergedText)
+			c.setPendingFilesOnUI(nil)
 		}
 		c.refreshSnapshotOnUI()
 	})
@@ -1130,7 +1881,7 @@ func (c *SessionController) RemoveStaged(input message.InputID) {
 func (c *SessionController) ResubmitStaged(st message.StagedInput, text string) {
 	route := session.Prompt
 	target := message.RunID("")
-	if c.snap.State == session.StateRunning {
+	if c.snap.State == session.StateRunning || c.snap.State == session.StateWaiting {
 		route = session.Steer
 		target = c.snap.Stamp.Run
 	}
@@ -1141,7 +1892,7 @@ func (c *SessionController) ResubmitStaged(st message.StagedInput, text string) 
 		Text:          text,
 		OriginInputID: st.InputID,
 	}
-	go c.submitWorker(in, false)
+	go c.submitWorker(in, false, "")
 }
 
 func (c *SessionController) Respond(requestID, decision string) {
@@ -1530,7 +2281,10 @@ func (c *SessionController) treeWorker(mode string, cut session.Cut, hasCut bool
 			}
 			c.ShowTreeSig.Set(false)
 			c.draftEditing = false
+			c.syncedDraft = d.Text
+			c.syncedFiles = append([]message.Blob(nil), d.Files...)
 			c.DraftSig.Set(d.Text)
+			c.setPendingFilesOnUI(d.Files)
 			c.requestResyncOnUI("navigate-done")
 		})
 	case "branch":

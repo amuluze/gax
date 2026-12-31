@@ -87,6 +87,9 @@ func TestCommandLocalHandlingIdempotencyAndRunning(t *testing.T) {
 	foundNote := false
 	for _, it := range pages {
 		if it.Type == "note" && strings.Contains(it.Summary, "LOCAL_STATUS_OK") {
+			if it.Command != "/status extra args" {
+				t.Fatalf("local command note echo = %q, want /status extra args", it.Command)
+			}
 			foundNote = true
 		}
 	}

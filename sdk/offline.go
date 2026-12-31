@@ -200,6 +200,14 @@ func New(ctx context.Context, o Options) (Runtime, error) {
 		if err != nil {
 			return nil, err
 		}
+		// Catalog-managed providers must route only through the validated
+		// binding. A borrowed instance whose descriptor mismatches the catalog
+		// must not be used as a fallback route.
+		for pid := range providerMap {
+			if cat.IsCatalogProvider(pid) {
+				delete(providerMap, pid)
+			}
+		}
 		r.modelsCat = cat
 		r.catalog = cat
 		metaPort = &catalogLockedMeta{MetaStore: metaPort, lock: cat.WithLock}

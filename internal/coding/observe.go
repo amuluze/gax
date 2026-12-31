@@ -63,8 +63,8 @@ func (c *coordinator) snapshot() session.Snapshot {
 	}
 	if r := c.active; r != nil {
 		snap.Active = slices.Clone(r.cards)
-		if r.text.Len() > 0 {
-			snap.Streams = []session.StreamPreview{c.preview(r)}
+		if ps := r.streamPreviews(); len(ps) > 0 {
+			snap.Streams = ps
 		}
 	}
 	if len(c.failed) != 0 {

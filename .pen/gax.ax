@@ -383,6 +383,10 @@
                                       {"id": "n-br-ic", "kind": "icon", "name": "git-branch", "size": 12, "fill": "$text-tertiary"},
                                       {"id": "n-br-t", "kind": "text", "text": "main", "fontSize": "$text-xs", "fontWeight": "400", "fontFamily": "$font-mono", "fill": "$text-tertiary"}
                                     ]},
+                                    {"id": "n-attach-image", "kind": "frame", "gap": "$space-6", "height": 30, "alignItems": "center", "children": [
+                                      {"id": "n-attach-image-ic", "kind": "icon", "name": "file-text", "size": 13, "fill": "$accent"},
+                                      {"id": "n-attach-image-t", "kind": "text", "text": "添加图片", "fontSize": "$text-xs", "fontWeight": "400", "fontFamily": "$font-ui", "fill": "$text-secondary"}
+                                    ]},
                                     {"id": "n-comp-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
                                     {"id": "n-send", "kind": "frame", "width": 30, "height": 30, "justifyContent": "center", "alignItems": "center", "fill": "$accent-soft", "cornerRadius": "$radius-pill", "children": [{"id": "n-send-ic", "kind": "icon", "name": "arrow-up", "size": 15, "fill": "$accent"}]}
                                   ]
@@ -638,6 +642,14 @@
                     ]},
                     {"id": "no-workspace-add-workspace", "kind": "frame", "gap": "$space-8", "padding": [0, "$space-10"], "height": 28, "alignItems": "center", "fill": "$accent", "cornerRadius": "$radius-item", "children": [
                       {"id": "no-workspace-add-workspace-label", "kind": "text", "text": "添加工作区", "fontSize": "$text-sm", "fontWeight": "500", "fontFamily": "$font-ui", "wrap": "nowrap", "fill": "$text-inverse"}
+                    ]},
+                    {"id": "no-workspace-deferred-attachments", "kind": "frame", "gap": "$space-6", "alignItems": "center", "children": [
+                      {"id": "no-workspace-deferred-attach-photo", "kind": "frame", "height": 26, "gap": "$space-6", "padding": [0, "$space-8"], "alignItems": "center", "fill": "$bg-input", "cornerRadius": "$radius-item", "children": [
+                        {"id": "no-workspace-deferred-attach-ic", "kind": "icon", "name": "file-text", "size": 13, "fill": "$text-secondary"},
+                        {"id": "no-workspace-deferred-attach-name", "kind": "text", "text": "photo.png", "fontSize": "$text-xs", "fontWeight": "400", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                        {"id": "no-workspace-deferred-attach-state", "kind": "text", "text": "待附加", "fontSize": "$text-2xs", "fontWeight": "400", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                        {"id": "no-workspace-deferred-attach-remove", "kind": "icon", "name": "x", "size": 11, "fill": "$text-tertiary"}
+                      ]}
                     ]}
                   ]
                 }
@@ -1405,8 +1417,19 @@
                         {"id": "r-stream", "kind": "text", "text": "重跑失败用例验证修复：", "fontSize": "$text-md", "fontWeight": "400", "fontFamily": "$font-ui", "lineHeight": {"unit": "multiplier", "value": 1.5}, "wrap": "width", "width": 840, "fill": "$text-primary"},
                         {"id": "r-hint", "kind": "frame", "gap": "$space-8", "alignItems": "center", "children": [
                           {"id": "r-hint-dot", "kind": "ellipse", "width": 8, "height": 8, "fill": "$accent"},
-                          {"id": "r-hint-t", "kind": "text", "text": "正在生成…", "fontSize": "$text-xs", "fontWeight": "400", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                          {"id": "r-hint-t", "kind": "text", "text": "正在生成… · 12s", "fontSize": "$text-xs", "fontWeight": "400", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
                           {"id": "r-current", "kind": "text", "text": "gpt-4.1", "fontSize": "$text-xs", "fontWeight": "400", "fontFamily": "$font-mono", "fill": "$text-secondary"}
+                        ]},
+                        {"id": "r-queued-row", "kind": "frame", "width": "fill_container", "justifyContent": "end", "children": [
+                          {"id": "r-queued-bubble", "kind": "frame", "layout": "vertical", "gap": "$space-6", "padding": ["$space-10", "$space-12"], "fill": "$bg-input", "cornerRadius": "$radius-surface", "children": [
+                            {"id": "r-queued-text", "kind": "text", "text": "修复完成后继续跑全量 go test。", "fontSize": "$text-md", "fontWeight": "400", "fontFamily": "$font-ui", "fill": "$text-secondary"},
+                            {"id": "r-queued-meta", "kind": "frame", "gap": "$space-8", "alignItems": "center", "children": [
+                              {"id": "r-queued-label", "kind": "text", "text": "待投递 · 顺序 1", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                              {"id": "r-queued-withdraw", "kind": "frame", "height": 24, "padding": [0, "$space-8"], "alignItems": "center", "fill": "$bg-card", "cornerRadius": "$radius-item", "children": [
+                                {"id": "r-queued-withdraw-label", "kind": "text", "text": "撤回", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-ui", "wrap": "nowrap", "fill": "$text-primary"}
+                              ]}
+                            ]}
+                          ]}
                         ]}
                       ]
                     }
@@ -1471,9 +1494,29 @@
                               {"id": "r-ctx-pct", "kind": "text", "text": "12%", "fontSize": "$text-2xs", "fontWeight": "500", "fontFamily": "$font-mono", "width": 28, "height": 14, "fill": "$text-tertiary"},
                               {"id": "r-ctx-bar", "kind": "frame", "width": "fill_container", "height": 2, "fill": "$bg-input", "cornerRadius": 1, "children": [{"id": "r-ctx-fill", "kind": "rect", "width": 93, "height": 2, "fill": "$accent", "cornerRadius": 1}]}
                             ]},
+                            {"id": "r-completion", "kind": "frame", "width": "fill_container", "padding": ["$space-1", "$space-1"], "fill": "$border-subtle", "cornerRadius": "$radius-item", "children": [
+                              {"id": "r-completion-list", "kind": "frame", "layout": "vertical", "gap": "$space-2", "padding": ["$space-4", "$space-4"], "width": "fill_container", "fill": "$bg-card", "cornerRadius": "$radius-item", "children": [
+                                {"id": "r-completion-row-1", "kind": "frame", "height": 26, "gap": "$space-8", "padding": [0, "$space-8"], "alignItems": "center", "fill": "$bg-input", "cornerRadius": "$radius-item", "children": [
+                                  {"id": "r-completion-row-1-label", "kind": "text", "text": "internal/canvas/render.go", "fontSize": "$text-sm", "fontWeight": "600", "fontFamily": "$font-mono", "fill": "$text-primary"},
+                                  {"id": "r-completion-row-1-detail", "kind": "text", "text": "工作区文件", "fontSize": "$text-xs", "fontWeight": "400", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
+                                ]},
+                                {"id": "r-completion-row-2", "kind": "frame", "height": 26, "gap": "$space-8", "padding": [0, "$space-8"], "alignItems": "center", "children": [
+                                  {"id": "r-completion-row-2-label", "kind": "text", "text": "internal/canvas/render_test.go", "fontSize": "$text-sm", "fontWeight": "600", "fontFamily": "$font-mono", "fill": "$text-secondary"},
+                                  {"id": "r-completion-row-2-detail", "kind": "text", "text": "工作区文件", "fontSize": "$text-xs", "fontWeight": "400", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
+                                ]}
+                              ]}
+                            ]},
+                            {"id": "r-composer-attachments", "kind": "frame", "gap": "$space-6", "alignItems": "center", "children": [
+                              {"id": "r-attach-chip-shot", "kind": "frame", "height": 26, "gap": "$space-6", "padding": [0, "$space-8"], "alignItems": "center", "fill": "$bg-input", "cornerRadius": "$radius-item", "children": [
+                                {"id": "r-attach-chip-shot-ic", "kind": "icon", "name": "file-text", "size": 13, "fill": "$text-secondary"},
+                                {"id": "r-attach-chip-shot-name", "kind": "text", "text": "screenshot.png", "fontSize": "$text-xs", "fontWeight": "400", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                                {"id": "r-attach-chip-shot-state", "kind": "text", "text": "已存入本地", "fontSize": "$text-2xs", "fontWeight": "400", "fontFamily": "$font-ui", "fill": "$diff-green"},
+                                {"id": "r-attach-chip-shot-remove", "kind": "icon", "name": "x", "size": 11, "fill": "$text-tertiary"}
+                              ]}
+                            ]},
                             {"id": "r-comp-ph", "kind": "frame", "gap": "$space-10", "width": "fill_container", "alignItems": "center", "children": [
                               {"id": "r-comp-ic", "kind": "icon", "name": "text-cursor-input", "size": 15, "fill": "$text-tertiary"},
-                              {"id": "r-comp-t", "kind": "text", "text": "再检查一下 Windows 下的路径兼容性。", "fontSize": "$text-md", "fontWeight": "400", "fontFamily": "$font-ui", "lineHeight": {"unit": "multiplier", "value": 1.4}, "wrap": "width", "width": 783, "fill": "$text-primary"}
+                              {"id": "r-comp-t", "kind": "text", "text": "再检查一下 Windows 路径兼容性 @render", "fontSize": "$text-md", "fontWeight": "400", "fontFamily": "$font-ui", "lineHeight": {"unit": "multiplier", "value": 1.4}, "wrap": "width", "width": 783, "fill": "$text-primary"}
                             ]},
                             {
                               "id": "r-comp-row",
@@ -2285,6 +2328,11 @@
                             {"id": "end-r-tool2-chev", "kind": "icon", "name": "chevron-down", "size": 13, "fill": "$text-tertiary"}
                           ]
                         },
+                        {"id": "stopped-local-command", "kind": "frame", "layout": "vertical", "gap": "$space-4", "padding": ["$space-8", "$space-10"], "width": "fill_container", "fill": "$bg-input", "cornerRadius": "$radius-item", "children": [
+                          {"id": "stopped-local-command-label", "kind": "text", "text": "本地命令", "fontSize": "$text-xs", "fontWeight": "400", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                          {"id": "stopped-local-command-line", "kind": "text", "text": "/vis-status", "fontSize": "$text-xs", "fontWeight": "400", "fontFamily": "$font-mono", "wrap": "width", "fill": "$text-primary"},
+                          {"id": "stopped-local-command-out", "kind": "text", "text": "gax 0.1.0 · 会话 8 · 模型 gpt-4.1", "fontSize": "$text-xs", "fontWeight": "400", "fontFamily": "$font-mono", "wrap": "width", "fill": "$text-secondary"}
+                        ]},
                         {"id": "ab-hint2", "kind": "frame", "gap": "$space-8", "alignItems": "center", "children": [
                           {"id": "ab-hint2-dot", "kind": "frame", "padding": [1.5, 1.5, 1.5, 1.5], "width": 8, "height": 8, "justifyContent": "center", "alignItems": "center", "fill": "$text-tertiary", "cornerRadius": "$radius-pill", "children": [{"id": "ab-hint2-dot-in", "kind": "ellipse", "width": 5, "height": 5, "fill": "$bg-main", "cornerRadius": 2.5}]},
                           {"id": "ab-hint2-t", "kind": "text", "text": "已停止", "fontSize": "$text-xs", "fontWeight": "400", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
@@ -2795,12 +2843,33 @@
                       "width": 840,
                       "children": [
                         {"id": "completed-r-userrow", "kind": "frame", "width": "fill_container", "justifyContent": "end", "children": [
-                          {"id": "completed-r-userbubble", "kind": "frame", "padding": ["$space-10", "$space-12"], "fill": "$accent-soft", "cornerRadius": "$radius-surface", "children": [
-                            {"id": "completed-r-usert", "kind": "text", "text": "帮我把画布 rail 导出 PNG 的路径截断问题修复，先复现再改。", "fontSize": "$text-md", "fontWeight": "400", "fontFamily": "$font-ui", "fill": "$text-primary"}
+                          {"id": "completed-r-userbubble", "kind": "frame", "layout": "vertical", "gap": "$space-6", "padding": ["$space-10", "$space-12"], "fill": "$accent-soft", "cornerRadius": "$radius-surface", "children": [
+                            {"id": "completed-r-usert", "kind": "text", "text": "帮我把画布 rail 导出 PNG 的路径截断问题修复，先复现再改。", "fontSize": "$text-md", "fontWeight": "400", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                            {"id": "completed-r-userattach", "kind": "frame", "gap": "$space-6", "alignItems": "center", "children": [
+                              {"id": "completed-r-userattach-ic", "kind": "icon", "name": "file-text", "size": 13, "fill": "$text-secondary"},
+                              {"id": "completed-r-userattach-label", "kind": "text", "text": "图片 · PNG · 1.2 MB", "fontSize": "$text-xs", "fontWeight": "400", "fontFamily": "$font-ui", "fill": "$text-primary"}
+                            ]}
+                          ]}
+                        ]},
+                        {"id": "completed-r-reasoning", "kind": "frame", "layout": "vertical", "gap": "$space-2", "width": "fill_container", "children": [
+                          {"id": "completed-r-reasoning-head", "kind": "frame", "gap": "$space-6", "width": "fill_container", "alignItems": "center", "children": [
+                            {"id": "completed-r-reasoning-chev", "kind": "icon", "name": "chevron-right", "size": 13, "fill": "$text-tertiary"},
+                            {"id": "completed-r-reasoning-label", "kind": "text", "text": "思考过程", "fontSize": "$text-xs", "fontWeight": "400", "fontFamily": "$font-ui", "fill": "$text-tertiary"},
+                            {"id": "completed-r-reasoning-preview", "kind": "text", "text": "先复现路径截断并补一条失败用例", "fontSize": "$text-xs", "fontWeight": "400", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
                           ]}
                         ]},
                         {"id": "completed-r-assist1", "kind": "text", "text": "先复现：工作区相对路径过长时导出文件名被截到 48 字符，页名一起丢失。我会先补一条失败用例，再修 sanitize 与页名处理的顺序。", "fontSize": "$text-md", "fontWeight": "400", "fontFamily": "$font-ui", "lineHeight": {"unit": "multiplier", "value": 1.5}, "wrap": "width", "width": 840, "fill": "$text-primary"},
-                        {"id": "completed-r-tool1", "kind": "component", "name": "ToolCard", "props": {"icon": "file-search", "tool": "read", "args": "internal/canvas/render.go", "size": "14.2 KB"}},
+                        {"id": "completed-r-readgroup", "kind": "frame", "layout": "vertical", "gap": "$space-8", "padding": ["$space-8", "$space-12"], "width": "fill_container", "fill": "$bg-card", "cornerRadius": "$radius-item", "children": [
+                          {"id": "completed-r-readgroup-head", "kind": "frame", "gap": "$space-8", "width": "fill_container", "alignItems": "center", "children": [
+                            {"id": "completed-r-readgroup-ic", "kind": "icon", "name": "file-search", "size": 13, "fill": "$accent"},
+                            {"id": "completed-r-readgroup-t", "kind": "text", "text": "读取 2 个文件", "fontSize": "$text-sm", "fontWeight": "600", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                            {"id": "completed-r-readgroup-sp", "kind": "frame", "width": "fill_container", "height": 8, "children": []},
+                            {"id": "completed-r-readgroup-chip", "kind": "frame", "padding": ["$space-2", "$space-8"], "fill": "$success-soft", "cornerRadius": "$radius-pill", "children": [
+                              {"id": "completed-r-readgroup-chipt", "kind": "text", "text": "完成", "fontSize": "$text-2xs", "fontWeight": "600", "fontFamily": "$font-ui", "wrap": "nowrap", "fill": "$diff-green"}
+                            ]},
+                            {"id": "completed-r-readgroup-chev", "kind": "icon", "name": "chevron-right", "size": 13, "fill": "$text-tertiary"}
+                          ]}
+                        ]},
                         {
                           "id": "completed-r-tool2",
                           "kind": "frame",
@@ -2847,6 +2916,11 @@
                         },
                         {"id": "completed-again-r-tool2", "kind": "component", "name": "ToolCard", "props": {"icon": "square-terminal", "tool": "bash", "args": "go test ./internal/canvas/ -run TestExport", "size": "0.41 s"}},
                         {"id": "completed-result-body", "kind": "text", "text": "已修复导出路径截断。重新运行 TestExport 通过，长页名现在会完整保留。", "fontSize": "$text-md", "fontWeight": "400", "fontFamily": "$font-ui", "fill": "$text-primary"},
+                        {"id": "completed-result-copy", "kind": "frame", "gap": "$space-8", "width": "fill_container", "justifyContent": "end", "children": [
+                          {"id": "completed-result-copy-btn", "kind": "frame", "height": 22, "padding": [0, "$space-8"], "alignItems": "center", "cornerRadius": "$radius-item", "children": [
+                            {"id": "completed-result-copy-t", "kind": "text", "text": "复制", "fontSize": "$text-2xs", "fontWeight": "400", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
+                          ]}
+                        ]},
                         {"id": "completed-result-end", "kind": "frame", "gap": "$space-8", "width": "fill_container", "alignItems": "center", "children": [
                           {"id": "completed-result-state", "kind": "text", "text": "已完成", "fontSize": "$text-xs", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-secondary"},
                           {"id": "completed-result-model", "kind": "text", "text": "gpt-4.1", "fontSize": "$text-xs", "fontWeight": "400", "fontFamily": "$font-mono", "fill": "$text-secondary"}

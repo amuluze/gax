@@ -1044,6 +1044,12 @@ func (a *DesktopApp) buildNoWorkspaceState() {
 				a.openAddWorkspaceDialog()
 			})
 			_ = add
+			kui.Show(func() bool { return len(a.NewChatDeferredSig.Get()) > 0 }, func() {
+				box := kui.Column().Width(func() float64 { return a.newChatInputWidth() }).Align(kui.AlignCenter)
+				box.Children(func() {
+					buildDeferredAttachmentChips(a)
+				})
+			})
 		})
 	})
 }
@@ -1134,4 +1140,5 @@ func (a *DesktopApp) buildOverlays() {
 	a.buildCatalogOverlays()
 	a.buildConfirmOverlays()
 	a.buildSessionDialogs()
+	a.buildAttachmentPreviewOverlay()
 }

@@ -122,6 +122,11 @@ func (t *branchTracker) fetchBranch(a *DesktopApp, path string) {
 // text as its first Prompt (consumed once session attaches). Draft is preserved
 // if no workspace is selected (asks user to add one first).
 func (a *DesktopApp) submitNewChatDraft(text string) {
+	if len(a.pendingAttachPaths) > 0 || a.pendingStarter != "" {
+		// A new-chat attachment already opened a session; wait for it to attach.
+		a.AppNoticeSig.Set("正在准备附件，请稍候再发送")
+		return
+	}
 	text = strings.TrimSpace(text)
 	if text == "" {
 		return
@@ -132,8 +137,60 @@ func (a *DesktopApp) submitNewChatDraft(text string) {
 		a.openAddWorkspaceDialog()
 		return
 	}
+	deferred := append([]string(nil), a.deferredAttachPaths...)
+	a.setDeferredAttachPathsOnUI(nil)
 	a.pendingPrompt = text
 	a.pendingStarter = ""
+	a.pendingAttachPaths = deferred
+	a.NewSession(ws[0].Path)
+}
+
+// attachNewChatImages opens a new session on first attachment and hands the
+// existing draft text plus queued image paths to its composer, where the normal
+// per-item save/status/retry/remove flow takes over.
+func (a *DesktopApp) attachNewChatImages(paths []string) {
+	valid := make([]string, 0, len(a.deferredAttachPaths)+len(paths))
+	seen := map[string]bool{}
+	addPath := func(p string) {
+		p = strings.TrimSpace(p)
+		if p == "" || seen[p] {
+			return
+		}
+		seen[p] = true
+		valid = append(valid, p)
+	}
+	for _, p := range a.deferredAttachPaths {
+		addPath(p)
+	}
+	for _, p := range paths {
+		addPath(p)
+	}
+	if len(valid) == 0 {
+		return
+	}
+	a.setDeferredAttachPathsOnUI(nil)
+	ws := a.WorkspacesSig.Peek()
+	if len(ws) == 0 {
+		a.setDeferredAttachPathsOnUI(valid)
+		a.AppNoticeSig.Set("已保留所选图片，请先添加工作区")
+		a.openAddWorkspaceDialog()
+		return
+	}
+	if a.pendingPrompt != "" {
+		// A text submit is already opening a session; attach these images to
+		// that pending submit instead of opening a second session.
+		a.pendingAttachPaths = append(a.pendingAttachPaths, valid...)
+		a.AppNoticeSig.Set("正在准备附件，请稍候")
+		return
+	}
+	opening := len(a.pendingAttachPaths) > 0
+	a.pendingAttachPaths = append(a.pendingAttachPaths, valid...)
+	if opening {
+		return
+	}
+	a.pendingStarter = a.NewChatDraftSig.Peek()
+	a.NewChatDraftSig.Set("")
+	a.AppErrSig.Set("")
 	a.NewSession(ws[0].Path)
 }
 

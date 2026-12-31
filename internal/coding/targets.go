@@ -112,7 +112,9 @@ func (c *coordinator) resolveProvider(provider, modelID string) model.Provider {
 	if p, ok := c.s.cfg.Providers[provider]; ok && p != nil {
 		return p
 	}
-	if c.s.cfg.Loop.Provider != nil && provider == c.model.Provider && modelID == c.model.Model {
+	if c.s.cfg.Loop.Provider != nil &&
+		((provider == "demo" && modelID == "offline") ||
+			(c.s.cfg.ResolveModel == nil && provider == c.s.cfg.DefaultModel.Provider && modelID == c.s.cfg.DefaultModel.Model)) {
 		return c.s.cfg.Loop.Provider
 	}
 	return nil

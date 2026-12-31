@@ -48,6 +48,9 @@ type AppOptions struct {
 	SetThemeMode func(mode string)
 	// OpenFiles opens a native file picker on main thread and returns chosen paths.
 	OpenFiles func() []string
+	// ReadClipboardImage returns a bitmap image from the host clipboard when it
+	// contains no text (text paste keeps the normal TextArea path). nil unsupported.
+	ReadClipboardImage func() (data []byte, mediaType string, ok bool)
 	// PickDirectory opens a native folder picker on main thread starting at
 	// initialDir (empty = system default) and returns the chosen directory path.
 	// An empty path with nil error means the user cancelled.
@@ -77,64 +80,72 @@ type DesktopApp struct {
 	ctrl     *SessionController // active session controller
 
 	// Window signals.
-	SummariesSig          *kui.Signal[[]sdk.SessionSummary]
-	ArchivedSig           *kui.Signal[[]sdk.SessionSummary]
-	WorkspacesSig         *kui.Signal[[]WorkspaceEntry]
-	WorkspacesLoadedSig   *kui.Signal[bool]
-	TabsSig               *kui.Signal[[]TabItem]
-	ActiveIDSig           *kui.Signal[string]
-	RailOpenSig           *kui.Signal[bool]
-	RailWidthSig          *kui.Signal[float64]
-	ViewportWSig          *kui.Signal[float64]
-	ViewportHSig          *kui.Signal[float64]
-	RailNodeSig           *kui.Signal[*kui.Node] // reserved; rails cached via rails map and Show per workspace
-	SidebarOpenSig        *kui.Signal[bool]
-	SidebarWidthSig       *kui.Signal[float64]
-	ShowStatusBarSig      *kui.Signal[bool]
-	ThemeModeSig          *kui.Signal[string]
-	SystemDarkSig         *kui.Signal[bool]
-	FontScalePctSig       *kui.Signal[int]
-	LoadStateSig          *kui.Signal[string] // "": idle, "loading": resuming, "failed": failed
-	LoadErrorSig          *kui.Signal[string]
-	sidebarAutoCollapsed  bool
-	viewportBand          int
-	railSizeBand          int
-	lastResumeID          message.SessionID
-	SettingsOpenSig       *kui.Signal[bool]
-	SettingsTabSig        *kui.Signal[string]
-	PaletteOpenSig        *kui.Signal[bool]
-	PaletteQuerySig       *kui.Signal[string]
-	RemoveWDSig           *kui.Signal[bool]
-	RemoveWDTargetSig     *kui.Signal[string]
-	RemoveWDDetailSig     *kui.Signal[string]
-	RebindOpenSig         *kui.Signal[bool]
-	RebindIDSig           *kui.Signal[string]
-	RebindOldCWD          *kui.Signal[string]
-	RebindNewCWD          *kui.Signal[string]
-	RebindErrSig          *kui.Signal[string]
-	CloseConfirmSig       *kui.Signal[bool]
-	AppNoticeSig          *kui.Signal[string]
-	AppErrSig             *kui.Signal[string]
-	AboutKiteVer          string
-	PaletteIndexSig       *kui.Signal[int]
-	DeleteConfirmIDSig    *kui.Signal[string]
-	DeleteConfirmTitleSig *kui.Signal[string]
-	AddWDSig              *kui.Signal[bool]
-	AddWDPathSig          *kui.Signal[string]
-	AddWDErrSig           *kui.Signal[string]
-	AddWDCancelKeepOpen   bool
-	TabCloseTargetSig     *kui.Signal[string]
-	ModelPickerOpenSig    *kui.Signal[bool]
-	NewChatDraftSig       *kui.Signal[string]
-	DocsOpenSig           *kui.Signal[bool]
-	DocsLoadedSig         *kui.Signal[bool]
-	DocsContentSig        *kui.Signal[string]
-	DocsPathSig           *kui.Signal[string]
-	DocsErrSig            *kui.Signal[string]
-	docsReq               int
-	pendingStarter        string
-	pendingPrompt         string
-	branchTracker         *branchTracker
+	SummariesSig                   *kui.Signal[[]sdk.SessionSummary]
+	ArchivedSig                    *kui.Signal[[]sdk.SessionSummary]
+	WorkspacesSig                  *kui.Signal[[]WorkspaceEntry]
+	WorkspacesLoadedSig            *kui.Signal[bool]
+	TabsSig                        *kui.Signal[[]TabItem]
+	ActiveIDSig                    *kui.Signal[string]
+	RailOpenSig                    *kui.Signal[bool]
+	RailWidthSig                   *kui.Signal[float64]
+	ViewportWSig                   *kui.Signal[float64]
+	ViewportHSig                   *kui.Signal[float64]
+	RailNodeSig                    *kui.Signal[*kui.Node] // reserved; rails cached via rails map and Show per workspace
+	SidebarOpenSig                 *kui.Signal[bool]
+	SidebarWidthSig                *kui.Signal[float64]
+	ShowStatusBarSig               *kui.Signal[bool]
+	ThemeModeSig                   *kui.Signal[string]
+	SystemDarkSig                  *kui.Signal[bool]
+	FontScalePctSig                *kui.Signal[int]
+	LoadStateSig                   *kui.Signal[string] // "": idle, "loading": resuming, "failed": failed
+	LoadErrorSig                   *kui.Signal[string]
+	sidebarAutoCollapsed           bool
+	viewportBand                   int
+	railSizeBand                   int
+	lastResumeID                   message.SessionID
+	SettingsOpenSig                *kui.Signal[bool]
+	SettingsTabSig                 *kui.Signal[string]
+	PaletteOpenSig                 *kui.Signal[bool]
+	PaletteQuerySig                *kui.Signal[string]
+	RemoveWDSig                    *kui.Signal[bool]
+	RemoveWDTargetSig              *kui.Signal[string]
+	RemoveWDDetailSig              *kui.Signal[string]
+	RebindOpenSig                  *kui.Signal[bool]
+	RebindIDSig                    *kui.Signal[string]
+	RebindOldCWD                   *kui.Signal[string]
+	RebindNewCWD                   *kui.Signal[string]
+	RebindErrSig                   *kui.Signal[string]
+	CloseConfirmSig                *kui.Signal[bool]
+	AppNoticeSig                   *kui.Signal[string]
+	AppErrSig                      *kui.Signal[string]
+	CopyStateSig                   *kui.Signal[string] // "" | "<nodeKey>" | "<nodeKey>|fail"
+	copySeq                        int                 // UI thread only; guards the delayed feedback clear
+	AboutKiteVer                   string
+	PaletteIndexSig                *kui.Signal[int]
+	DeleteConfirmIDSig             *kui.Signal[string]
+	DeleteConfirmTitleSig          *kui.Signal[string]
+	AddWDSig                       *kui.Signal[bool]
+	AddWDPathSig                   *kui.Signal[string]
+	AddWDErrSig                    *kui.Signal[string]
+	AddWDCancelKeepOpen            bool
+	TabCloseTargetSig              *kui.Signal[string]
+	ModelPickerOpenSig             *kui.Signal[bool]
+	NewChatDraftSig                *kui.Signal[string]
+	NewChatDeferredSig             *kui.Signal[[]string]
+	NewChatCompletionIndexSig      *kui.Signal[int]
+	NewChatCompletionSuppressedSig *kui.Signal[string]
+	DocsOpenSig                    *kui.Signal[bool]
+	DocsLoadedSig                  *kui.Signal[bool]
+	DocsContentSig                 *kui.Signal[string]
+	DocsPathSig                    *kui.Signal[string]
+	DocsErrSig                     *kui.Signal[string]
+	docsReq                        int
+	pendingStarter                 string
+	pendingAttachPaths             []string
+	deferredAttachPaths            []string
+	pendingPrompt                  string
+	branchTracker                  *branchTracker
+	fileIndex                      *fileIndexer
 
 	SkillMetas       []extension.SkillMeta
 	cmds             []extension.Command
@@ -161,67 +172,72 @@ func NewDesktopApp(rt sdk.Runtime, eng *kui.Engine, opts AppOptions) *DesktopApp
 		dataDir = filepath.Join(home, ".gax")
 	}
 	a := &DesktopApp{
-		rt:                    rt,
-		eng:                   eng,
-		d:                     d,
-		opts:                  opts,
-		pool:                  pool,
-		sessions:              map[string]*SessionController{},
-		dels:                  map[string]*UIDelivery{},
-		rails:                 map[string]*TerminalRail{},
-		SummariesSig:          newSignal([]sdk.SessionSummary{}),
-		ArchivedSig:           newSignal([]sdk.SessionSummary{}),
-		WorkspacesSig:         newSignal([]WorkspaceEntry{}),
-		WorkspacesLoadedSig:   newSignal(false),
-		TabsSig:               newSignal([]TabItem{}),
-		ActiveIDSig:           newSignal(""),
-		RailOpenSig:           newSignal(false),
-		RailWidthSig:          newSignal(400.0),
-		ViewportWSig:          newSignal(1180.0),
-		ViewportHSig:          newSignal(780.0),
-		SidebarOpenSig:        newSignal(true),
-		SidebarWidthSig:       newSignal(264.0),
-		ShowStatusBarSig:      newSignal(true),
-		ThemeModeSig:          newSignal("system"),
-		FontScalePctSig:       newSignal(100),
-		LoadStateSig:          newSignal(""),
-		LoadErrorSig:          newSignal(""),
-		viewportBand:          3,
-		SettingsOpenSig:       newSignal(false),
-		SettingsTabSig:        newSignal("general"),
-		PaletteOpenSig:        newSignal(false),
-		PaletteQuerySig:       newSignal(""),
-		RemoveWDSig:           newSignal(false),
-		RemoveWDTargetSig:     newSignal(""),
-		RemoveWDDetailSig:     newSignal(""),
-		RebindOpenSig:         newSignal(false),
-		RebindIDSig:           newSignal(""),
-		RebindOldCWD:          newSignal(""),
-		RebindNewCWD:          newSignal(""),
-		RebindErrSig:          newSignal(""),
-		CloseConfirmSig:       newSignal(false),
-		AppNoticeSig:          newSignal(""),
-		AppErrSig:             newSignal(""),
-		PaletteIndexSig:       newSignal(0),
-		DeleteConfirmIDSig:    newSignal(""),
-		DeleteConfirmTitleSig: newSignal(""),
-		AddWDSig:              newSignal(false),
-		AddWDPathSig:          newSignal(""),
-		AddWDErrSig:           newSignal(""),
-		TabCloseTargetSig:     newSignal(""),
-		ModelPickerOpenSig:    newSignal(false),
-		NewChatDraftSig:       newSignal(""),
-		DocsOpenSig:           newSignal(false),
-		DocsLoadedSig:         newSignal(false),
-		DocsContentSig:        newSignal(""),
-		DocsPathSig:           newSignal(""),
-		DocsErrSig:            newSignal(""),
-		AboutKiteVer:          "v1.5.2",
-		SkillMetas:            append([]extension.SkillMeta(nil), opts.SkillMetas...),
-		cmds:                  append([]extension.Command(nil), opts.Commands...),
-		catState:              NewCatalogState(rt.Providers(), d),
+		rt:                             rt,
+		eng:                            eng,
+		d:                              d,
+		opts:                           opts,
+		pool:                           pool,
+		sessions:                       map[string]*SessionController{},
+		dels:                           map[string]*UIDelivery{},
+		rails:                          map[string]*TerminalRail{},
+		SummariesSig:                   newSignal([]sdk.SessionSummary{}),
+		ArchivedSig:                    newSignal([]sdk.SessionSummary{}),
+		WorkspacesSig:                  newSignal([]WorkspaceEntry{}),
+		WorkspacesLoadedSig:            newSignal(false),
+		TabsSig:                        newSignal([]TabItem{}),
+		ActiveIDSig:                    newSignal(""),
+		RailOpenSig:                    newSignal(false),
+		RailWidthSig:                   newSignal(400.0),
+		ViewportWSig:                   newSignal(1180.0),
+		ViewportHSig:                   newSignal(780.0),
+		SidebarOpenSig:                 newSignal(true),
+		SidebarWidthSig:                newSignal(264.0),
+		ShowStatusBarSig:               newSignal(true),
+		ThemeModeSig:                   newSignal("system"),
+		FontScalePctSig:                newSignal(100),
+		LoadStateSig:                   newSignal(""),
+		LoadErrorSig:                   newSignal(""),
+		viewportBand:                   3,
+		SettingsOpenSig:                newSignal(false),
+		SettingsTabSig:                 newSignal("general"),
+		PaletteOpenSig:                 newSignal(false),
+		PaletteQuerySig:                newSignal(""),
+		RemoveWDSig:                    newSignal(false),
+		RemoveWDTargetSig:              newSignal(""),
+		RemoveWDDetailSig:              newSignal(""),
+		RebindOpenSig:                  newSignal(false),
+		RebindIDSig:                    newSignal(""),
+		RebindOldCWD:                   newSignal(""),
+		RebindNewCWD:                   newSignal(""),
+		RebindErrSig:                   newSignal(""),
+		CloseConfirmSig:                newSignal(false),
+		AppNoticeSig:                   newSignal(""),
+		AppErrSig:                      newSignal(""),
+		CopyStateSig:                   newSignal(""),
+		PaletteIndexSig:                newSignal(0),
+		DeleteConfirmIDSig:             newSignal(""),
+		DeleteConfirmTitleSig:          newSignal(""),
+		AddWDSig:                       newSignal(false),
+		AddWDPathSig:                   newSignal(""),
+		AddWDErrSig:                    newSignal(""),
+		TabCloseTargetSig:              newSignal(""),
+		ModelPickerOpenSig:             newSignal(false),
+		NewChatDraftSig:                newSignal(""),
+		NewChatDeferredSig:             newSignal([]string{}),
+		NewChatCompletionIndexSig:      newSignal(0),
+		NewChatCompletionSuppressedSig: newSignal(""),
+		DocsOpenSig:                    newSignal(false),
+		DocsLoadedSig:                  newSignal(false),
+		DocsContentSig:                 newSignal(""),
+		DocsPathSig:                    newSignal(""),
+		DocsErrSig:                     newSignal(""),
+		AboutKiteVer:                   "v1.5.2",
+		SkillMetas:                     append([]extension.SkillMeta(nil), opts.SkillMetas...),
+		cmds:                           append([]extension.Command(nil), opts.Commands...),
+		catState:                       NewCatalogState(rt.Providers(), d),
 	}
 	a.branchTracker = newBranchTracker()
+	a.fileIndex = newFileIndexer(a.postUI)
 	if opts.SystemDark != nil {
 		a.SystemDarkSig = newSignal(opts.SystemDark())
 	} else {
@@ -238,7 +254,110 @@ func NewDesktopApp(rt sdk.Runtime, eng *kui.Engine, opts AppOptions) *DesktopApp
 
 func (a *DesktopApp) postUI(fn func()) { _ = a.d.Post(fn) }
 
+func isPasteImageChord(ev kui.KeyEvent) bool {
+	if ev.Mods&(kui.ModCmd|kui.ModCtrl) == 0 || ev.Mods&kui.ModAlt != 0 {
+		return false
+	}
+	ch := strings.TrimSpace(ev.Text)
+	if ch == "" {
+		ch = ev.Key
+	}
+	return strings.EqualFold(ch, "v")
+}
+
+func clipboardImageExt(mediaType string) string {
+	switch strings.ToLower(strings.TrimSpace(mediaType)) {
+	case "image/jpeg", "image/jpg":
+		return ".jpg"
+	case "image/gif":
+		return ".gif"
+	case "image/webp":
+		return ".webp"
+	default:
+		return ".png"
+	}
+}
+
+func isClipboardTempAttachment(path string) bool {
+	return path != "" && strings.HasPrefix(filepath.Base(filepath.Dir(path)), "gax-clip-")
+}
+
+func cleanupClipboardTempAttachment(path string) {
+	if isClipboardTempAttachment(path) {
+		_ = os.RemoveAll(filepath.Dir(path))
+	}
+}
+
+// sweepStaleClipboardTempDirs removes gax-clip-* directories older than maxAge
+// from baseDir; recently modified directories may belong to another live gax
+// process and are kept.
+func sweepStaleClipboardTempDirs(baseDir string, now time.Time, maxAge time.Duration) int {
+	entries, err := os.ReadDir(baseDir)
+	if err != nil {
+		return 0
+	}
+	removed := 0
+	for _, e := range entries {
+		if !e.IsDir() || !strings.HasPrefix(e.Name(), "gax-clip-") {
+			continue
+		}
+		info, err := e.Info()
+		if err != nil || now.Sub(info.ModTime()) <= maxAge {
+			continue
+		}
+		if os.RemoveAll(filepath.Join(baseDir, e.Name())) == nil {
+			removed++
+		}
+	}
+	return removed
+}
+
+// cleanupClipboardTempsOnUI drops clipboard temp directories owned by deferred
+// new-chat attachments and pending session attachments during window close.
+func (a *DesktopApp) cleanupClipboardTempsOnUI() {
+	for _, p := range a.deferredAttachPaths {
+		cleanupClipboardTempAttachment(p)
+	}
+	for _, p := range a.pendingAttachPaths {
+		cleanupClipboardTempAttachment(p)
+	}
+	for _, c := range a.sessions {
+		for _, it := range c.AttachmentsSig.Peek() {
+			cleanupClipboardTempAttachment(it.Path)
+		}
+	}
+}
+
+// clipboardImageTempOnUI writes a host clipboard image to a uniquely named temp
+// file so the normal AttachImages/PutAttachment path owns validation and status.
+// Text clipboard content takes precedence so normal Cmd+V text paste is intact.
+func (a *DesktopApp) clipboardImageTempOnUI() (string, bool) {
+	if a.opts.ReadClipboardImage == nil {
+		return "", false
+	}
+	if a.eng != nil && strings.TrimSpace(a.eng.ReadClipboardText()) != "" {
+		return "", false
+	}
+	data, mediaType, ok := a.opts.ReadClipboardImage()
+	if !ok || len(data) == 0 {
+		return "", false
+	}
+	dir, err := os.MkdirTemp("", "gax-clip-")
+	if err != nil {
+		a.AppErrSig.Set("粘贴图片失败：" + safeErrText(err))
+		return "", false
+	}
+	path := filepath.Join(dir, "剪贴板图片"+clipboardImageExt(mediaType))
+	if err := os.WriteFile(path, data, 0o600); err != nil {
+		_ = os.RemoveAll(dir)
+		a.AppErrSig.Set("粘贴图片失败：" + safeErrText(err))
+		return "", false
+	}
+	return path, true
+}
+
 func (a *DesktopApp) loadInitialWorker(wsFile string) {
+	sweepStaleClipboardTempDirs(os.TempDir(), time.Now(), 24*time.Hour)
 	_, statErr := os.Stat(wsFile)
 	firstRun := os.IsNotExist(statErr)
 	ws := readWorkspacesFile(wsFile)
@@ -647,7 +766,25 @@ func (a *DesktopApp) openSessionWorker(opts sdk.OpenOptions, resume bool) {
 			} else {
 				a.LoadStateSig.Set("")
 			}
-			a.AppErrSig.Set("打开会话失败：" + safeErrText(err))
+			msg := "打开会话失败：" + safeErrText(err)
+			if !resume && (a.pendingPrompt != "" || a.pendingStarter != "" || len(a.pendingAttachPaths) > 0) {
+				restoreText := a.pendingPrompt
+				if restoreText == "" {
+					restoreText = a.pendingStarter
+				}
+				if strings.TrimSpace(a.NewChatDraftSig.Peek()) == "" && strings.TrimSpace(restoreText) != "" {
+					a.NewChatDraftSig.Set(restoreText)
+				}
+				a.pendingPrompt = ""
+				a.pendingStarter = ""
+				if len(a.pendingAttachPaths) > 0 {
+					next := append(append([]string(nil), a.deferredAttachPaths...), a.pendingAttachPaths...)
+					a.setDeferredAttachPathsOnUI(next)
+					a.pendingAttachPaths = nil
+					msg += "（已选图片已保留，可重新添加图片或提交时一并重试）"
+				}
+			}
+			a.AppErrSig.Set(msg)
 			a.AppNoticeSig.Set("")
 			return
 		}
@@ -686,13 +823,59 @@ func (a *DesktopApp) attachSessionOnUI(sess session.Session, selectTab bool) {
 	}
 	if a.pendingPrompt != "" {
 		text := a.pendingPrompt
+		paths := a.pendingAttachPaths
 		a.pendingPrompt = ""
+		a.pendingAttachPaths = nil
 		a.NewChatDraftSig.Set("")
 		ctrl.OnDraftEdited(text)
-		ctrl.SubmitDraft(false)
-	} else if selectTab && a.pendingStarter != "" {
-		ctrl.OnDraftEdited(a.pendingStarter)
+		if len(paths) > 0 {
+			ctrl.AttachImagesThenSubmit(paths)
+		} else {
+			ctrl.SubmitDraft(false)
+		}
+	} else if selectTab && (a.pendingStarter != "" || len(a.pendingAttachPaths) > 0) {
+		text := a.pendingStarter
+		if cur := a.NewChatDraftSig.Peek(); strings.TrimSpace(cur) != "" {
+			text = cur
+		}
+		paths := a.pendingAttachPaths
 		a.pendingStarter = ""
+		a.pendingAttachPaths = nil
+		a.NewChatDraftSig.Set("")
+		if strings.TrimSpace(text) != "" {
+			ctrl.OnDraftEdited(text)
+		}
+		if len(paths) > 0 {
+			ctrl.AttachImages(paths)
+		}
+	}
+	a.setDeferredAttachPathsOnUI(nil)
+}
+
+// setDeferredAttachPathsOnUI replaces the deferred new-chat image paths and
+// their visible chip projection.
+func (a *DesktopApp) setDeferredAttachPathsOnUI(paths []string) {
+	a.deferredAttachPaths = append([]string(nil), paths...)
+	a.NewChatDeferredSig.Set(append([]string{}, paths...))
+}
+
+// RemoveDeferredAttachPathOnUI removes one retained image chip from the
+// new-chat page before a workspace/session attaches.
+func (a *DesktopApp) RemoveDeferredAttachPathOnUI(path string) {
+	out := make([]string, 0, len(a.deferredAttachPaths))
+	removed := false
+	for _, p := range a.deferredAttachPaths {
+		if p != path {
+			out = append(out, p)
+		} else {
+			removed = true
+		}
+	}
+	if len(out) != len(a.deferredAttachPaths) {
+		a.setDeferredAttachPathsOnUI(out)
+		if removed {
+			cleanupClipboardTempAttachment(path)
+		}
 	}
 }
 
@@ -759,8 +942,23 @@ func (a *DesktopApp) activateTabOnUI(id string) {
 	if !ok {
 		return
 	}
+	// Reopening a background-retained session re-adds its title-bar tab
+	// without opening a second handle (the live handle still owns the lease).
+	present := false
+	for _, t := range a.tabIDs {
+		if t == id {
+			present = true
+			break
+		}
+	}
+	if !present {
+		a.tabIDs = append(a.tabIDs, id)
+	}
 	if a.DocsOpenSig.Peek() {
 		a.CloseDocs()
+	}
+	if old := a.ctrl; old != nil && old != ctrl {
+		old.DismissAttachmentPreviewOnUI()
 	}
 	a.ctrl = ctrl
 	a.ActiveIDSig.Set(id)
@@ -823,9 +1021,15 @@ func (a *DesktopApp) CloseTab(id string, background bool) {
 	if !ok {
 		return
 	}
-	ctrl.CloseOnUI()
-	delete(a.sessions, id)
-	delete(a.dels, id)
+	if ctrl.PreviewOpenSig.Peek() {
+		ctrl.DismissAttachmentPreviewOnUI()
+	}
+	if !background {
+		ctrl.CloseOnUI()
+		delete(a.sessions, id)
+		delete(a.dels, id)
+		a.cleanupClipboardTempsOnUI()
+	}
 	next := make([]string, 0, len(a.tabIDs))
 	for _, t := range a.tabIDs {
 		if t != id {
@@ -1027,6 +1231,7 @@ func (a *DesktopApp) ResolveCloseWindow(choice string) {
 			c.CloseOnUI()
 			_ = id
 		}
+		a.cleanupClipboardTempsOnUI()
 		a.d.Release()
 		if a.opts.CloseWindow != nil {
 			a.opts.CloseWindow(false)
@@ -1037,6 +1242,7 @@ func (a *DesktopApp) ResolveCloseWindow(choice string) {
 	for _, c := range a.sessions {
 		c.CloseOnUI()
 	}
+	a.cleanupClipboardTempsOnUI()
 	a.d.Release()
 	go a.quitCleanupWorker()
 }
@@ -1071,6 +1277,25 @@ func (a *DesktopApp) SetThemeMode(mode string) {
 	if a.ThemeModeSig.Peek() == mode {
 		a.applyThemeOnUI(mode)
 	}
+}
+
+func (a *DesktopApp) completionRoot() string {
+	if ctrl := a.ActiveCtrl(); ctrl != nil {
+		if cwd := ctrl.SnapSig.Peek().CWD; cwd != "" {
+			return cwd
+		}
+	}
+	return a.firstWorkspacePath()
+}
+
+func (a *DesktopApp) completionItemsForDraft(draft string) []completionItem {
+	root := a.completionRoot()
+	return completionItemsForDraft(draft, a.cmds, a.SkillMetas, func(query string) []string {
+		if a.fileIndex == nil || root == "" {
+			return nil
+		}
+		return a.fileIndex.Match(root, query)
+	})
 }
 
 // Palette returns filtered command palette items for current query.
@@ -1335,4 +1560,27 @@ func BuildPaletteItems(query string, commands []extension.Command, skills []exte
 		add(PaletteItem{Key: "skill:" + s.Name, Label: "Skill: " + s.Name, Detail: detail, Action: "skill:" + s.Name})
 	}
 	return out
+}
+
+// copyTextOnUI writes text to the system clipboard on the UI thread and shows
+// transient per-node feedback. copySeq guards the delayed clear so an older
+// timer can never wipe feedback for a newer copy.
+func (a *DesktopApp) copyTextOnUI(key, text string) {
+	if strings.TrimSpace(text) == "" {
+		return
+	}
+	state := key
+	if !a.eng.WriteClipboardText(text) {
+		state = key + "|fail"
+	}
+	a.copySeq++
+	seq := a.copySeq
+	a.CopyStateSig.Set(state)
+	time.AfterFunc(1500*time.Millisecond, func() {
+		_ = a.d.Post(func() {
+			if a.copySeq == seq {
+				a.CopyStateSig.Set("")
+			}
+		})
+	})
 }

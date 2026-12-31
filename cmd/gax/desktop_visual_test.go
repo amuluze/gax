@@ -4,6 +4,7 @@ package main
 
 import (
 	"context"
+	"encoding/base64"
 	"fmt"
 	"image/png"
 	"math"
@@ -54,7 +55,8 @@ func TestNativeWindowVisualCapture(t *testing.T) {
 	}
 	// Every expected screenshot must exist, decode and have non-trivial size and multiple colors.
 	expected := []string{
-		"01-empty-light.png", "01b-no-workspace.png", "01c-empty-dark.png",
+		"01-empty-light.png", "01a-new-chat-attach.png", "01b-no-workspace.png",
+		"01b2-deferred-resumed.png", "01c-empty-dark.png",
 		"02-session-light.png", "03-rail-light.png", "03b-session-dark.png",
 		"04-settings-model-light.png", "05-settings-model-dark.png",
 		"06-settings-narrow-800x600.png", "06b-pg-narrow-800x600.png",
@@ -85,6 +87,21 @@ func runVisualCaptureChild() error {
 	cwd, _ := os.MkdirTemp("", "gax-vis-repo-")
 	defer os.RemoveAll(cwd)
 	_ = os.WriteFile(filepath.Join(cwd, "README.md"), []byte("# sample repo\n"), 0o644)
+	fixtureDir, _ := os.MkdirTemp("", "gax-vis-attach-")
+	defer os.RemoveAll(fixtureDir)
+	fixturePNG, err := base64.StdEncoding.DecodeString("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==")
+	if err != nil {
+		return err
+	}
+	attachFixture := filepath.Join(fixtureDir, "vision.png")
+	if err := os.WriteFile(attachFixture, fixturePNG, 0o600); err != nil {
+		return err
+	}
+	deferredWorkspace := filepath.Join(fixtureDir, "deferred-ws")
+	if err := os.MkdirAll(deferredWorkspace, 0o700); err != nil {
+		return err
+	}
+	_ = os.WriteFile(filepath.Join(deferredWorkspace, "a.go"), []byte("package main\n"), 0o600)
 
 	// Seed models.yml with one provider and model so settings model page renders two-level cards.
 	modelsYAML := fmt.Sprintf("providers:\n  - id: localdemo\n    name: 本地演示服务商\n    api_type: openai-compatible\n    endpoint: http://127.0.0.1:11434/v1\n    enabled: true\n    models:\n      - model_id: qwen-demo\n        name: Qwen Demo\n        context_window: 32768\n        max_output: 2048\n")
@@ -107,6 +124,7 @@ func runVisualCaptureChild() error {
 	keepRunning := false
 	var w *app.Window
 	var desktop *uiapp.DesktopApp
+	var openFileResult, pickDirResult string
 
 	cfg := app.Config{
 		Title: "gax", Width: 1180, Height: 780, MinWidth: 800, MinHeight: 600,
@@ -123,6 +141,15 @@ func runVisualCaptureChild() error {
 		desktop = uiapp.NewDesktopApp(rt, eng, uiapp.AppOptions{
 			DataDir:    dataDir,
 			SystemDark: systemDarkEffective,
+			OpenFiles: func() []string {
+				if openFileResult == "" {
+					return nil
+				}
+				return []string{openFileResult}
+			},
+			PickDirectory: func(string) (string, error) {
+				return pickDirResult, nil
+			},
 			CloseWindow: func(quit bool) {
 				if quit {
 					ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
@@ -213,6 +240,44 @@ func runVisualCaptureChild() error {
 			}
 			return true
 		}
+		clickText := func(label, text string) error {
+			var x, y float64
+			found := false
+			if err := uiStep(func() {
+				sc := eng.Scene(0, 0, 1)
+				for _, op := range sc.Ops {
+					if (op.Kind == kui.OpText || op.Kind == kui.OpTextMono) && op.Text == text {
+						x = op.X + 8
+						y = op.Y - 4
+						found = true
+						return
+					}
+				}
+			}); err != nil {
+				return err
+			}
+			if !found {
+				return fmt.Errorf("%s: native scene missing clickable text %q", label, text)
+			}
+			return uiStep(func() {
+				eng.HandleMouseDown(x, y, 0)
+				eng.HandleMouseUp(x, y, 0)
+			})
+		}
+		waitUntil := func(label string, timeout time.Duration, pred func() bool) error {
+			deadline := time.Now().Add(timeout)
+			for time.Now().Before(deadline) {
+				ready := false
+				if err := uiStep(func() { ready = pred() }); err != nil {
+					return err
+				}
+				if ready {
+					return nil
+				}
+				time.Sleep(30 * time.Millisecond)
+			}
+			return fmt.Errorf("%s: condition timed out", label)
+		}
 		// Allow window to come to front & paint initial frames.
 		time.Sleep(500 * time.Millisecond)
 
@@ -239,13 +304,77 @@ func runVisualCaptureChild() error {
 			return
 		}
 
-		// 1b. No-workspace page (pg-no-workspace).
 		savedWS := desktop.WorkspacesSig.Peek()
+
+		// 1a. New-chat "添加图片" opens a session and saves the attachment.
+		_ = uiStep(func() { openFileResult = attachFixture })
+		if err := clickText("01a add image", "添加图片"); err != nil {
+			fail(err)
+			return
+		}
+		if err := waitUntil("01a attachment saved", 8*time.Second, func() bool {
+			ctrl := desktop.ActiveCtrl()
+			if ctrl == nil {
+				return false
+			}
+			items := ctrl.AttachmentsSig.Peek()
+			return len(items) == 1 && items[0].Name == "vision.png" && items[0].Status == uiapp.AttachmentSaved
+		}); err != nil {
+			fail(err)
+			return
+		}
+		if !checkScene(func() error {
+			for _, sub := range []string{"vision.png", "已存入本地"} {
+				if err := mustText("01a new chat attachment", sub); err != nil {
+					return err
+				}
+			}
+			return nil
+		}) {
+			return
+		}
+		time.Sleep(250 * time.Millisecond)
+		if err := captureRect("01a-new-chat-attach.png"); err != nil {
+			fail(err)
+			return
+		}
+		_ = uiStep(func() {
+			if ctrl := desktop.ActiveCtrl(); ctrl != nil {
+				desktop.CloseTab(string(ctrl.Session().ID()), false)
+			}
+		})
+		if err := waitUntil("01a return to new chat", 6*time.Second, func() bool { return desktop.ActiveCtrl() == nil }); err != nil {
+			fail(err)
+			return
+		}
+		if !checkScene(func() error { return mustText("01a new chat page", "在 gax 中开始新任务") }) {
+			return
+		}
+		time.Sleep(150 * time.Millisecond)
+
+		// 1b. Real deferred-attachment continuation: invalid workspace fails to
+		// open, chip survives on the no-workspace page, then adding a valid
+		// workspace resumes the session with the saved image.
+		_ = uiStep(func() {
+			openFileResult = attachFixture
+			desktop.WorkspacesSig.Set([]uiapp.WorkspaceEntry{{Path: attachFixture, Name: "vision.png"}})
+		})
+		time.Sleep(200 * time.Millisecond)
+		if err := clickText("01b add image with invalid ws", "添加图片"); err != nil {
+			fail(err)
+			return
+		}
+		if err := waitUntil("01b deferred after open failure", 8*time.Second, func() bool {
+			return len(desktop.NewChatDeferredSig.Peek()) == 1 && desktop.ActiveCtrl() == nil
+		}); err != nil {
+			fail(err)
+			return
+		}
 		_ = uiStep(func() { desktop.WorkspacesSig.Set(nil) })
 		time.Sleep(250 * time.Millisecond)
 		if !checkScene(func() error {
-			for _, sub := range []string{"先选择一个工作区", "选择本机项目目录后", "未选择工作区"} {
-				if err := mustText("pg-no-workspace", sub); err != nil {
+			for _, sub := range []string{"先选择一个工作区", "选择本机项目目录后", "未选择工作区", "vision.png", "待附加"} {
+				if err := mustText("pg-no-workspace deferred", sub); err != nil {
 					return err
 				}
 			}
@@ -257,7 +386,59 @@ func runVisualCaptureChild() error {
 			fail(err)
 			return
 		}
-		_ = uiStep(func() { desktop.WorkspacesSig.Set(savedWS) })
+		_ = uiStep(func() { pickDirResult = deferredWorkspace })
+		if err := clickText("01b add workspace", "添加工作区"); err != nil {
+			fail(err)
+			return
+		}
+		if err := waitUntil("01b workspace path picked", 5*time.Second, func() bool {
+			return desktop.AddWDPathSig.Peek() == deferredWorkspace
+		}); err != nil {
+			fail(err)
+			return
+		}
+		if err := clickText("01b confirm workspace", "添加"); err != nil {
+			fail(err)
+			return
+		}
+		if err := waitUntil("01b deferred resumed", 8*time.Second, func() bool {
+			ctrl := desktop.ActiveCtrl()
+			if ctrl == nil {
+				return false
+			}
+			items := ctrl.AttachmentsSig.Peek()
+			return len(items) == 1 && items[0].Name == "vision.png" && items[0].Status == uiapp.AttachmentSaved
+		}); err != nil {
+			fail(err)
+			return
+		}
+		if !checkScene(func() error {
+			for _, sub := range []string{"vision.png", "已存入本地"} {
+				if err := mustText("01b deferred conversation", sub); err != nil {
+					return err
+				}
+			}
+			return nil
+		}) {
+			return
+		}
+		time.Sleep(250 * time.Millisecond)
+		if err := captureRect("01b2-deferred-resumed.png"); err != nil {
+			fail(err)
+			return
+		}
+		_ = uiStep(func() {
+			openFileResult = ""
+			pickDirResult = ""
+			if ctrl := desktop.ActiveCtrl(); ctrl != nil {
+				desktop.CloseTab(string(ctrl.Session().ID()), false)
+			}
+			desktop.WorkspacesSig.Set(savedWS)
+		})
+		if err := waitUntil("01b return to new chat", 6*time.Second, func() bool { return desktop.ActiveCtrl() == nil }); err != nil {
+			fail(err)
+			return
+		}
 		time.Sleep(150 * time.Millisecond)
 		_ = uiStep(func() { desktop.SetThemeMode("dark") })
 		time.Sleep(200 * time.Millisecond)

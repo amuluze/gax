@@ -69,7 +69,7 @@ func (s *Session) generateWithRecovery(ctx context.Context, r *run, gen uint64, 
 		select {
 		case s.priority <- func(c *coordinator) {
 			if attempt > 1 {
-				r.text.Reset()
+				r.resetPreview()
 				r.version++
 				c.publish(session.EventMessage, session.MessageEvent{Kind: "reset"})
 			}
@@ -94,6 +94,7 @@ func (s *Session) generateWithRecovery(ctx context.Context, r *run, gen uint64, 
 					r.text.WriteString(d.Fragment)
 				}
 				r.version++
+				r.addPreview(d)
 				c.publish(session.EventMessage, session.MessageEvent{Kind: d.Kind, Block: d.Block, Version: r.version, Fragment: d.Fragment})
 			}
 		}:

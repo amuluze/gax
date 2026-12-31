@@ -18,11 +18,14 @@ import (
 type compactState struct {
 	id                string
 	manual            bool
+	pending           bool
+	runID             message.RunID
 	canceled          bool
 	ctx               context.Context
 	cancel            context.CancelFunc
 	done              chan struct{}
-	res               chan compactOutcome
+	outcome           compactOutcome
+	resume            func(*coordinator)
 	expectedLeaf      message.EntryID
 	expectedPathEpoch uint64
 	expectedRevision  uint64
@@ -84,20 +87,65 @@ func (c *coordinator) summaryRouteReady() error {
 	return nil
 }
 
-func (c *coordinator) newCompactState(id string, manual bool, plan compact.Plan, prov model.Provider) (*compactState, error) {
+func (c *coordinator) makeCompactState(id string, manual bool, runID message.RunID) *compactState {
 	wctx, cancel := context.WithCancel(context.Background())
 	return &compactState{
-		id: id, manual: manual, ctx: wctx, cancel: cancel,
-		done: make(chan struct{}), res: make(chan compactOutcome, 1),
-		expectedLeaf: c.stamp.View.Leaf, expectedPathEpoch: c.stamp.View.PathEpoch, expectedRevision: c.stamp.View.Revision,
-		prevCover: plan.PrevCover, coversUpTo: plan.CoversUpTo,
-		summaryTargetID: c.summaryTarget.TargetID, summaryModel: c.summaryTarget.Model,
-		summaryMaxOut: c.compactMaxOutput(c.summaryTarget.Model), summaryInput: plan.SummaryInput, prov: prov,
-	}, nil
+		id: id, manual: manual, runID: runID,
+		ctx: wctx, cancel: cancel, done: make(chan struct{}),
+	}
 }
 
-// Compact runs an idle manual cumulative compaction. The caller's ctx only bounds
-// waiting; History().CancelCompact(OperationID) or Close cancels the operation.
+func (c *coordinator) applyCompactPlan(cs *compactState, plan compact.Plan, prov model.Provider) {
+	cs.expectedLeaf = c.stamp.View.Leaf
+	cs.expectedPathEpoch = c.stamp.View.PathEpoch
+	cs.expectedRevision = c.stamp.View.Revision
+	cs.prevCover = plan.PrevCover
+	cs.coversUpTo = plan.CoversUpTo
+	cs.summaryTargetID = c.summaryTarget.TargetID
+	cs.summaryModel = c.summaryTarget.Model
+	cs.summaryMaxOut = c.compactMaxOutput(c.summaryTarget.Model)
+	cs.summaryInput = plan.SummaryInput
+	cs.prov = prov
+}
+
+// buildCompactPlan validates the summary route and selects the cut for the
+// current projection. It returns a machine-readable failure reason alongside
+// errors so callers can deliver honest receipts.
+func (c *coordinator) buildCompactPlan(keepRecentTurns int) (compact.Plan, model.Provider, string, error) {
+	c.refreshModelTargets()
+	if err := c.summaryRouteReady(); err != nil {
+		return compact.Plan{}, nil, "target_unconfirmed", err
+	}
+	if c.summarySameAsMain {
+		c.summaryConfirmed = c.targetConfirmed
+	}
+	entries := historyEntriesFor(c.history)
+	protected := make(map[message.EntryID]bool)
+	for _, id := range c.unconsumedJobNotesOnPath() {
+		protected[id] = true
+	}
+	plan, err := compact.ChoosePlan(entries, c.stamp.View.Leaf, keepRecentTurns, protected)
+	if err != nil {
+		if errors.Is(err, compact.ErrNoCut) {
+			return compact.Plan{}, nil, "insufficient_history", nil
+		}
+		return compact.Plan{}, nil, "state_changed", err
+	}
+	prov := c.resolveProvider(c.summaryTarget.Provider, c.summaryTarget.Model)
+	if prov == nil {
+		return compact.Plan{}, nil, "target_unavailable", session.ErrConflict
+	}
+	return plan, prov, "", nil
+}
+
+type compactCall struct {
+	cs       *compactState
+	deferred bool
+}
+
+// Compact runs an idle manual cumulative compaction or registers one deferred
+// run-bound compaction. The caller's ctx only bounds waiting; CancelCompact or
+// Close cancels the operation.
 func (s *Session) Compact(ctx context.Context, req session.CompactRequest) (session.CompactReceipt, error) {
 	if s.opts.ReadOnly {
 		return session.CompactReceipt{}, session.ErrReadOnly
@@ -106,62 +154,55 @@ func (s *Session) Compact(ctx context.Context, req session.CompactRequest) (sess
 	if opID == "" || opID != req.OperationID {
 		return session.CompactReceipt{}, session.ErrConflict
 	}
-	cs, err := call(ctx, s, func(c *coordinator) (*compactState, error) {
+	res, err := call(ctx, s, func(c *coordinator) (compactCall, error) {
 		if c.closing || s.Disposed() {
-			return nil, session.ErrClosed
+			return compactCall{}, session.ErrClosed
 		}
 		if c.saveErr != nil {
-			return nil, c.saveErr
+			return compactCall{}, c.saveErr
 		}
-		// Same OperationID still in flight attaches to the existing operation.
+		// Same OperationID still active (pending or running) shares the operation.
 		if c.compact != nil {
 			if c.compact.manual && c.compact.id == opID {
-				return c.compact, nil
+				return compactCall{cs: c.compact, deferred: c.compact.pending}, nil
 			}
-			return nil, session.ErrBusy
+			return compactCall{}, session.ErrBusy
 		}
 		if c.compactDoneIDs[opID] {
-			return nil, session.ErrConflict
-		}
-		if c.navInFlight || c.admission != nil || len(c.pending) > 0 {
-			return nil, session.ErrBusy
+			return compactCall{}, session.ErrConflict
 		}
 		if c.active != nil {
 			if c.state == session.StateWaiting {
-				return nil, fmt.Errorf("%w: waiting_rejects_compact", session.ErrBusy)
+				return compactCall{}, fmt.Errorf("%w: waiting_rejects_compact", session.ErrBusy)
 			}
-			return nil, fmt.Errorf("%w: run_active_compact", session.ErrBusy)
-		}
-		c.refreshModelTargets()
-		if err := c.summaryRouteReady(); err != nil {
-			return nil, err
-		}
-		entries := historyEntriesFor(c.history)
-		protected := make(map[message.EntryID]bool)
-		for _, id := range c.unconsumedJobNotesOnPath() {
-			protected[id] = true
-		}
-		plan, err := compact.ChoosePlan(entries, c.stamp.View.Leaf, 2, protected)
-		if err != nil {
-			if errors.Is(err, compact.ErrNoCut) {
-				return nil, errNoCompactBenefit
+			if c.state == session.StateStopping || c.active.ending || c.active.policy != 0 {
+				return compactCall{}, fmt.Errorf("%w: stopping_rejects_compact", session.ErrBusy)
 			}
-			return nil, err
+			c.refreshModelTargets()
+			if err := c.summaryRouteReady(); err != nil {
+				return compactCall{}, err
+			}
+			cs := c.makeCompactState(opID, true, c.active.id)
+			cs.pending = true
+			c.compact = cs
+			c.publish(session.EventView, session.ViewEvent{Reason: "compact_start"})
+			return compactCall{cs: cs, deferred: true}, nil
 		}
-		prov := c.resolveProvider(c.summaryTarget.Provider, c.summaryTarget.Model)
-		if prov == nil {
-			return nil, session.ErrConflict
+		if c.navInFlight || c.admission != nil || len(c.pending) > 0 {
+			return compactCall{}, session.ErrBusy
 		}
-		cs, err := c.newCompactState(opID, true, plan, prov)
+		plan, prov, reason, err := c.buildCompactPlan(2)
+		if reason == "insufficient_history" {
+			return compactCall{}, errNoCompactBenefit
+		}
 		if err != nil {
-			return nil, err
+			return compactCall{}, err
 		}
-		if c.compactDoneIDs == nil {
-			c.compactDoneIDs = make(map[string]bool)
-		}
+		cs := c.makeCompactState(opID, true, "")
+		c.applyCompactPlan(cs, plan, prov)
 		c.compact = cs
 		c.publish(session.EventView, session.ViewEvent{Reason: "compact_start"})
-		return cs, nil
+		return compactCall{cs: cs}, nil
 	})
 	if errors.Is(err, errNoCompactBenefit) {
 		return session.CompactReceipt{Written: false, Reason: "insufficient_history"}, nil
@@ -169,12 +210,15 @@ func (s *Session) Compact(ctx context.Context, req session.CompactRequest) (sess
 	if err != nil {
 		return session.CompactReceipt{}, err
 	}
-	cs.startOnce.Do(func() {
-		go s.runCompactWorker(cs)
-	})
+	cs := res.cs
+	if !res.deferred {
+		cs.startOnce.Do(func() {
+			go s.runCompactWorker(cs)
+		})
+	}
 	select {
-	case out := <-cs.res:
-		return out.r, out.err
+	case <-cs.done:
+		return cs.outcome.r, cs.outcome.err
 	case <-ctx.Done():
 		return session.CompactReceipt{}, ctx.Err()
 	}
@@ -187,12 +231,123 @@ func (s *Session) CancelCompact(ctx context.Context, id string) error {
 	}
 	_, err := call(ctx, s, func(c *coordinator) (struct{}, error) {
 		if c.compact != nil && c.compact.id == id {
-			c.compact.canceled = true
-			c.compact.cancel()
+			c.cancelCompactState(c.compact)
 		}
 		return struct{}{}, nil
 	})
 	return err
+}
+
+func (c *coordinator) cancelCompactState(cs *compactState) {
+	if cs == nil || c.compact != cs {
+		return
+	}
+	cs.canceled = true
+	if cs.cancel != nil {
+		cs.cancel()
+	}
+	if cs.pending {
+		c.completeCompact(cs, session.CompactReceipt{Written: false, Reason: "canceled"}, nil)
+	}
+}
+
+func (c *coordinator) completeCompact(cs *compactState, receipt session.CompactReceipt, err error) {
+	if c.compact != cs {
+		return
+	}
+	c.compact = nil
+	if cs.cancel != nil {
+		cs.cancel()
+	}
+	if cs.manual {
+		if c.compactDoneIDs == nil {
+			c.compactDoneIDs = make(map[string]bool)
+		}
+		c.compactDoneIDs[cs.id] = true
+	}
+	c.publish(session.EventView, session.ViewEvent{Reason: "compact_end"})
+	cs.outcome = compactOutcome{r: receipt, err: err}
+	close(cs.done)
+	if resume := cs.resume; resume != nil {
+		cs.resume = nil
+		resume(c)
+	}
+}
+
+// maybeRunPendingCompact starts a deferred manual compaction registered during
+// this run at the current turn-close boundary. It returns true when the caller
+// must pause and wait for the completion callback to resume.
+func (c *coordinator) maybeRunPendingCompact(r *run, resume func(*coordinator)) bool {
+	cs := c.compact
+	if cs == nil || !cs.pending || cs.runID != r.id {
+		return false
+	}
+	plan, prov, reason, err := c.buildCompactPlan(2)
+	if err != nil || reason != "" {
+		c.completeCompact(cs, session.CompactReceipt{Written: false, Reason: reason}, err)
+		return false
+	}
+	c.applyCompactPlan(cs, plan, prov)
+	cs.pending = false
+	cs.resume = resume
+	cs.startOnce.Do(func() {
+		go c.s.runCompactWorker(cs)
+	})
+	return true
+}
+
+const compactSoftThresholdPercent int64 = 85
+
+// contextWindow returns the selected model's context window, or 0 when unknown.
+func (c *coordinator) contextWindow() int64 {
+	if c.s.cfg.ModelLimits == nil {
+		return 0
+	}
+	window, _ := c.s.cfg.ModelLimits(c.model.Provider, c.model.Model)
+	if window <= 0 {
+		return 0
+	}
+	return int64(window)
+}
+
+// maybeAutoCompact triggers one soft-threshold compaction per occupancy
+// crossing in a Run. The guard resets only after occupancy falls below 85%.
+func (c *coordinator) maybeAutoCompact(r *run, inputEst int64, resume func(*coordinator)) bool {
+	window := c.contextWindow()
+	if window <= 0 {
+		r.autoCompactCrossed = false
+		return false
+	}
+	over := inputEst*100 >= window*compactSoftThresholdPercent
+	if !over {
+		r.autoCompactCrossed = false
+		return false
+	}
+	if r.autoCompactCrossed {
+		return false
+	}
+	r.autoCompactCrossed = true
+	return c.startAutoCompact(r, resume)
+}
+
+func (c *coordinator) startAutoCompact(r *run, resume func(*coordinator)) bool {
+	if c.compact != nil {
+		return false
+	}
+	plan, prov, reason, err := c.buildCompactPlan(2)
+	if err != nil || reason != "" {
+		return false
+	}
+	id := "auto-" + c.s.cfg.NewID("compact")
+	cs := c.makeCompactState(id, false, r.id)
+	c.applyCompactPlan(cs, plan, prov)
+	c.compact = cs
+	c.publish(session.EventView, session.ViewEvent{Reason: "compact_start"})
+	cs.resume = resume
+	cs.startOnce.Do(func() {
+		go c.s.runCompactWorker(cs)
+	})
+	return true
 }
 
 func (s *Session) runCompactWorker(cs *compactState) {
@@ -211,27 +366,16 @@ func (s *Session) prepareInlineCompact(ctx context.Context, r *run) (*compactSta
 		if !c.targetConfirmed {
 			return nil, fmt.Errorf("%w: target_unconfirmed", session.ErrConflict)
 		}
-		if c.summarySameAsMain {
-			c.summaryConfirmed = c.targetConfirmed
+		plan, prov, reason, err := c.buildCompactPlan(1)
+		if reason == "insufficient_history" {
+			return nil, compact.ErrNoCut
 		}
-		entries := historyEntriesFor(c.history)
-		protected := make(map[message.EntryID]bool)
-		for _, id := range c.unconsumedJobNotesOnPath() {
-			protected[id] = true
-		}
-		plan, err := compact.ChoosePlan(entries, c.stamp.View.Leaf, 1, protected)
 		if err != nil {
 			return nil, err
-		}
-		prov := c.resolveProvider(c.summaryTarget.Provider, c.summaryTarget.Model)
-		if prov == nil {
-			return nil, session.ErrConflict
 		}
 		opID := "auto-" + c.s.cfg.NewID("compact")
-		cs, err := c.newCompactState(opID, false, plan, prov)
-		if err != nil {
-			return nil, err
-		}
+		cs := c.makeCompactState(opID, false, r.id)
+		c.applyCompactPlan(cs, plan, prov)
 		c.compact = cs
 		c.publish(session.EventView, session.ViewEvent{Reason: "compact_start"})
 		return cs, nil
@@ -242,10 +386,8 @@ func (s *Session) runInlineCompact(ctx context.Context, cs *compactState) (sessi
 	summary, stopReason, err := s.generateSummary(ctx, cs.prov, cs.summaryModel, cs.summaryMaxOut, cs.summaryInput)
 	s.postCompactDone(cs, summary, stopReason, err)
 	select {
-	case out := <-cs.res:
-		return out.r, out.err
 	case <-cs.done:
-		return session.CompactReceipt{Written: false, Reason: "closed"}, nil
+		return cs.outcome.r, cs.outcome.err
 	case <-ctx.Done():
 		return session.CompactReceipt{}, ctx.Err()
 	}
@@ -302,65 +444,40 @@ func (c *coordinator) finishCompact(cs *compactState) {
 	if c.compact != cs {
 		return
 	}
-	clearAndDeliver := func(r session.CompactReceipt, err error) {
-		if c.compact == cs {
-			c.compact = nil
-		}
-		if cs.manual {
-			if c.compactDoneIDs == nil {
-				c.compactDoneIDs = make(map[string]bool)
-			}
-			c.compactDoneIDs[cs.id] = true
-		}
-		c.publish(session.EventView, session.ViewEvent{Reason: "compact_end"})
-		select {
-		case cs.res <- compactOutcome{r: r, err: err}:
-		default:
-		}
-		close(cs.done)
-	}
-
 	if cs.canceled || cs.ctx.Err() != nil {
-		cs.cancel()
-		clearAndDeliver(session.CompactReceipt{Written: false, Reason: "canceled"}, nil)
+		c.completeCompact(cs, session.CompactReceipt{Written: false, Reason: "canceled"}, nil)
 		return
 	}
 	if c.closing || c.s.Disposed() {
-		cs.cancel()
-		clearAndDeliver(session.CompactReceipt{Written: false, Reason: "session_closed"}, nil)
+		c.completeCompact(cs, session.CompactReceipt{Written: false, Reason: "session_closed"}, nil)
 		return
 	}
 	if cs.summaryGenErr != nil {
-		cs.cancel()
 		reason := "summary_failed"
 		var pe *model.Error
 		if errors.As(cs.summaryGenErr, &pe) && pe.Category == model.ErrorContextOverflow {
 			reason = "summary_context_overflow"
 		}
-		clearAndDeliver(session.CompactReceipt{Written: false, Reason: reason}, cs.summaryGenErr)
+		c.completeCompact(cs, session.CompactReceipt{Written: false, Reason: reason}, cs.summaryGenErr)
 		return
 	}
 	if c.stamp.View.Leaf != cs.expectedLeaf || c.stamp.View.PathEpoch != cs.expectedPathEpoch || c.stamp.View.Revision != cs.expectedRevision {
-		cs.cancel()
-		clearAndDeliver(session.CompactReceipt{Written: false, Reason: "state_changed"}, nil)
+		c.completeCompact(cs, session.CompactReceipt{Written: false, Reason: "state_changed"}, nil)
 		return
 	}
 	c.refreshModelTargets()
 	if c.summaryTarget.TargetID != cs.summaryTargetID {
-		cs.cancel()
-		clearAndDeliver(session.CompactReceipt{Written: false, Reason: "target_changed"}, nil)
+		c.completeCompact(cs, session.CompactReceipt{Written: false, Reason: "target_changed"}, nil)
 		return
 	}
 	if err := c.summaryRouteReady(); err != nil {
-		cs.cancel()
-		clearAndDeliver(session.CompactReceipt{Written: false, Reason: "target_unconfirmed"}, nil)
+		c.completeCompact(cs, session.CompactReceipt{Written: false, Reason: "target_unconfirmed"}, nil)
 		return
 	}
 	entries := historyEntriesFor(c.history)
 	curCover, _ := compact.LatestCover(entries, c.stamp.View.Leaf)
 	if curCover != cs.prevCover {
-		cs.cancel()
-		clearAndDeliver(session.CompactReceipt{Written: false, Reason: "cover_stale"}, nil)
+		c.completeCompact(cs, session.CompactReceipt{Written: false, Reason: "cover_stale"}, nil)
 		return
 	}
 	id := message.EntryID(c.s.cfg.NewID("entry"))
@@ -372,8 +489,7 @@ func (c *coordinator) finishCompact(cs *compactState) {
 	origProj, err1 := history.ProjectMessages(entries, c.stamp.View.Leaf)
 	newProj, err2 := history.ProjectMessages(prospective, c.stamp.View.Leaf)
 	if err1 != nil || err2 != nil || estimateTokens(newProj) >= estimateTokens(origProj) || estimateTokens(newProj) == 0 {
-		cs.cancel()
-		clearAndDeliver(session.CompactReceipt{Written: false, Reason: "no_benefit"}, nil)
+		c.completeCompact(cs, session.CompactReceipt{Written: false, Reason: "no_benefit"}, nil)
 		return
 	}
 
@@ -382,14 +498,16 @@ func (c *coordinator) finishCompact(cs *compactState) {
 	c.index[item.ID] = len(c.history) - 1
 	c.stamp.View.Revision++
 	c.historyEvent(&item)
-	cs.cancel()
+	if cs.cancel != nil {
+		cs.cancel()
+	}
 	c.enqueueRawWrite(&item, &raw, func(m *journal.Meta) {
 		m.EntryCount = len(c.history)
 	}, nil, true, func(c *coordinator, writeErr error) {
 		if writeErr != nil {
-			clearAndDeliver(session.CompactReceipt{Written: false, Reason: "save_failed"}, writeErr)
+			c.completeCompact(cs, session.CompactReceipt{Written: false, Reason: "save_failed"}, writeErr)
 			return
 		}
-		clearAndDeliver(session.CompactReceipt{Entry: item.ID, Revision: c.stamp.View.Revision, Written: true, Reason: "compacted"}, nil)
+		c.completeCompact(cs, session.CompactReceipt{Entry: item.ID, Revision: c.stamp.View.Revision, Written: true, Reason: "compacted"}, nil)
 	})
 }

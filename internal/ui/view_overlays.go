@@ -672,6 +672,33 @@ func (a *DesktopApp) buildCatalogOverlays() {
 	})
 }
 
+// buildAttachmentPreviewOverlay mounts the active session's image preview
+// dialog at window root; Escape/closes dismiss via the active controller.
+func (a *DesktopApp) buildAttachmentPreviewOverlay() {
+	openSig, onClose := dialogBoolBridge(
+		func() bool {
+			_ = a.ActiveIDSig.Get()
+			ctrl := a.ActiveCtrl()
+			return ctrl != nil && ctrl.PreviewOpenSig.Get()
+		},
+		func(v bool) {
+			if !v {
+				if ctrl := a.ActiveCtrl(); ctrl != nil {
+					ctrl.DismissAttachmentPreviewOnUI()
+				}
+			}
+		},
+	)
+	host := kui.Column().Width(0).Height(0).Key("attachment-preview-host")
+	host.Dialog(openSig, kui.DialogOptions{Title: "", Width: 760, CloseOnScrim: false, OnClose: onClose}, func() {
+		ctrl := a.ActiveCtrl()
+		if ctrl == nil {
+			return
+		}
+		buildAttachmentPreviewContent(a, ctrl)
+	})
+}
+
 func (a *DesktopApp) buildConfirmOverlays() {
 	// Tab close choice: 后台保留 vs 停止并释放 (400).
 	tcSig, tcClose := dialogBoolBridge(
@@ -740,6 +767,9 @@ func (a *DesktopApp) buildConfirmOverlays() {
 					a.AddWDSig.Set(false)
 					if p != "" {
 						a.AddWorkspace(p)
+						if len(a.deferredAttachPaths) > 0 && a.ActiveIDSig.Peek() == "" && a.ActiveCtrl() == nil {
+							a.attachNewChatImages(nil)
+						}
 					}
 				})
 				addBtn.Style(kui.Disabled(func() bool { return a.AddWDPathSig.Get() == "" }))

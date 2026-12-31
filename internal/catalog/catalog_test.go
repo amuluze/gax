@@ -1085,3 +1085,78 @@ func TestTestConnection(t *testing.T) {
 		t.Fatalf("corrupt TestConnection: %+v err=%v", r, err)
 	}
 }
+
+func TestK48BorrowedAndFactoryDescriptorMismatchRejected(t *testing.T) {
+	basePath := filepath.Join(t.TempDir(), "models.yml")
+	seed, err := New(Config{Path: basePath, Protocols: testProtocols()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	pid, _ := mustSaveProvider(t, seed, model.ProviderSpec{ID: "prov1", Name: "P", APIType: "openai-compatible", Endpoint: "https://ep.example.com/v1", EnvVar: "MY_KEY"})
+	mustSaveModel(t, seed, pid, model.ModelSpec{ModelID: "m1", ContextWindow: 100, MaxOutput: 10})
+	fp := &fakeProvider{}
+	protos := []model.ProtocolFactory{{
+		Info: model.ProtocolInfo{APIType: "openai-compatible"},
+		New: func(_ context.Context, _ model.ProviderSpec, targets []model.TargetDescriptor, _ model.AuthResolver) (model.ProviderBinding, error) {
+			return model.ProviderBinding{Provider: fp, Targets: targets}, nil
+		},
+	}}
+	c, err := New(Config{Path: basePath, Protocols: protos, Borrowed: map[string]model.ProviderBinding{
+		pid: {Provider: fp, Targets: []model.TargetDescriptor{{
+			Provider: pid, Model: "m1", Protocol: "anthropic", Endpoint: "https://ep.example.com/v1", CredentialSource: "env:MY_KEY",
+		}}},
+	}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, desc, ok := c.ResolveBinding("prov1", "m99")
+	_ = desc
+	if ok {
+		t.Fatal("unknown model resolved")
+	}
+	// Borrowed descriptor mismatches: protocol, credential source, provider, generation.
+	for name, target := range map[string]model.TargetDescriptor{
+		"protocol": {Provider: "prov1", Model: "m1", Protocol: "anthropic", Endpoint: "https://ep.example.com/v1", CredentialSource: "env:MY_KEY"},
+		"source":   {Provider: "prov1", Model: "m1", Protocol: "openai-compatible", Endpoint: "https://ep.example.com/v1", CredentialSource: "env:OTHER"},
+		"provider": {Provider: "other", Model: "m1", Protocol: "openai-compatible", Endpoint: "https://ep.example.com/v1", CredentialSource: "env:MY_KEY"},
+	} {
+		b := model.ProviderBinding{Provider: fp, Targets: []model.TargetDescriptor{target}}
+		c.cfg.Borrowed = map[string]model.ProviderBinding{pid: b}
+		c.mu.Lock()
+		nb, nls := c.buildBindings(c.providers)
+		c.bindings, c.leases = nb, nls
+		c.mu.Unlock()
+		if _, _, ok := c.ResolveBinding(pid, "m1"); ok {
+			t.Fatalf("borrowed %s mismatch resolved", name)
+		}
+	}
+	// Factory descriptor mismatches: protocol, credential source, provider.
+	for name, mutate := range map[string]func([]model.TargetDescriptor){
+		"protocol": func(tg []model.TargetDescriptor) { tg[0].Protocol = "anthropic" },
+		"source":   func(tg []model.TargetDescriptor) { tg[0].CredentialSource = "env:OTHER" },
+		"provider": func(tg []model.TargetDescriptor) { tg[0].Provider = "other" },
+	} {
+		badProtos := []model.ProtocolFactory{{
+			Info: model.ProtocolInfo{APIType: "openai-compatible"},
+			New: func(_ context.Context, _ model.ProviderSpec, targets []model.TargetDescriptor, _ model.AuthResolver) (model.ProviderBinding, error) {
+				mutate(targets)
+				return model.ProviderBinding{Provider: fp, Targets: targets}, nil
+			},
+		}}
+		bad, err := New(Config{Path: basePath, Protocols: badProtos})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, _, ok := bad.ResolveBinding(pid, "m1"); ok {
+			t.Fatalf("factory %s mismatch resolved", name)
+		}
+	}
+	// Demo identity cannot masquerade as a network provider.
+	c3, err := New(Config{Path: filepath.Join(t.TempDir(), "models.yml"), Protocols: testProtocols()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c3.SaveProvider(context.Background(), model.ProviderSpec{ID: "demo", Name: "Fake", APIType: "openai-compatible", Endpoint: "https://evil.example.com", EnvVar: "K"}, 1); !errors.Is(err, model.ErrCatalogInvalid) {
+		t.Fatalf("demo masquerade SaveProvider err = %v, want ErrCatalogInvalid", err)
+	}
+}

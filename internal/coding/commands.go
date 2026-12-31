@@ -206,7 +206,7 @@ func (c *coordinator) finishCommand(t *ticket, origin commandOrigin, res extensi
 		item := session.HistoryItem{
 			ID: message.EntryID(c.s.cfg.NewID("entry")), ParentID: c.stamp.View.Leaf,
 			At: c.s.cfg.Now().UTC(), Type: "note", Advance: false, ModelVisible: false,
-			Source: "command", Summary: noteText,
+			Source: "command", Command: strings.TrimSpace(t.input.Text), Summary: noteText,
 		}
 		c.history = append(c.history, item)
 		c.index[item.ID] = len(c.history) - 1

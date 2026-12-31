@@ -335,9 +335,9 @@ func openResumed(ctx context.Context, cfg Config, params OpenOptions, onClose fu
 		}
 		nextMeta.MetaCASRevision = rev
 	}
-	var project projectConfig
+	var policy configPolicy
 	if !cfg.Offline {
-		project, err = loadProjectConfig(nextMeta.CWD)
+		policy, err = loadConfig(nextMeta.CWD)
 		if err != nil {
 			lease.Close()
 			guard.Close()
@@ -355,7 +355,7 @@ func openResumed(ctx context.Context, cfg Config, params OpenOptions, onClose fu
 	}
 	return assembleSession(cfg, params, openAssembly{
 		meta: nextMeta, manifest: manifest, entries: entries, leaf: leaf, pos: pos, lease: lease, guard: guard,
-		project: project, onClose: onClose,
+		policy: policy, onClose: onClose,
 	})
 }
 
@@ -438,7 +438,7 @@ type openAssembly struct {
 	lease    journal.Writer
 	reader   journal.Reader
 	guard    io.Closer
-	project  projectConfig
+	policy   configPolicy
 	onClose  func(message.SessionID)
 }
 
@@ -457,7 +457,7 @@ func assembleSession(cfg Config, params OpenOptions, a openAssembly) (*Session, 
 			Instance: instance, Generation: a.pos.Generation, Revision: uint64(len(a.entries)), Leaf: a.leaf,
 		}},
 		settled: &settlement{done: make(chan struct{})}, workspaceID: a.meta.WorkspaceID,
-		approvalFloor: combineFloor(cfg.ApprovalFloor, a.project.floor), projectDeny: append([]string(nil), a.project.denyPaths...),
+		approvalFloor: combineFloor(cfg.ApprovalFloor, a.policy.floor), configDeny: append([]string(nil), a.policy.denyPaths...),
 		questions: make(map[string]*question), nextOrder: make(map[message.EntryID]uint64), configRevision: 1,
 	}
 	c.approvalMode = stricterApproval(session.ApprovalWrite, c.approvalFloor)
@@ -505,7 +505,7 @@ func assembleSession(cfg Config, params OpenOptions, a openAssembly) (*Session, 
 	s.setupRuntimeServices(&cfg)
 	s.cfg = cfg
 	c.initJobTracking(cfg, a.entries, a.manifest)
-	registry, err := s.buildToolRegistry(ctxForAssembly(), cfg, a.project.denyPaths)
+	registry, err := s.buildToolRegistry(ctxForAssembly(), cfg, a.policy.denyPaths)
 	if err != nil {
 		if a.lease != nil {
 			a.lease.Close()

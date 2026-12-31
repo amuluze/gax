@@ -35,6 +35,9 @@ func providerSpecIssue(spec model.ProviderSpec) (field, reason string) {
 	if spec.APIType == "" {
 		return "api_type", "api_type 不能为空"
 	}
+	if spec.ID == "demo" && spec.APIType != "demo" {
+		return "id", "demo 为内置保留服务商 ID"
+	}
 	if spec.APIType == "demo" {
 		if spec.Endpoint != "" {
 			return "endpoint", "demo 服务商不允许填写 endpoint"

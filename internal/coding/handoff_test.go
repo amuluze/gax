@@ -543,3 +543,57 @@ func (b *failFirstMetaStore) SaveMeta(ctx context.Context, expected uint64, m jo
 	}
 	return b.MemoryBackend.SaveMeta(ctx, expected, m)
 }
+
+func TestSnapshotStreamPreviewKeepsReasoningAndTextBlocks(t *testing.T) {
+	ctx := t.Context()
+	started := make(chan struct{})
+	release := make(chan struct{})
+	provider := providerFunc(func(ctx context.Context, req model.Request, emit func(model.Delta) error) (model.Final, error) {
+		if err := emit(model.Delta{Block: 0, Kind: "reasoning", Fragment: "think"}); err != nil {
+			return model.Final{}, err
+		}
+		if err := emit(model.Delta{Block: 0, Kind: "text", Fragment: "answer"}); err != nil {
+			return model.Final{}, err
+		}
+		close(started)
+		select {
+		case <-release:
+		case <-ctx.Done():
+			return model.Final{}, ctx.Err()
+		}
+		return textFinal("done"), nil
+	})
+	cfg := scriptedConfig(journal.NewMemory(), provider, nil)
+	s := openWith(t, cfg, OpenOptions{CWD: "/logical"})
+	snap, _ := s.Snapshot(ctx)
+	if _, err := s.SetWorkspaceEnabled(ctx, snap.WorkspaceID, true); err != nil {
+		t.Fatal(err)
+	}
+	r, err := s.Submit(ctx, session.Input{ID: "p", Route: session.Prompt, Text: "hello"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	<-started
+	snap, _ = s.Snapshot(ctx)
+	if len(snap.Streams) != 2 {
+		t.Fatalf("expected reasoning + text previews, got %+v", snap.Streams)
+	}
+	if snap.Streams[0].Kind != "reasoning" || snap.Streams[0].Text != "think" ||
+		snap.Streams[1].Kind != "text" || snap.Streams[1].Text != "answer" {
+		t.Fatalf("reasoning leaked into answer block: %+v", snap.Streams)
+	}
+	if _, err := s.Abort(ctx, r.Run, session.Interrupt); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.WaitRun(ctx, r.Run); err != nil {
+		t.Fatal(err)
+	}
+	_, _ = s.WaitForSettled(ctx)
+	snap, _ = s.Snapshot(ctx)
+	if len(snap.FailedStreams) != 2 {
+		t.Fatalf("expected both unfinished blocks in FailedStreams, got %+v", snap.FailedStreams)
+	}
+	if len(snap.Streams) != 0 {
+		t.Fatalf("finished run must not keep live streams, got %+v", snap.Streams)
+	}
+}

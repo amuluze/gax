@@ -178,13 +178,14 @@ type coordinator struct {
 	revocationPending bool
 	approvalFloor     session.ApprovalMode
 	approvalMode      session.ApprovalMode
-	projectDeny       []string
+	configDeny        []string
 	model             session.ModelSelection
 	targetConfirmed   bool
 	summaryTarget     session.ModelSelection
 	summaryConfirmed  bool
 	thinking          model.ThinkingConfig
 	configRevision    session.ConfigRevision
+	workspaceEpoch    uint64
 
 	pending      []*queuedInput
 	pendingOrder uint64
@@ -256,10 +257,10 @@ func Open(ctx context.Context, cfg Config, params OpenOptions, onClose func(mess
 	if workspaceID == "" && params.CWD != "" {
 		return nil, session.ErrWorkspaceChanged
 	}
-	var project projectConfig
+	var policy configPolicy
 	var err error
 	if !cfg.Offline {
-		project, err = loadProjectConfig(params.CWD)
+		policy, err = loadConfig(params.CWD)
 		if err != nil {
 			return nil, err
 		}
@@ -291,7 +292,7 @@ func Open(ctx context.Context, cfg Config, params OpenOptions, onClose func(mess
 		state:       session.StateIdle,
 		stamp:       session.Stamp{Session: s.id, At: session.Cursor{Instance: instance}, View: session.ViewID{Instance: instance, Generation: m.Position.Generation}},
 		settled:     &settlement{done: make(chan struct{})},
-		workspaceID: workspaceID, approvalFloor: combineFloor(cfg.ApprovalFloor, project.floor), projectDeny: project.denyPaths, questions: make(map[string]*question),
+		workspaceID: workspaceID, approvalFloor: combineFloor(cfg.ApprovalFloor, policy.floor), configDeny: policy.denyPaths, questions: make(map[string]*question),
 		nextOrder: make(map[message.EntryID]uint64), configRevision: 1,
 	}
 	s.setupRuntimeServices(&cfg)
@@ -327,7 +328,7 @@ func Open(ctx context.Context, cfg Config, params OpenOptions, onClose func(mess
 	if manifest.DenyExecution {
 		c.revocationPending = true
 	}
-	registry, err := s.buildToolRegistry(ctx, cfg, project.denyPaths)
+	registry, err := s.buildToolRegistry(ctx, cfg, policy.denyPaths)
 	if err != nil {
 		lease.Close()
 		guard.Close()
@@ -413,14 +414,9 @@ func (c *coordinator) serve(onClose func(message.SessionID)) {
 			if c.active != nil {
 				c.stop(c.active, session.Interrupt, "session_closed")
 			}
-			if c.compact != nil {
-				c.compact.canceled = true
-				c.compact.cancel()
-			}
 		}
-		if c.closing && c.compact != nil && !c.compact.canceled {
-			c.compact.canceled = true
-			c.compact.cancel()
+		if c.closing && c.compact != nil {
+			c.cancelCompactState(c.compact)
 		}
 		if c.closing && !c.jobsCleanupStarted {
 			c.jobsCleanupStarted = true

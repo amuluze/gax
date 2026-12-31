@@ -45,6 +45,7 @@ type Entry struct {
 	At             time.Time
 	InputID        message.InputID
 	Summary        string
+	Command        string
 	Message        *message.Message
 	Synthetic      bool
 	Source         string
@@ -240,6 +241,7 @@ func FromHistoryItem(h session.HistoryItem) Entry {
 		At:           h.At,
 		InputID:      h.InputID,
 		Summary:      h.Summary,
+		Command:      h.Command,
 		Synthetic:    h.Synthetic,
 		Source:       h.Source,
 		ModelVisible: h.ModelVisible,
@@ -284,6 +286,7 @@ func ToHistoryItem(e Entry) session.HistoryItem {
 		ParentID:     e.ParentID,
 		Type:         e.Type,
 		Summary:      e.Summary,
+		Command:      e.Command,
 		Synthetic:    e.Synthetic,
 		Source:       e.Source,
 		ModelVisible: e.ModelVisible,
@@ -508,6 +511,7 @@ func EncodeEntry(e Entry) ([]byte, error) {
 		switch kind {
 		case "note":
 			pw.Source = e.Source
+			pw.Command = e.Command
 			if pw.Source == "" && e.Verification != nil {
 				pw.Source = "verification"
 			}
@@ -646,6 +650,7 @@ func decodeEntryLine(line []byte) (Entry, error) {
 			e.Summary = e.Job.Command
 		case "note":
 			e.Source = pw.Source
+			e.Command = pw.Command
 			e.Note = pw.Text
 			e.Summary = pw.Text
 			if pw.ModelVisible != nil {

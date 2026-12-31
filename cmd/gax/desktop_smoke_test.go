@@ -31,6 +31,15 @@ func TestMain(m *testing.M) {
 		fmt.Println("GAX_VISUAL_OK")
 		os.Exit(0)
 	}
+	if os.Getenv("GAX_DESKTOP_VISUAL_SESSION") == "1" {
+		runtime.LockOSThread()
+		if err := runSessionVisualCaptureChild(); err != nil {
+			fmt.Fprintln(os.Stderr, "GAX_VISUAL_SESSION_FAIL:", err)
+			os.Exit(1)
+		}
+		fmt.Println("GAX_VISUAL_SESSION_OK")
+		os.Exit(0)
+	}
 	if os.Getenv("GAX_DESKTOP_SMOKE_CHILD") == "1" {
 		runtime.LockOSThread()
 		if err := runNativeDesktopSmokeChild(); err != nil {

@@ -223,6 +223,7 @@ type HistoryItem struct {
 	Type                            string           // "message" | "job" | "compaction" | "meta_change" | "note" | "exec_start"
 	Message                         *message.Message // 展示投影（已剥离 Opaque）；非消息条目可为空并用 Summary 描述
 	Summary                         string
+	Command                         string          // 仅 source=command 的本地命令记录原文（含 / 与参数）
 	Source                          string          // 非消息来源标签（如 verification / job_result / late_evidence）
 	ModelVisible                    bool            // 仅 job_result 且 true 时进入模型 user 文本投影
 	JobID                           message.JobID   // 仅 job_result note 关联的后台作业 ID

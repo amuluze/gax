@@ -161,7 +161,7 @@ func (c *coordinator) prepareToolGate(r *run, call message.Call, resources []too
 	}
 	cwd := c.meta.CWD
 	gate := toolGate{cwd: cwd, status: message.ResultDenied}
-	if tools.SensitivePaths(call, cwd, resources, c.projectDeny...) {
+	if tools.SensitivePaths(call, cwd, resources, c.configDeny...) {
 		gate.reason = "sensitive_path"
 		return gate
 	}
@@ -176,6 +176,7 @@ func (c *coordinator) prepareToolGate(r *run, call message.Call, resources []too
 		if !c.verifyWorkspace() {
 			c.workspaceEnabled = false
 			c.revocationPending = true
+			c.workspaceEpoch++
 			c.invalidateQuestions("workspace_disabled")
 			c.enqueueWorkspaceWrite(nil, func(m *journal.Meta) { m.WorkspaceEnabled = false }, func(m *journal.Manifest) { m.DenyExecution = true }, true, func(c *coordinator, err error) {
 				if err != nil {
@@ -218,7 +219,7 @@ func (c *coordinator) recheckTool(r *run, call message.Call, resources []tool.Re
 	}
 	cwd := c.meta.CWD
 	gate := toolGate{cwd: cwd, status: message.ResultDenied}
-	if tools.SensitivePaths(call, cwd, resources, c.projectDeny...) {
+	if tools.SensitivePaths(call, cwd, resources, c.configDeny...) {
 		gate.reason = "sensitive_path"
 		return gate
 	}
@@ -230,6 +231,7 @@ func (c *coordinator) recheckTool(r *run, call message.Call, resources []tool.Re
 		if !c.verifyWorkspace() {
 			c.workspaceEnabled = false
 			c.revocationPending = true
+			c.workspaceEpoch++
 			c.invalidateQuestions("workspace_disabled")
 			c.enqueueWorkspaceWrite(nil, func(m *journal.Meta) { m.WorkspaceEnabled = false }, func(m *journal.Manifest) { m.DenyExecution = true }, true, func(c *coordinator, err error) {
 				if err != nil {

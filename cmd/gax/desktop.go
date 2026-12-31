@@ -184,6 +184,7 @@ func runDesktop(args []string, stdout, stderr io.Writer) int {
 					w.SetThemeMode(app.ThemeSystem)
 				}
 			},
+			ReadClipboardImage: readClipboardImage,
 			OpenFiles: func() []string {
 				if w == nil {
 					return nil

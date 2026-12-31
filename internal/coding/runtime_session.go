@@ -32,7 +32,7 @@ func (s *Session) setupRuntimeServices(cfg *Config) {
 	}
 }
 
-func (s *Session) sessionToolRegistrations(cfg Config, projectDeny []string) ([]tool.Registration, error) {
+func (s *Session) sessionToolRegistrations(cfg Config, denyPaths []string) ([]tool.Registration, error) {
 	custom := append([]tool.Registration(nil), cfg.Tools...)
 	if !cfg.EnableBuiltins || cfg.Offline || s.opts.ReadOnly {
 		return custom, nil
@@ -45,7 +45,7 @@ func (s *Session) sessionToolRegistrations(cfg Config, projectDeny []string) ([]
 			return s.putToolBlob(ctx, mediaType, r)
 		},
 		EditMode:    cfg.BuiltinEditMode,
-		ProjectDeny: func(string) []string { return projectDeny },
+		ProjectDeny: func(string) []string { return denyPaths },
 		ReadVirtual: s.readSkillVirtual,
 	})
 	regs = append(regs, builtins...)
@@ -68,8 +68,8 @@ func (s *Session) sessionToolRegistrations(cfg Config, projectDeny []string) ([]
 	return regs, nil
 }
 
-func (s *Session) buildToolRegistry(ctx context.Context, cfg Config, projectDeny []string) (*tools.Registry, error) {
-	regs, err := s.sessionToolRegistrations(cfg, projectDeny)
+func (s *Session) buildToolRegistry(ctx context.Context, cfg Config, denyPaths []string) (*tools.Registry, error) {
+	regs, err := s.sessionToolRegistrations(cfg, denyPaths)
 	if err != nil {
 		return nil, err
 	}

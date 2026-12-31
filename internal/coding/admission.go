@@ -278,7 +278,7 @@ func (c *coordinator) admit(t *ticket) {
 		c.reject(t, "nav_in_progress")
 		return
 	}
-	if c.compact != nil {
+	if c.active == nil && c.compact != nil {
 		c.reject(t, "compact_in_progress")
 		return
 	}

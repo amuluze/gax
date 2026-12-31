@@ -333,6 +333,9 @@ func (c *coordinator) decideAfterAssistantEnd(r *run, followUp bool) {
 		c.drainWrites(func() { c.decideAfterAssistantEnd(r, followUp) })
 		return
 	}
+	if c.maybeRunPendingCompact(r, func(c *coordinator) { c.decideAfterAssistantEnd(r, followUp) }) {
+		return
+	}
 	if len(c.pendingJobNotes) > 0 {
 		r.followUpModel = true
 		c.directLoop(r, loopContinue)
@@ -356,6 +359,18 @@ func (c *coordinator) decideAfterAssistantEnd(r *run, followUp bool) {
 	}
 	c.directLoop(r, loopExit)
 	c.endRun(r, true, "completed")
+}
+
+func (c *coordinator) enterWaiting(r *run) {
+	if c.active != r || r.policy != 0 || r.ending || c.s.Disposed() {
+		return
+	}
+	r.yieldWaiting = false
+	c.state = session.StateWaiting
+	c.publish(session.EventRun, session.RunEvent{State: c.state})
+	if len(c.pendingJobNotes) > 0 || len(c.pending) > 0 {
+		c.wakeWaiting(r)
+	}
 }
 
 func (c *coordinator) wakeWaiting(r *run) {

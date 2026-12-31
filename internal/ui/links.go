@@ -19,6 +19,12 @@ func (a *DesktopApp) markdownNode(source string) *kui.Node {
 	return kmd.Markdown(source, kmd.Options{OnLink: a.openLinkOnUI})
 }
 
+// markdownNodeFunc renders Markdown from a reactive text source so streaming
+// fragments update only changed blocks instead of rebuilding the row node.
+func (a *DesktopApp) markdownNodeFunc(source func() string) *kui.Node {
+	return kmd.Markdown(source, kmd.Options{OnLink: a.openLinkOnUI})
+}
+
 // normalizeExternalHTTPURL allows only absolute http/https URLs with a host and
 // no control characters. Model-authored Markdown is untrusted: non-web schemes
 // (file:, data:, javascript:, custom app schemes) must never reach LaunchServices.
