@@ -22,23 +22,23 @@ import (
 const offlineMaxOutput = 262144
 
 type run struct {
-	id                 message.RunID
-	done               chan struct{}
-	ctx                context.Context
-	cancel             context.CancelFunc
-	policy             session.StopPolicy
-	stopReason         string
-	result             session.RunResult
-	stopResult         session.StopResult
-	stopErr            error
-	ended              time.Time
-	ending             bool
-	version            uint64
-	text               strings.Builder
-	previews           map[streamBlockKey]session.StreamPreview
-	turn               uint64
-	generations        int
-	tokensUsed         int64
+	id          message.RunID
+	done        chan struct{}
+	ctx         context.Context
+	cancel      context.CancelFunc
+	policy      session.StopPolicy
+	stopReason  string
+	result      session.RunResult
+	stopResult  session.StopResult
+	stopErr     error
+	ended       time.Time
+	ending      bool
+	version     uint64
+	text        strings.Builder
+	previews    map[streamBlockKey]session.StreamPreview
+	turn        uint64
+	generations int
+	tokensUsed  int64
 	// inflightTokens is usage already reported by attempts of the logical
 	// request in flight; BudgetOK counts it so a retry burst cannot spend past
 	// MaxTokens before generated() commits the summed usage and clears it.

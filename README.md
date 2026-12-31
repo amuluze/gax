@@ -21,6 +21,7 @@ Kite 依赖通过标准 Go Modules 钉到 `v1.5.3-0.20261230152923-4b631661e9a8`
   - `gax print [flags] "任务"`：非交互失败关闭审批，未确认目标时打印脱敏 `TargetID` 并退出 **2**（零网络发送）；`--confirm-target <TargetID>` 或持久确认后才发送，`--yolo` 仅设档位并告警，每次打开须显式 `--enable-workspace`。退出码：成功 **0**、任务失败 **1**、参数/配置/未确认 **2**、用户停止 **130**；`--output-format json` 输出 JSON 终态。
   - `gax chat [--resume <id> --enable-workspace ...]`：行交互不自动续跑，运行中普通输入转 Steer；斜杠命令 `/confirm-target`、`/confirm-summary-target`、`/approve` `/deny`、`/restore <id> staged|merge`、`/jobs` `/cancel <job-id>`、`/resolve-job <id> <说明>`、`/flush`、`/cancel-compact <id>`、`/continue`、`/withdraw`、`/exit`。
   - `gax sessions list`、`gax sessions show <id>`（只读，不执行不修复、不输出 `Opaque`）、`gax sessions resolve-job <sid> <jid> <说明>`。
+  - `gax models probe <provider/model>`：只读探测模型能力（上下文窗口 / 最大输出 / 思考档位）并输出 JSON，不写 `models.yml`；`print` / `chat` 另支持 `--summary-model <provider/id>` 选择独立摘要模型（与主模型不同时须经 `/confirm-summary-target` 确认）。`--output-format json` 仅 `print` 支持，`chat` 传入非默认值直接报错（退出 2）。
 - **项目审批配置**：非 `OfflineDemo` 在 Open 与 `Config.Reload(ReloadConfig)` 时读取 `<cwd>/.gax/config.yml`，只接受两个键：
 
 ```yaml
@@ -52,11 +53,11 @@ deny_paths:          # 相对工作区的文件/目录前缀，或含 *、**、?
 |---|---|
 | [DESIGN.md](DESIGN.md) | 设计规范 v1.16（根总纲）：设计意图、视觉基调、通用文案、无障碍底线、改稿规则与评审清单 |
 | [.docs/design/desktop.md](.docs/design/desktop.md) | 桌面设计规范 v1.16（产品面模块）：token、页面地图、布局、组件、文案表、响应式、视觉验收口径与设计缺口台账 |
-| [.docs/architecture.md](.docs/architecture.md) | 架构设计 v4.13：授权、数据、进程与事务边界，执行与恢复、扩展口、S1–S12 场景 |
-| [.docs/go-kernel.md](.docs/go-kernel.md) | Go 内核设计 v2.12：公开签名、并发与存储协议、K01–K63 验收项、G01–G99 裁决 |
-| [.docs/architecture-diagrams.md](.docs/architecture-diagrams.md) | 架构图索引 v2.12（另附跨层总览 [architecture-overview.svg](.docs/assets/architecture-overview.svg) 与 [architecture-deep-dive.svg](.docs/assets/architecture-deep-dive.svg)） |
-| [.docs/batches.md](.docs/batches.md) | 实现批次拆分 v2.13：契约准备 0、内核纵向切片 1A–1F、桌面 2、按需扩展 3 |
-| [DOCUMENT.md](DOCUMENT.md) | 文档系统规范 v1.9：文档分层、权威顺序、版本与更新流程、文档门禁与检查清单 |
+| [.docs/architecture.md](.docs/architecture.md) | 架构设计 v4.14：授权、数据、进程与事务边界，执行与恢复、扩展口、S1–S12 场景 |
+| [.docs/go-kernel.md](.docs/go-kernel.md) | Go 内核设计 v2.13：公开签名、并发与存储协议、K01–K63 验收项、G01–G99 裁决 |
+| [.docs/architecture-diagrams.md](.docs/architecture-diagrams.md) | 架构图索引 v2.13（另附跨层总览 [architecture-overview.svg](.docs/assets/architecture-overview.svg) 与 [architecture-deep-dive.svg](.docs/assets/architecture-deep-dive.svg)） |
+| [.docs/batches.md](.docs/batches.md) | 实现批次拆分 v2.14：契约准备 0、内核纵向切片 1A–1F、桌面 2、按需扩展 3 |
+| [DOCUMENT.md](DOCUMENT.md) | 文档系统规范 v1.10：文档分层、权威顺序、版本与更新流程、文档门禁与检查清单 |
 | [.pen/gax.ax](.pen/gax.ax) | 38 页设计稿、14 个 symbol（位于 `.pen`，用画布工具预览） |
 | [AGENTS.md](AGENTS.md) | 协作入口：文档地图、门禁命令、开发命令与协作约束 |
 

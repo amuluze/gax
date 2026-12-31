@@ -1,5 +1,7 @@
-# gax 架构设计 v4.13（精简核心基线）
+# gax 架构设计 v4.14（精简核心基线）
 
+> **v4.14 修订（2027-01-01）**：与 [Go 内核设计](go-kernel.md) v2.13 同步 P1 契约长尾闭合（发现缓存 `Reload` 收养、K42 即时用量、路由快照联动文字按实际机制修订），Headless CLI 契约补齐三项既有能力入口：`--summary-model <provider/id>` 显式选择独立摘要模型（与主模型不同时须 `/confirm-summary-target <id>` 单独确认）、`gax models probe <provider/model>` 只读探测模型能力并输出 JSON（不写 `models.yml`）、`--output-format json` 仅 `print` 支持而 `chat` 传入即按输入错误退出（不再静默忽略）。其余契约文本不变；实现与证据见 [批次 §3.3.3](batches.md)。以下为 v4.13 历史修订。
+>
 > **v4.13 修订（2027-01-01）**：与 [Go 内核设计](go-kernel.md) v2.12 同步 G94–G99 限额与冷读机制闭合——写队列序列化字节背压与派发暂停、文本增量 16ms / 512 字节合并、正文 32 MiB 字节 LRU 与 `Reader.ReadRange` 定向冷读、冷回执可丢弃磁盘索引、Steer 32 组 / Run、工具输出 8 MiB / 槽与会话 32 MiB 完成缓冲预留；§5.2 与 §6 契约文本不变，实现与证据见 [批次 §3.3.3](batches.md)。以下为 v4.12 历史修订。
 >
 > **v4.12 修订（2026-12-31）**：与 [Go 内核设计](go-kernel.md) v2.11 同步系统提示与契约闭合：请求快照按「固定基础指令块 → 项目说明 → Skill 索引 → `BeforeRequest` 片段 → 会话尾部指令」组装，项目说明按 §5.2 上限截断并标注来源，`AGENTS.md` 存在但被拒绝或不可读时不回退 `README.md`，`OfflineDemo` 不读项目说明；Skill 解析诊断经 `Snapshot.SkillDiagnostics` 与 `ConfigEvent.SkillDiagnostics` 暴露给宿主。`CancelCompact` 对不匹配 ID 返回 `ErrStale`，工具同名冲突在 `sdk.New` 阶段返回 `ErrConflict`，Runtime 模型请求信号量默认 32 且不再静默压到 16，用户终端回滚默认统一 10000 行。
@@ -240,7 +242,7 @@ stateDiagram-v2
 
 `Inbox.ResolveRestore(ctx,id, RestoreResolution{ToStaged bool, Draft message.DraftState})` 用一次元数据 CAS 同时删除批次并按原序转暂存，或写入调用方经用户确认合并的草稿（`Draft.Revision` 作预期版本）。批次不存在不能重复消费；版本冲突或写失败不消耗批次；应答丢失先重读快照核对，不重复拼接。未领取项不阻塞静稳、不自动投递。
 
-**CLI（G74）**：`gax chat --resume <id>` 按保存绑定恢复，不自动重放；每次打开都须用 `--enable-workspace` 才显式启用所见工作区，`--yolo` 单独只请求模式。交互控制 `/approve <id>`、`/deny <id>`、`/restore <id> staged|merge`、`/jobs`、`/cancel <job-id>`、`/resolve-job <id> <说明>`、`/flush`、`/confirm-target <id>`、`/confirm-summary-target <id>`、`/cancel-compact <id>` 直达对应窄接口，不作提示词发送。合并须展示并确认新草稿，版本冲突保留批次。Print 可用 `--confirm-target <id>` 明确确认该目标，非交互不代答。退出码：0 成功、1 任务失败、2 配置或输入错误、130 已停止。
+**CLI（G74）**：`gax chat --resume <id>` 按保存绑定恢复，不自动重放；每次打开都须用 `--enable-workspace` 才显式启用所见工作区，`--yolo` 单独只请求模式。交互控制 `/approve <id>`、`/deny <id>`、`/restore <id> staged|merge`、`/jobs`、`/cancel <job-id>`、`/resolve-job <id> <说明>`、`/flush`、`/confirm-target <id>`、`/confirm-summary-target <id>`、`/cancel-compact <id>` 直达对应窄接口，不作提示词发送。合并须展示并确认新草稿，版本冲突保留批次。Print 可用 `--confirm-target <id>` 明确确认该目标，非交互不代答。`print` / `chat` 可用 `--summary-model <provider/id>` 显式选择独立摘要模型（与主模型不同时须经 `/confirm-summary-target <id>` 单独确认，不自动发送）；`gax models probe <provider/model>` 只读探测模型能力并以 JSON 输出，不写 `models.yml`；`--output-format json` 仅 `print` 支持，`chat` 传入非默认值按输入错误退出。退出码：0 成功、1 任务失败、2 配置或输入错误、130 已停止。
 
 ### 3.4 一条完整执行路径
 
