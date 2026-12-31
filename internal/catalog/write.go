@@ -260,7 +260,6 @@ func (c *Catalog) commitWrite(ctx context.Context, opt commitOptions, build func
 	if err != nil {
 		return 0, err
 	}
-	c.firePublish()
 	return newRev, nil
 }
 
@@ -396,7 +395,6 @@ func (c *Catalog) hideDiscoveredModel(ctx context.Context, ref model.ModelRef, t
 	if err != nil {
 		return 0, err
 	}
-	c.firePublish()
 	return newRev, nil
 }
 

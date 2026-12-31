@@ -119,9 +119,32 @@ func (s *Session) generateWithRecovery(ctx context.Context, r *run, gen uint64, 
 			defer cancel()
 			ok, err := call(cctx, s, func(c *coordinator) (bool, error) {
 				return c.active == r && !r.ending && r.policy == 0 &&
-					r.tokensUsed < c.s.cfg.Loop.MaxTokens && r.generations < c.s.cfg.Loop.MaxGenerates, nil
+					r.tokensUsed+r.inflightTokens < c.s.cfg.Loop.MaxTokens && r.generations < c.s.cfg.Loop.MaxGenerates, nil
 			})
 			return err == nil && ok
+		},
+		// K42: an attempt's reported usage counts against the Run budget as
+		// soon as the attempt returns, so the retry decision that follows sees
+		// it (generated() commits the summed usage and clears the counter).
+		OnAttemptUsage: func(_ int, u model.Usage) {
+			var n int64
+			if u.Input != nil {
+				n += *u.Input
+			}
+			if u.Output != nil {
+				n += *u.Output
+			}
+			if n == 0 {
+				return
+			}
+			cctx, cancel := context.WithTimeout(ctx, 3*time.Second)
+			defer cancel()
+			_, _ = call(cctx, s, func(c *coordinator) (struct{}, error) {
+				if c.active == r {
+					r.inflightTokens += n
+				}
+				return struct{}{}, nil
+			})
 		},
 	}
 

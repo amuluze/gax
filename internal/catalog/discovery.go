@@ -747,7 +747,6 @@ func (c *Catalog) RefreshDiscovery(ctx context.Context, providerID string) (mode
 	if err != nil {
 		return fail(err)
 	}
-	c.firePublish()
 	return c.View(ctx)
 }
 
@@ -881,7 +880,6 @@ func (c *Catalog) ProbeCapabilities(ctx context.Context, providerID, modelID str
 	if err != nil {
 		return model.ModelCapabilities{}, err
 	}
-	c.firePublish()
 	return final, nil
 }
 

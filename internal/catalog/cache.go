@@ -1,6 +1,7 @@
 package catalog
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
@@ -81,6 +82,14 @@ func cloneModelSpecs(in []model.ModelSpec) []model.ModelSpec {
 		out[i].ThinkingLevels = append([]string(nil), m.ThinkingLevels...)
 	}
 	return out
+}
+
+// sameModelCache compares two caches by their JSON encoding: time values that
+// round-tripped through disk compare equal to their in-memory originals.
+func sameModelCache(a, b modelCache) bool {
+	xa, ea := json.Marshal(a)
+	xb, eb := json.Marshal(b)
+	return ea == nil && eb == nil && bytes.Equal(xa, xb)
 }
 
 func providerFingerprint(p storedProvider) string {

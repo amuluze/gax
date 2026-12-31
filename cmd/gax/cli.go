@@ -39,6 +39,7 @@ func usageText() string {
   gax sessions list [选项]         只读列出会话（仅走 Runtime.List）
   gax sessions show <id> [选项]    按 ID 只读展示历史与未决作业（无需原工作目录）
   gax sessions resolve-job <session-id> <job-id> <说明>   离线人工核实未知作业（需交互 yes 确认）
+  gax models probe <provider/model> [选项]   只读探测模型能力（上下文窗口 / 最大输出 / 思考档位），stdout 输出 JSON
 
 通用选项：
   --data-dir <路径>        数据根目录（默认 ~/.gax 或 GAX_DATA_DIR）
@@ -48,7 +49,9 @@ func usageText() string {
   --approval-mode <档位>   yolo | write | always-ask
   --yolo                   仅设置审批档位并打印警告（不授予工作区或外发目标确认）
   --model <provider/id>    显式模型选择（非空时优先）
+  --summary-model <provider/id>  显式摘要模型选择（与主模型不同时须单独 /confirm-summary-target 确认）
   --resume <session-id>    按 ID 重开既有会话
+  --output-format text|json  仅 print 支持；chat 为交互模式，传入 json 直接报错
 `
 }
 
@@ -64,6 +67,8 @@ func runHeadless(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		return runChat(args[1:], stdin, stdout, stderr)
 	case "sessions":
 		return runSessions(args[1:], stdin, stdout, stderr)
+	case "models":
+		return runModels(args[1:], stdin, stdout, stderr)
 	case "help", "-h", "--help":
 		fmt.Fprint(stdout, usageText())
 		return exitOK
@@ -89,6 +94,7 @@ type cliCommon struct {
 	approvalMode  string
 	yolo          bool
 	model         string
+	summaryModel  string
 	resume        string
 	confirmTarget string
 	outputFormat  string
@@ -102,6 +108,7 @@ func (c *cliCommon) registerCommon(fs *flag.FlagSet) {
 	fs.StringVar(&c.approvalMode, "approval-mode", "", "")
 	fs.BoolVar(&c.yolo, "yolo", false, "")
 	fs.StringVar(&c.model, "model", "", "")
+	fs.StringVar(&c.summaryModel, "summary-model", "", "")
 	fs.StringVar(&c.resume, "resume", "", "")
 	fs.StringVar(&c.confirmTarget, "confirm-target", "", "")
 	fs.StringVar(&c.outputFormat, "output-format", "text", "")
@@ -188,6 +195,7 @@ func resolveOpenCWD(ctx context.Context, r sdk.Runtime, resumeID, flagCWD string
 func openCLISession(ctx context.Context, r sdk.Runtime, c *cliCommon, interactive bool, cwd string) (session.Session, error) {
 	return r.Open(ctx, sdk.OpenOptions{
 		CWD: cwd, Resume: message.SessionID(c.resume), Interactive: interactive, Model: c.model,
+		SummaryModel: c.summaryModel,
 	})
 }
 

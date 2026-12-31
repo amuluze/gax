@@ -36,7 +36,6 @@ type Config struct {
 	ModelSlots     chan struct{}
 	IsClosed       func() bool
 	OpenSelections func() []OpenSelection
-	PublishRoute   func()
 }
 
 type bindingKey struct {
@@ -218,12 +217,6 @@ func (c *Catalog) WithLock(ctx context.Context, fn func() error) error {
 	return c.withFileLock(ctx, fn)
 }
 
-func (c *Catalog) firePublish() {
-	if c.cfg.PublishRoute != nil {
-		c.cfg.PublishRoute()
-	}
-}
-
 // loadInitialState performs the initial read on a single-threaded Catalog.
 func (c *Catalog) loadInitialState() {
 	raw, exists, err := readDisk(c.path)
@@ -337,17 +330,24 @@ func (c *Catalog) Reload(ctx context.Context) (model.CatalogView, error) {
 			effective    []storedProvider
 			needBuild    bool
 			changed      bool
-			cleanNow     bool
 			appliedHere  bool
+			fresh        modelCache
+			cacheChanged bool
 		)
 		// Phase 1 under the catalog lock: read, parse, and either update
 		// metadata in place (unchanged/corrupt/read failure) or prepare a
-		// candidate snapshot whose bindings are built outside the lock.
+		// candidate snapshot whose bindings are built outside the lock. The
+		// discovery cache file is re-read here too, so Reload is also the
+		// pickup point for a cache refreshed by another process.
 		err := c.withFileLock(ctx, func() error {
 			raw, _, rerr := readDisk(c.path)
 			c.mu.RLock()
 			prevRev, prevFP, prevHadErr = c.revision, c.fingerprint, c.loadErr != nil
+			prevCacheGen = c.cacheGen
+			cacheSnap := cloneModelCache(c.cache)
 			c.mu.RUnlock()
+			fresh = c.loadCacheFile()
+			cacheChanged = !sameModelCache(cacheSnap, fresh)
 			if rerr != nil {
 				c.mu.Lock()
 				c.revision = prevRev + 1
@@ -358,14 +358,13 @@ func (c *Catalog) Reload(ctx context.Context) (model.CatalogView, error) {
 				return nil
 			}
 			newFP = sha256.Sum256(raw)
-			if !prevHadErr && newFP == prevFP {
-				// Unchanged bytes: keep the live provider instances and
-				// generations (so TargetID stays stable) and only advance the
-				// revision/publish notification.
+			if !prevHadErr && newFP == prevFP && !cacheChanged {
+				// Unchanged bytes and cache: keep the live provider instances
+				// and generations (so TargetID stays stable) and only advance
+				// the revision.
 				c.mu.Lock()
 				c.revision = prevRev + 1
 				c.mu.Unlock()
-				cleanNow = true
 				appliedHere = true
 				return nil
 			}
@@ -381,10 +380,9 @@ func (c *Catalog) Reload(ctx context.Context) (model.CatalogView, error) {
 				return nil
 			}
 			assignTargetGenerations(st.providers)
-			c.mu.RLock()
-			cacheSnap := cloneModelCache(c.cache)
-			prevCacheGen = c.cacheGen
-			c.mu.RUnlock()
+			if cacheChanged {
+				cacheSnap = fresh
+			}
 			parsed = st
 			effective = effectiveProviders(st.providers, cacheSnap)
 			needBuild = true
@@ -395,9 +393,6 @@ func (c *Catalog) Reload(ctx context.Context) (model.CatalogView, error) {
 			return v, err
 		}
 		if appliedHere {
-			if cleanNow {
-				c.firePublish()
-			}
 			return c.View(ctx)
 		}
 		if !needBuild {
@@ -432,6 +427,10 @@ func (c *Catalog) Reload(ctx context.Context) (model.CatalogView, error) {
 			c.loadErr = nil
 			c.providers = parsed.providers
 			c.defaultModel = parsed.defaultModel
+			if cacheChanged {
+				c.cache = fresh
+				c.cacheGen++
+			}
 			oldLeases := c.leases
 			c.bindings = bindings
 			c.leases = leases
@@ -453,7 +452,6 @@ func (c *Catalog) Reload(ctx context.Context) (model.CatalogView, error) {
 			retireLeaseMap(leases)
 			continue
 		}
-		c.firePublish()
 		return c.View(ctx)
 	}
 }

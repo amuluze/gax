@@ -8,7 +8,6 @@ import (
 	"path/filepath"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"testing"
 	"time"
 
@@ -747,43 +746,6 @@ func TestConcurrentWritesAndWithLock(t *testing.T) {
 	// c1 and ca share different HMAC secrets -> tokens differ across instances, so cross-instance token reuse must fail!
 	if _, err := ca2.RemoveProvider(ctx, pid, imp.Token); !errors.Is(err, model.ErrCatalogConflict) {
 		t.Fatalf("cross-instance token with changed refs must conflict, got %v", err)
-	}
-}
-
-func TestPublishRouteAfterLockRelease(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "models.yml")
-	var calls atomic.Int32
-	var routeErr atomic.Value
-	cfg := Config{Path: path, Protocols: testProtocols()}
-	c, err := New(cfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	cfg.PublishRoute = func() {
-		calls.Add(1)
-		ctx, cancel := context.WithTimeout(context.Background(), 2*time.Second)
-		defer cancel()
-		// Must be callable after lock release without deadlock.
-		err := c.WithLock(ctx, func() error { return nil })
-		if err != nil {
-			routeErr.Store(err)
-		}
-	}
-	c.cfg.PublishRoute = cfg.PublishRoute
-
-	if calls.Load() != 0 {
-		t.Fatal("PublishRoute must not run on New")
-	}
-	pid, _ := mustSaveProvider(t, c, model.ProviderSpec{Name: "Demo", APIType: "demo"})
-	if calls.Load() != 1 {
-		t.Fatalf("PublishRoute should run once after SaveProvider, got %d", calls.Load())
-	}
-	mustSaveModel(t, c, pid, model.ModelSpec{ModelID: "offline", ContextWindow: 1000, MaxOutput: 100})
-	if _, err := c.Reload(context.Background()); err != nil {
-		t.Fatal(err)
-	}
-	if calls.Load() < 3 || routeErr.Load() != nil {
-		t.Fatalf("PublishRoute not called cleanly after unlock: calls=%d err=%v", calls.Load(), routeErr.Load())
 	}
 }
 

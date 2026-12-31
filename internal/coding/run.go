@@ -39,6 +39,10 @@ type run struct {
 	turn               uint64
 	generations        int
 	tokensUsed         int64
+	// inflightTokens is usage already reported by attempts of the logical
+	// request in flight; BudgetOK counts it so a retry burst cannot spend past
+	// MaxTokens before generated() commits the summed usage and clears it.
+	inflightTokens     int64
 	autoCompactCrossed bool
 	turnTicket         *ticket
 	lastPrompt         message.PromptID
@@ -590,6 +594,7 @@ func (c *coordinator) generated(r *run, final model.Final, err error, inputEst i
 		usedOut = int64(maxOut)
 	}
 	r.tokensUsed += usedIn + usedOut
+	r.inflightTokens = 0
 	if final.Usage.Input != nil && final.Usage.Output != nil {
 		window := c.contextWindow()
 		if window <= 0 {

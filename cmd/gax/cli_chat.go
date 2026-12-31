@@ -28,6 +28,12 @@ func runChat(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		fmt.Fprintln(stderr, "用法：gax chat [选项]（chat 不接受位置参数，请通过 stdin 输入）")
 		return exitBadInput
 	}
+	// chat is a line-oriented interactive session: JSON output exists only for
+	// print. A non-default value here is a usage error, never a silent no-op.
+	if c.outputFormat != "" && c.outputFormat != "text" {
+		fmt.Fprintf(stderr, "chat 不支持 --output-format %q（JSON 输出仅 print 支持：gax print --output-format json）\n", c.outputFormat)
+		return exitBadInput
+	}
 	if !c.validApproval() {
 		fmt.Fprintf(stderr, "未知 --approval-mode %q\n", c.approvalMode)
 		return exitBadInput
@@ -73,6 +79,12 @@ func runChat(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintf(stderr, "会话 %s  CWD=%s  审批=%s\n", s.ID(), snap.CWD, snap.ApprovalMode)
 	printTargetSummary(stderr, snap)
+	if snap.SummaryTargetID != "" {
+		fmt.Fprintf(stderr, "摘要目标：TargetID=%s TargetConfirmed=%v\n", snap.SummaryTargetID, snap.SummaryTargetConfirmed)
+		if !snap.SummaryTargetConfirmed {
+			fmt.Fprintln(stderr, "独立摘要目标尚未确认（不会自动发送）。核对后输入 /confirm-summary-target <TargetID>。")
+		}
+	}
 	fmt.Fprintf(stderr, "待领取/在途输入=%d  暂存=%d  待取回批次=%d  后台作业=%d\n", len(snap.Pending)+len(snap.Admitting), len(snap.Staged), len(snap.Restores), len(snap.Jobs))
 	if !snap.TargetConfirmed {
 		fmt.Fprintln(stderr, "目标尚未确认（不会自动发送）。核对上面 TargetID 后输入 /confirm-target <TargetID>。")
