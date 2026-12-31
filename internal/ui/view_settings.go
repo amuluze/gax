@@ -563,7 +563,7 @@ func providerCardKey(c *CatalogState, p model.CatalogProvider) string {
 	var b strings.Builder
 	b.WriteString(p.Spec.ID)
 	b.WriteString("|")
-	fmt.Fprintf(&b, "%d:%v:%s:%s:%s:%s:", c.ViewSig.Peek().Revision, p.Spec.Enabled, p.Spec.Name, p.Spec.Endpoint, p.Spec.EnvVar, p.Spec.APIType)
+	fmt.Fprintf(&b, "%d:%v:%s:%s:%s:%s:%s:", c.ViewSig.Peek().Revision, p.Spec.Enabled, p.Spec.Name, p.Spec.Endpoint, p.Spec.EnvVar, p.Spec.APIType, p.Spec.Discovery)
 	b.WriteString(string(p.KeyState))
 	for _, m := range p.Models {
 		fmt.Fprintf(&b, "|%s:%s:%d:%d", m.ModelID, m.Name, m.ContextWindow, m.MaxOutput)
@@ -659,6 +659,18 @@ func (a *DesktopApp) buildProviderCard(c *CatalogState, p model.CatalogProvider)
 			kui.Show(isExpanded, func() {
 				acts := kui.Row().Gap(4).Align(kui.AlignCenter)
 				acts.Children(func() {
+					if p.Spec.Discovery != "" {
+						a.iconBtn("sparkles", 15, func() kui.Color {
+							if c.RefreshingDiscovery(pid) {
+								return a.activePaletteOnUI().Accent
+							}
+							return a.activePaletteOnUI().TextSecondary
+						}, "refresh-discovery-"+pid, func() {
+							c.RefreshDiscovery(pid)
+						}).Tooltip("刷新模型发现").Style(kui.Disabled(func() bool {
+							return c.RefreshingDiscovery(pid)
+						}))
+					}
 					testBtn := a.iconBtn("plug-zap", 15, func() kui.Color { return a.activePaletteOnUI().TextSecondary }, "test-conn-"+pid, func() {
 						c.TestConnection(pid, "")
 					}).Tooltip("测试连接")
@@ -697,6 +709,28 @@ func (a *DesktopApp) buildProviderCard(c *CatalogState, p model.CatalogProvider)
 					kui.Text("·").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
 					kui.Text(p.Spec.Endpoint).FontSize(a.fs(FontXS)).Monospace().LineHeight(17).Width(280).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
 				})
+				if p.Spec.Discovery != "" {
+					status := kui.Row().Gap(6).PadXY(0, 6).Align(kui.AlignCenter)
+					status.Children(func() {
+						lucideIcon("sparkles", 13, func() kui.Color {
+							switch {
+							case c.RefreshingDiscovery(pid):
+								return a.activePaletteOnUI().Accent
+							case p.Discovery != nil && p.Discovery.Cached && p.Discovery.Stale:
+								return a.activePaletteOnUI().Warn
+							default:
+								return a.activePaletteOnUI().TextTertiary
+							}
+						})
+						kui.Text(func() string { return c.DiscoveryStatusLabel(p) }).FontSize(a.fs(FontXS)).Foreground(func() kui.Color {
+							if p.Discovery != nil && p.Discovery.Cached && p.Discovery.Stale {
+								return a.activePaletteOnUI().Warn
+							}
+							return a.activePaletteOnUI().TextSecondary
+						})
+					})
+					status.Key("discovery-status-" + pid)
+				}
 				a.settingsDivider()
 
 				// 测试结果行（一次只出现一份「正在测试…」/「连接正常」/「连接失败：…」）。

@@ -22,6 +22,10 @@ type fakeCatalog struct {
 	saveCalls      int
 	presets        []model.ProviderPreset
 	savedProviders []model.ProviderSpec
+	discoveryCalls int
+	discoveryGate  <-chan struct{}
+	discoveryErr   error
+	discoveryView  *model.CatalogView
 }
 
 func (f *fakeCatalog) View(ctx context.Context) (model.CatalogView, error) {
@@ -76,6 +80,27 @@ func (f *fakeCatalog) RemoveModel(ctx context.Context, ref model.ModelRef, tok m
 	f.removedTok = append(f.removedTok, tok)
 	return f.view.Revision, nil
 }
+func (f *fakeCatalog) RefreshDiscovery(ctx context.Context, pid string) (model.CatalogView, error) {
+	f.mu.Lock()
+	f.discoveryCalls++
+	g := f.discoveryGate
+	view := f.view
+	if f.discoveryView != nil {
+		view = *f.discoveryView
+	}
+	err := f.discoveryErr
+	f.mu.Unlock()
+	if g != nil {
+		<-g
+	}
+	return view, err
+}
+func (f *fakeCatalog) ProbeCapabilities(ctx context.Context, _, _ string) (model.ModelCapabilities, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return model.ModelCapabilities{}, nil
+}
+
 func (f *fakeCatalog) TestConnection(ctx context.Context, pid, mid string) (model.ConnectionTestResult, error) {
 	f.mu.Lock()
 	f.testCalls++
@@ -145,6 +170,56 @@ func TestAddingPresetProviderTwiceUsesUniqueSuffixedID(t *testing.T) {
 	fc.mu.Unlock()
 	if editedID != "anthropic" {
 		t.Fatalf("edited provider ID = %q, want anthropic", editedID)
+	}
+}
+
+func TestRefreshDiscoveryUpdatesStateAndPreventsReentry(t *testing.T) {
+	p := model.CatalogProvider{
+		Spec:      model.ProviderSpec{ID: "p1", Name: "P1", APIType: "openai-compatible", Discovery: "openai-models-list"},
+		KeyState:  model.KeyNotRequired,
+		Discovery: &model.DiscoveryStatus{Type: "openai-models-list"},
+	}
+	gate := make(chan struct{})
+	fc := &fakeCatalog{
+		view:          model.CatalogView{Revision: 1, Providers: []model.CatalogProvider{p}},
+		discoveryGate: gate,
+		discoveryView: &model.CatalogView{Revision: 2, Providers: []model.CatalogProvider{p}},
+	}
+	fp := &fakePoster{}
+	cs := NewCatalogState(fc, NewUIDelivery(fp.post, "catalog"))
+	cs.applyViewOnUI(fc.view)
+	if got := cs.DiscoveryStatusLabel(p); got != "模型发现未刷新" {
+		t.Fatalf("initial discovery label = %q", got)
+	}
+	cached := p
+	cached.Discovery = &model.DiscoveryStatus{Type: "openai-models-list", Cached: true}
+	if got := cs.DiscoveryStatusLabel(cached); got != "模型发现已缓存" {
+		t.Fatalf("cached discovery label = %q", got)
+	}
+	stale := cached
+	stale.Discovery = &model.DiscoveryStatus{Type: "openai-models-list", Cached: true, Stale: true}
+	if got := cs.DiscoveryStatusLabel(stale); got != "模型发现缓存已过期" {
+		t.Fatalf("stale discovery label = %q", got)
+	}
+
+	cs.RefreshDiscovery("p1")
+	runDeliveryUntil(t, fp, "discovery worker starts", func() bool { return cs.RefreshingDiscovery("p1") })
+	if got := cs.DiscoveryStatusLabel(p); got != "正在发现模型…" {
+		t.Fatalf("refreshing label = %q", got)
+	}
+	cs.RefreshDiscovery("p1") // second call while in flight must be ignored.
+	close(gate)
+	runDeliveryUntil(t, fp, "discovery result applied", func() bool {
+		return !cs.RefreshingDiscovery("p1") && cs.ViewSig.Peek().Revision == 2 && cs.NoticeSig.Peek() == "已刷新模型发现"
+	})
+	fc.mu.Lock()
+	calls := fc.discoveryCalls
+	fc.mu.Unlock()
+	if calls != 1 {
+		t.Fatalf("discovery calls = %d, want 1", calls)
+	}
+	if got := cs.DiscoveryStatusLabel(p); got != "模型发现未刷新" {
+		t.Fatalf("label after cached=false view = %q", got)
 	}
 }
 

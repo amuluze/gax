@@ -33,6 +33,7 @@ type CatalogState struct {
 	ErrorSig            *kui.Signal[string]
 	NoticeSig           *kui.Signal[string]
 	TestingSig          *kui.Signal[map[string]bool]
+	DiscoverySig        *kui.Signal[map[string]bool]
 	TestResultSig       *kui.Signal[map[string]model.ConnectionTestResult]
 	ImpactSig           *kui.Signal[*PendingImpact]
 	AddOpenSig          *kui.Signal[bool]
@@ -67,6 +68,7 @@ func NewCatalogState(cat model.Catalog, d *UIDelivery) *CatalogState {
 		ErrorSig:            newSignal(""),
 		NoticeSig:           newSignal(""),
 		TestingSig:          newSignal(map[string]bool{}),
+		DiscoverySig:        newSignal(map[string]bool{}),
 		TestResultSig:       newSignal(map[string]model.ConnectionTestResult{}),
 		ImpactSig:           newSignal[*PendingImpact](nil),
 		AddOpenSig:          newSignal(false),
@@ -496,6 +498,69 @@ func (c *CatalogState) handleCatalogErrOnUI(err error) {
 	default:
 		c.ErrorSig.Set(safeErrText(err))
 	}
+}
+
+// RefreshDiscovery runs Catalog.RefreshDiscovery for one provider. Non-reentrant per provider.
+func (c *CatalogState) RefreshDiscovery(providerID string) {
+	cur := c.DiscoverySig.Peek()
+	if cur[providerID] {
+		return // 正在发现中，禁重入
+	}
+	next := map[string]bool{}
+	for k, v := range cur {
+		next[k] = v
+	}
+	next[providerID] = true
+	c.DiscoverySig.Set(next)
+	go c.refreshDiscoveryWorker(providerID)
+}
+
+func (c *CatalogState) refreshDiscoveryWorker(providerID string) {
+	ctx, cancel := context.WithTimeout(context.Background(), 60*time.Second)
+	defer cancel()
+	v, err := c.cat.RefreshDiscovery(ctx, providerID)
+	c.postUI(func() {
+		next := map[string]bool{}
+		for k, v := range c.DiscoverySig.Peek() {
+			next[k] = v
+		}
+		delete(next, providerID)
+		c.DiscoverySig.Set(next)
+		if err != nil && (errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded)) {
+			// Keep the returned view; the catalog may have partially refreshed.
+			if v.LoadError == nil && len(v.Providers) > 0 {
+				c.applyViewOnUI(v)
+			}
+			c.ErrorSig.Set("模型发现未完成：" + safeErrText(err))
+			return
+		}
+		if err != nil {
+			c.applyViewOnUI(v)
+			c.handleCatalogErrOnUI(err)
+			return
+		}
+		c.applyViewOnUI(v)
+		c.ErrorSig.Set("")
+		c.NoticeSig.Set("已刷新模型发现")
+	})
+}
+
+func (c *CatalogState) RefreshingDiscovery(providerID string) bool {
+	return c.DiscoverySig.Get()[providerID]
+}
+
+// DiscoveryStatusLabel renders the cache state shown beside the model list.
+func (c *CatalogState) DiscoveryStatusLabel(p model.CatalogProvider) string {
+	if c.RefreshingDiscovery(p.Spec.ID) {
+		return "正在发现模型…"
+	}
+	if p.Discovery == nil || !p.Discovery.Cached {
+		return "模型发现未刷新"
+	}
+	if p.Discovery.Stale {
+		return "模型发现缓存已过期"
+	}
+	return "模型发现已缓存"
 }
 
 // TestConnection runs Catalog.TestConnection (modelID "" tests first model). Non-reentrant per provider.

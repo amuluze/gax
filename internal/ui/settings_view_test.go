@@ -4,6 +4,7 @@ import (
 	"context"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/amu/gax/sdk/model"
 	kui "github.com/amuluze/kite/ui"
@@ -87,6 +88,59 @@ func TestSettingsDialogCardGeometryAndResize(t *testing.T) {
 	tester.Pump()
 	if app.SettingsOpenSig.Peek() {
 		t.Fatal("close button should set SettingsOpenSig false")
+	}
+}
+
+func TestSettingsModelDiscoveryListIntegration(t *testing.T) {
+	prov := &uiScriptProvider{}
+	r, dataDir := newUITestRuntime(t, prov, nil)
+	var app *DesktopApp
+	tester := kui.NewTester(func() {
+		eng := kui.CurrentContext().Engine()
+		app = NewDesktopApp(r, eng, AppOptions{DataDir: dataDir})
+		app.SettingsTabSig.Set("model")
+		app.BuildRootView()
+	}, 1180, 780)
+
+	view := model.CatalogView{
+		Revision: 7,
+		Providers: []model.CatalogProvider{{
+			Spec:      model.ProviderSpec{ID: "p1", Name: "P1", APIType: "openai-compatible", Endpoint: "https://p1.example/v1", Discovery: "openai-models-list", Enabled: true},
+			KeyState:  model.KeyNotRequired,
+			Discovery: &model.DiscoveryStatus{Type: "openai-models-list", Cached: true, FetchedAt: time.Now(), ExpiresAt: time.Now().Add(time.Hour)},
+			Models: []model.ModelSpec{
+				{ModelID: "discovered", Name: "Discovered Model", ContextWindow: 32000, MaxOutput: 2048},
+			},
+		}},
+	}
+	app.catState.applyViewOnUI(view)
+	app.SettingsOpenSig.Set(true)
+	tester.Pump()
+
+	if tester.FindKey("refresh-discovery-p1") == nil {
+		t.Fatal("provider refresh discovery button missing")
+	}
+	if tester.FindKey("discovery-status-p1") == nil {
+		t.Fatal("discovery status row missing")
+	}
+	if !tester.HasText("模型发现已缓存") {
+		t.Fatalf("discovery cached status missing: %v", tester.Texts())
+	}
+	if tester.FindKey("model-radio-p1-discovered") == nil {
+		t.Fatal("discovered model row missing from settings model list")
+	}
+	if !tester.HasText("Discovered Model") {
+		t.Fatal("discovered model name missing")
+	}
+
+	// Non-discovery providers do not expose the discovery control or status row.
+	app.catState.applyViewOnUI(model.CatalogView{Revision: 8, Providers: []model.CatalogProvider{{
+		Spec:     model.ProviderSpec{ID: "plain", Name: "Plain", APIType: "openai-compatible", Endpoint: "https://plain.example/v1", Enabled: true},
+		KeyState: model.KeyNotRequired,
+	}}})
+	tester.Pump()
+	if tester.FindKey("refresh-discovery-plain") != nil || tester.FindKey("discovery-status-plain") != nil {
+		t.Fatal("discovery controls must not render without provider discovery config")
 	}
 }
 
