@@ -533,7 +533,7 @@ func TestCLIChatControlsLivePipe(t *testing.T) {
 	send("/cancel " + jobID)
 	waitContains(&errB, "当前状态 canceled")
 	send("/cancel-compact non-existent-id")
-	waitContains(&errB, "已请求取消压缩")
+	waitContains(&errB, "取消压缩失败")
 	send("/flush")
 	waitContains(&errB, "Flush 完成")
 

@@ -3,8 +3,10 @@ package coding
 import (
 	"context"
 	"errors"
+	"runtime"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/amu/gax/internal/providers"
 	"github.com/amu/gax/sdk/journal"
@@ -45,7 +47,23 @@ func TestK49ConversionFailureRecoveredOnReopen(t *testing.T) {
 	<-b.pending
 	canceled := make(chan error, 1)
 	go func() { canceled <- s.CancelAdmission(ctxCancel, prompt.ID) }()
-	// The cancel request is now frozen while the Pending CAS is still in flight.
+	// Wait on the ticket's synchronized cancellation flag so the goroutine has
+	// actually registered cancellation before the Pending CAS gate is released;
+	// starting the goroutine alone is only an invocation, not a linearization point.
+	deadline := time.Now().Add(5 * time.Second)
+	for {
+		s.gate.Lock()
+		tk := s.tickets[prompt.ID]
+		marked := tk != nil && tk.canceled
+		s.gate.Unlock()
+		if marked {
+			break
+		}
+		if time.Now().After(deadline) {
+			t.Fatal("CancelAdmission did not mark ticket before CAS release")
+		}
+		runtime.Gosched()
+	}
 	fm.fail.Store(true)
 	close(b.release)
 	if err := <-canceled; err == nil {

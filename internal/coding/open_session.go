@@ -540,6 +540,7 @@ func assembleSession(cfg Config, params OpenOptions, a openAssembly) (*Session, 
 		a.guard.Close()
 		return nil, err
 	}
+	s.reloadProjectNotes(a.meta.CWD, a.policy.denyPaths)
 	w := &storage{db: cfg.Meta, lease: a.lease, reader: a.reader, pos: a.pos, guard: a.guard}
 	go w.run(s)
 	go c.serve(a.onClose)

@@ -49,6 +49,15 @@ func TestMain(m *testing.M) {
 		fmt.Println("GAX_DESKTOP_SMOKE_OK")
 		os.Exit(0)
 	}
+	if os.Getenv("GAX_DESKTOP_TL_CHILD") == "1" {
+		runtime.LockOSThread()
+		if err := runTrafficLightsChild(); err != nil {
+			fmt.Fprintln(os.Stderr, "GAX_TL_FAIL:", err)
+			os.Exit(1)
+		}
+		fmt.Println("GAX_TL_OK")
+		os.Exit(0)
+	}
 	os.Exit(m.Run())
 }
 

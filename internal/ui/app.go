@@ -1577,10 +1577,13 @@ func (a *DesktopApp) copyTextOnUI(key, text string) {
 	seq := a.copySeq
 	a.CopyStateSig.Set(state)
 	time.AfterFunc(1500*time.Millisecond, func() {
-		_ = a.d.Post(func() {
-			if a.copySeq == seq {
-				a.CopyStateSig.Set("")
-			}
-		})
+		_ = a.d.Post(func() { a.clearCopyFeedbackOnUI(seq) })
 	})
+}
+
+// clearCopyFeedbackOnUI clears one copy token's feedback on the UI thread.
+func (a *DesktopApp) clearCopyFeedbackOnUI(seq int) {
+	if a.copySeq == seq {
+		a.CopyStateSig.Set("")
+	}
 }

@@ -1759,15 +1759,16 @@ func (c *SessionController) PrimaryButtonAction() {
 		// 尚未被异步刷新清空，此时圆钮必须是停止而不是取消提交。
 		rid := c.snap.Stamp.Run
 		c.NoticeSig.Set("正在停止…")
-		go c.simpleOpWorker("停止失败：", func(ctx context.Context) error {
-			_, err := c.sess.Control().Abort(ctx, rid, session.Interrupt)
-			return err
-		}, func() {
+		after := func() {
 			if c.NoticeSig.Peek() == "正在停止…" {
 				c.NoticeSig.Set("")
 			}
 			c.refreshSnapshotOnUI()
-		})
+		}
+		go c.simpleOpWorker("停止失败：", func(ctx context.Context) error {
+			_, err := c.sess.Control().Abort(ctx, rid, session.Interrupt)
+			return err
+		}, after)
 		return
 	case session.StateStopping:
 		return // disabled while stopping

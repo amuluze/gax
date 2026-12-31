@@ -128,9 +128,9 @@ func TestK35CompactionIdentityMutexCancelTimeoutAndClose(t *testing.T) {
 	if _, err := s.History().Compact(t.Context(), session.CompactRequest{OperationID: "op-B"}); !errors.Is(err, session.ErrBusy) {
 		t.Fatalf("second Compact during compact err = %v, want ErrBusy", err)
 	}
-	// Stale/non-matching ID does nothing.
-	if err := s.History().CancelCompact(t.Context(), "stale-op-old"); err != nil {
-		t.Fatal(err)
+	// Stale/non-matching ID reports ErrStale and does nothing.
+	if err := s.History().CancelCompact(t.Context(), "stale-op-old"); !errors.Is(err, session.ErrStale) {
+		t.Fatalf("stale CancelCompact err = %v, want ErrStale", err)
 	}
 	if snap, _ := s.Observer().Snapshot(t.Context()); !snap.Compacting {
 		t.Fatal("stale CancelCompact canceled active compaction")

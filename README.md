@@ -38,7 +38,7 @@ deny_paths:          # 相对工作区的文件/目录前缀，或含 *、**、?
 
 - SDK / 内核：`go test -race ./...`（完整套件）；受影响包及其调用方最小验证见 [DOCUMENT.md](DOCUMENT.md) §2.1。
 - 桌面与终端：`go test -race ./internal/ui ./internal/term ./internal/termhost`（无窗口 `ui.NewTester` + 真实 PTY 测试）；桌面标签与真机窗口测试 `CGO_ENABLED=0 go test -tags desktop ./internal/ui ./cmd/gax`（含子进程 `LockOSThread` 原生窗口冒烟与截图采样、桌面 S10 仓库修复重开）。
-- 文档：`go run ./scripts/doccheck`；`go test ./scripts/doccheck` 随 `go test ./...` 与 CI 运行。
+- 文档：`go run ./scripts/doccheck`；`go test ./scripts/doccheck` 随 `go test ./...` 与 CI `.github/workflows/docs.yml` 运行。代码门禁由 `.github/workflows/go.yml` 在 macOS 上执行（gofmt、`go vet`、K-VET、双构建、默认与 UI 标签 race 测试、原生冒烟与隔离桥测试）。
 
 ## 未执行范围
 
@@ -52,11 +52,11 @@ deny_paths:          # 相对工作区的文件/目录前缀，或含 *、**、?
 |---|---|
 | [DESIGN.md](DESIGN.md) | 设计规范 v1.16（根总纲）：设计意图、视觉基调、通用文案、无障碍底线、改稿规则与评审清单 |
 | [.docs/design/desktop.md](.docs/design/desktop.md) | 桌面设计规范 v1.16（产品面模块）：token、页面地图、布局、组件、文案表、响应式、视觉验收口径与设计缺口台账 |
-| [.docs/architecture.md](.docs/architecture.md) | 架构设计 v4.11：授权、数据、进程与事务边界，执行与恢复、扩展口、S1–S12 场景 |
-| [.docs/go-kernel.md](.docs/go-kernel.md) | Go 内核设计 v2.10：公开签名、并发与存储协议、K01–K63 验收项、G01–G93 裁决 |
-| [.docs/architecture-diagrams.md](.docs/architecture-diagrams.md) | 架构图索引 v2.10（另附跨层总览 [architecture-overview.svg](.docs/assets/architecture-overview.svg) 与 [architecture-deep-dive.svg](.docs/assets/architecture-deep-dive.svg)） |
-| [.docs/batches.md](.docs/batches.md) | 实现批次拆分 v2.10：契约准备 0、内核纵向切片 1A–1F、桌面 2、按需扩展 3 |
-| [DOCUMENT.md](DOCUMENT.md) | 文档系统规范 v1.6：文档分层、权威顺序、版本与更新流程、文档门禁与检查清单 |
+| [.docs/architecture.md](.docs/architecture.md) | 架构设计 v4.12：授权、数据、进程与事务边界，执行与恢复、扩展口、S1–S12 场景 |
+| [.docs/go-kernel.md](.docs/go-kernel.md) | Go 内核设计 v2.11：公开签名、并发与存储协议、K01–K63 验收项、G01–G99 裁决 |
+| [.docs/architecture-diagrams.md](.docs/architecture-diagrams.md) | 架构图索引 v2.11（另附跨层总览 [architecture-overview.svg](.docs/assets/architecture-overview.svg) 与 [architecture-deep-dive.svg](.docs/assets/architecture-deep-dive.svg)） |
+| [.docs/batches.md](.docs/batches.md) | 实现批次拆分 v2.12：契约准备 0、内核纵向切片 1A–1F、桌面 2、按需扩展 3 |
+| [DOCUMENT.md](DOCUMENT.md) | 文档系统规范 v1.8：文档分层、权威顺序、版本与更新流程、文档门禁与检查清单 |
 | [.pen/gax.ax](.pen/gax.ax) | 38 页设计稿、14 个 symbol（位于 `.pen`，用画布工具预览） |
 | [AGENTS.md](AGENTS.md) | 协作入口：文档地图、门禁命令、开发命令与协作约束 |
 

@@ -4,7 +4,7 @@ import "strings"
 
 // Scrollback defaults.
 const (
-	DefaultScrollback   = 5000
+	DefaultScrollback   = 10000
 	UnlimitedScrollback = -1
 )
 

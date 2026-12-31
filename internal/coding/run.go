@@ -553,11 +553,7 @@ func (c *coordinator) startLoopTurn(r *run, resp chan<- loopTurn) {
 		Model: c.model.Model, MaxOutput: maxOut, Thinking: c.thinking, MaxAttempts: 1, Attempt: 1,
 		Deadline: deadline, History: msgs, Tools: specs, ToolChoice: choice, Attachments: att,
 	}
-	if ix := c.s.skillsIndex.Load(); ix != nil {
-		if blk := ix.SystemBlock(); blk != "" {
-			req.System = append(req.System, blk)
-		}
-	}
+	req.System = c.systemBlocks()
 	r.turn++
 	r.generations++
 	c.stamp.Turn = r.turn

@@ -1,0 +1,49 @@
+name: go
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: macos-14
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Format check
+        run: test -z "$(gofmt -l cmd internal sdk scripts)"
+      - name: Document gate
+        run: |
+          go run ./scripts/doccheck
+          go test ./scripts/doccheck
+      - name: Go vet and Kite vet
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          go vet ./...
+          go vet -tags desktop ./cmd/gax
+          go run github.com/amuluze/kite/cmd/kite vet ./internal/ui
+      - name: Headless and desktop builds
+        env:
+          CGO_ENABLED: "0"
+        run: |
+          go build -o /tmp/gax-headless ./cmd/gax
+          go build -tags desktop -o /tmp/gax-desktop ./cmd/gax
+      - name: Default race test suite
+        env:
+          CGO_ENABLED: "0"
+        run: go test -race ./... -timeout=300s
+      - name: Tagged UI and terminal race tests
+        env:
+          CGO_ENABLED: "0"
+        run: go test -race -tags desktop ./internal/ui ./internal/term ./internal/termhost -count=1 -timeout=180s
+      - name: Native smoke, bridge and routing tests
+        env:
+          CGO_ENABLED: "0"
+        run: go test -race -tags desktop ./cmd/gax -run '^(TestWantsHeadlessRouting|TestDesktopEntryPointRoutesHeadlessWithoutWindow|TestDesktopNativeMainThreadWindowSmoke|TestAlignWindowTrafficLightsCentersButtons|TestClipboardImageBridgeUniquePasteboard|TestReadClipboardImageGeneralPasteboardRoundTrip)$' -count=1 -timeout=300s

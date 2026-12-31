@@ -54,6 +54,7 @@ func (s *Session) generateWithRecovery(ctx context.Context, r *run, gen uint64, 
 	} else if len(extra) > 0 {
 		turn.request.System = append(append([]string(nil), turn.request.System...), extra...)
 	}
+	turn.request.System = append(turn.request.System, tailSystemBlock(s.opts.CWD))
 	loopCfg := s.cfg.Loop
 	loopCfg.Provider = turn.provider
 	var physical atomic.Int32

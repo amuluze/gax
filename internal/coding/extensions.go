@@ -249,6 +249,7 @@ func (s *Session) rebuildSkills(ctx context.Context, cwd string) []skills.Diagno
 		ScanTimeout:  s.hookTimeout(s.cfg.HookBeforeTimeout, 3*time.Second),
 	})
 	s.skillsIndex.Store(ix)
+	s.setSkillDiagnostics(diags)
 	return diags
 }
 

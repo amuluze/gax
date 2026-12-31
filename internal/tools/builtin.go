@@ -52,6 +52,13 @@ func (v *versionBook) set(path, hash string) {
 	v.m[path] = hash
 }
 
+// ReservedToolNames lists the names a session merges from built-ins (the five
+// file tools plus the Agent bash tool registered by internal/coding). Custom
+// registrations using these names are rejected at sdk.New.
+func ReservedToolNames() []string {
+	return []string{"read", "write", "edit", "glob", "grep", "bash"}
+}
+
 // BuiltinRegistrations returns read, write, edit, glob and grep in order.
 // One call per session shares a single version book across those tools.
 func BuiltinRegistrations(cfg BuiltinConfig) []tool.Registration {

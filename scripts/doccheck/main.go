@@ -87,6 +87,9 @@ var (
 	reIconClaim    = regexp.MustCompile(`当前词表 (\d+) 个[^：]*：([^。；\n]+)`)
 	reGoDirective  = regexp.MustCompile(`(?m)^go\s+(\d+\.\d+)`)
 	reFenceGo      = regexp.MustCompile("(?s)```go\\n(.*?)```")
+	reTestFunc     = regexp.MustCompile(`(?m)^func\s+(Test[A-Za-z0-9_]*)\s*\(`)
+	reTestIdent    = regexp.MustCompile(`\b(Test[A-Za-z0-9_]*)\b`)
+	reSourceSymbol = regexp.MustCompile(`(?m)^(?:func\s+(?:\([^)]*\)\s*)?|type\s+)([A-Za-z_][A-Za-z0-9_]*)`)
 	reTableSep     = regexp.MustCompile(`^\s*\|[\s:|-]+\|\s*$`)
 	reReplace      = regexp.MustCompile(`(?m)^\s*replace\s`)
 )
@@ -215,6 +218,8 @@ func (c *checker) run() {
 	c.checkStalePhrases()
 	c.checkProcessArtifacts()
 	c.checkGoBlocks()
+	c.checkGoBlockMembers()
+	c.checkReferencedTests()
 	c.checkTables()
 	c.checkOrphanFiles()
 	c.checkStructure()
@@ -563,7 +568,7 @@ func (c *checker) checkDraftCounts() {
 func (c *checker) checkIDCoverage() {
 	kernel := c.doc(".docs/go-kernel.md")
 	wantK := seq("K", 1, 63)
-	wantG := seq("G", 1, 93)
+	wantG := seq("G", 1, 99)
 	c.checkExactIDs("go-kernel.md", kernel, reKRow, wantK, len(wantK))
 	c.checkExactIDs("go-kernel.md", kernel, reGRow, wantG, len(wantG))
 
@@ -1249,6 +1254,212 @@ func (c *checker) checkGoBlocks() {
 			}
 		}
 	}
+}
+
+// strictBlockTypes are the go-kernel code-block types that must list exactly the
+// source members; other documented types only have to exist in the source.
+var strictBlockTypes = map[string]bool{
+	"Catalog":     true,
+	"Snapshot":    true,
+	"HistoryItem": true,
+	"ConfigEvent": true,
+}
+
+// checkGoBlockMembers keeps go-kernel.md Go code blocks aligned with the source
+// types they document: every documented exported field or interface method must
+// exist in the package named by the block's // path header, and the types that
+// are published as complete contracts must not omit source members.
+func (c *checker) checkGoBlockMembers() {
+	text := c.doc(".docs/go-kernel.md")
+	for _, m := range reFenceGo.FindAllStringSubmatch(text, -1) {
+		block := m[1]
+		first := strings.SplitN(block, "\n", 2)[0]
+		if !strings.HasPrefix(first, "// ") {
+			continue
+		}
+		p := strings.TrimSpace(strings.TrimPrefix(first, "// "))
+		if !strings.HasSuffix(p, ".go") {
+			continue
+		}
+		docFile, err := parser.ParseFile(token.NewFileSet(), "block.go", block, parser.AllErrors)
+		if err != nil {
+			continue // checkGoBlocks already reports the syntax error
+		}
+		src, err := parseDirTypeMembers(filepath.Join(c.root, filepath.Dir(filepath.FromSlash(p))))
+		if err != nil {
+			c.fail("go-kernel.md: cannot parse source package for %s: %v", p, err)
+			continue
+		}
+		for name, docMembers := range typeMembersOf(docFile) {
+			srcMembers, ok := src[name]
+			if !ok {
+				if strictBlockTypes[name] {
+					c.fail("go-kernel.md: documented type %s not found in %s", name, p)
+				}
+				continue
+			}
+			for member := range docMembers {
+				c.checks++
+				if !srcMembers[member] {
+					c.fail("go-kernel.md: %s documents %s.%s which does not exist in %s", p, name, member, filepath.ToSlash(filepath.Dir(p)))
+				}
+			}
+			if !strictBlockTypes[name] {
+				continue
+			}
+			for member := range srcMembers {
+				c.checks++
+				if !docMembers[member] {
+					c.fail("go-kernel.md: %s block for %s omits source member %s", p, name, member)
+				}
+			}
+		}
+	}
+}
+
+// typeMembersOf collects exported struct fields and interface methods per type.
+func typeMembersOf(f *ast.File) map[string]map[string]bool {
+	out := map[string]map[string]bool{}
+	for _, decl := range f.Decls {
+		gd, ok := decl.(*ast.GenDecl)
+		if !ok || gd.Tok != token.TYPE {
+			continue
+		}
+		for _, spec := range gd.Specs {
+			ts, ok := spec.(*ast.TypeSpec)
+			if !ok || !ts.Name.IsExported() {
+				continue
+			}
+			members := out[ts.Name.Name]
+			if members == nil {
+				members = map[string]bool{}
+				out[ts.Name.Name] = members
+			}
+			var list *ast.FieldList
+			switch t := ts.Type.(type) {
+			case *ast.StructType:
+				list = t.Fields
+			case *ast.InterfaceType:
+				list = t.Methods
+			}
+			if list == nil {
+				continue
+			}
+			for _, field := range list.List {
+				for _, n := range field.Names {
+					if n.IsExported() {
+						members[n.Name] = true
+					}
+				}
+			}
+		}
+	}
+	return out
+}
+
+// parseDirTypeMembers merges typeMembersOf over every non-test file in dir.
+func parseDirTypeMembers(dir string) (map[string]map[string]bool, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, err
+	}
+	out := map[string]map[string]bool{}
+	for _, e := range entries {
+		name := e.Name()
+		if e.IsDir() || !strings.HasSuffix(name, ".go") || strings.HasSuffix(name, "_test.go") {
+			continue
+		}
+		f, err := parser.ParseFile(token.NewFileSet(), filepath.Join(dir, name), nil, 0)
+		if err != nil {
+			return nil, err
+		}
+		for typ, members := range typeMembersOf(f) {
+			merged := out[typ]
+			if merged == nil {
+				merged = map[string]bool{}
+				out[typ] = merged
+			}
+			for member := range members {
+				merged[member] = true
+			}
+		}
+	}
+	return out, nil
+}
+
+// externalTestNames are Test* identifiers that documents cite from the Kite
+// upstream repository; gax does not define them.
+var externalTestNames = map[string]bool{
+	"Tester":                              true, // Kite ui.Tester 宿主测试驱动
+	"TestSampleProcDoesNotOverflowStruct": true, // Kite 上游 K-VET 回归用例
+}
+
+// collectTestAndSymbolNames returns every Test* function defined in *_test.go
+// and every declared top-level symbol (func, method or type) in non-test sources.
+func collectTestAndSymbolNames(root string) (tests, symbols map[string]bool) {
+	tests, symbols = map[string]bool{}, map[string]bool{}
+	_ = filepath.WalkDir(root, func(p string, d os.DirEntry, err error) error {
+		if err != nil {
+			return nil
+		}
+		if d.IsDir() {
+			switch d.Name() {
+			case ".git", "dist", "node_modules", ".pen":
+				return filepath.SkipDir
+			}
+			return nil
+		}
+		if !strings.HasSuffix(p, ".go") {
+			return nil
+		}
+		data, err := os.ReadFile(p)
+		if err != nil {
+			return nil
+		}
+		if strings.HasSuffix(p, "_test.go") {
+			for _, m := range reTestFunc.FindAllStringSubmatch(string(data), -1) {
+				tests[m[1]] = true
+			}
+			return nil
+		}
+		for _, m := range reSourceSymbol.FindAllStringSubmatch(string(data), -1) {
+			symbols[m[1]] = true
+		}
+		return nil
+	})
+	return tests, symbols
+}
+
+// checkReferencedTests fails when a managed document cites a Test* identifier
+// in backticks that no *_test.go defines. Identifiers that are declared source
+// symbols (for example the Catalog.TestConnection method), documented prefixes
+// of real test functions, and Kite upstream names are not test references.
+func (c *checker) checkReferencedTests() {
+	tests, symbols := collectTestAndSymbolNames(c.root)
+	for _, path := range managedDocs {
+		for _, span := range reBacktick.FindAllStringSubmatch(c.doc(path), -1) {
+			for _, m := range reTestIdent.FindAllStringSubmatch(span[1], -1) {
+				name := m[1]
+				c.checks++
+				if tests[name] || symbols[name] || externalTestNames[name] {
+					continue
+				}
+				if strings.HasSuffix(name, "_") || hasTestPrefix(tests, name) {
+					continue // documented shorthand such as TestK35 / TestLive_
+				}
+				c.fail("%s references test %s which no *_test.go defines", path, name)
+			}
+		}
+	}
+}
+
+func hasTestPrefix(tests map[string]bool, prefix string) bool {
+	for name := range tests {
+		if strings.HasPrefix(name, prefix) {
+			return true
+		}
+	}
+	return false
 }
 
 // checkTables verifies every markdown table has a consistent column count.

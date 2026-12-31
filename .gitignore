@@ -1,5 +1,5 @@
-gax
-gax-desktop
+/gax
+/gax-desktop
 dist/
 gax-export/
 .omp/

@@ -225,14 +225,14 @@ func (s *Session) Compact(ctx context.Context, req session.CompactRequest) (sess
 }
 
 // CancelCompact cancels only the pending/in-flight compaction with exact id.
+// A missing or non-matching id never touches a successor or the main Run and
+// reports session.ErrStale (go-kernel §5.1).
 func (s *Session) CancelCompact(ctx context.Context, id string) error {
-	if id == "" {
-		return nil
-	}
 	_, err := call(ctx, s, func(c *coordinator) (struct{}, error) {
-		if c.compact != nil && c.compact.id == id {
-			c.cancelCompactState(c.compact)
+		if c.compact == nil || c.compact.id != id {
+			return struct{}{}, session.ErrStale
 		}
+		c.cancelCompactState(c.compact)
 		return struct{}{}, nil
 	})
 	return err

@@ -3,7 +3,6 @@ package coding
 import (
 	"context"
 	"errors"
-	"fmt"
 	"io"
 	"time"
 
@@ -58,13 +57,6 @@ func (s *Session) sessionToolRegistrations(cfg Config, denyPaths []string) ([]to
 		},
 		New: func(message.SessionID) (tool.Tool, error) { return &bashTool{b: s.bash}, nil },
 	})
-	seen := map[string]string{}
-	for _, r := range regs {
-		if prev, ok := seen[r.Name]; ok {
-			return nil, fmt.Errorf("tools: duplicate tool %q between Source %q and Source %q", r.Name, prev, r.Source)
-		}
-		seen[r.Name] = r.Source
-	}
 	return regs, nil
 }
 

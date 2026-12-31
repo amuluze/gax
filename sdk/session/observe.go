@@ -94,6 +94,7 @@ type Snapshot struct {
 	Thinking                            model.ThinkingConfig
 	ApprovalMode                        ApprovalMode
 	ConfigRevision                      ConfigRevision
+	SkillDiagnostics                    []string // Skill 索引解析诊断（来源: 路径: 错误）；无诊断为 nil
 	Draft                               message.DraftState
 	Restores                            []message.RestoreBatch
 	Streams                             []StreamPreview
@@ -166,7 +167,10 @@ type InteractionEvent struct { // EventInteraction
 }
 
 // 带 Stamp 的不可合并失效通知；从 Snapshot 同一串行点恢复。
-type ConfigEvent struct{ Revision ConfigRevision }
+type ConfigEvent struct {
+	Revision         ConfigRevision
+	SkillDiagnostics []string // 本次配置提交后的 Skill 索引解析诊断；无诊断为 nil
+}
 type InboxEvent struct{ DraftRevision uint64 }
 type ViewEvent struct{ Reason string } // navigate / compact / save_error / workspace_changed / target_changed
 type ReferenceEvent struct {

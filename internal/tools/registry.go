@@ -183,6 +183,21 @@ func (r *Registry) Resources(call message.Call) ([]tool.Resource, bool) {
 	return res, true
 }
 
+// DeniedPath reports whether one path is denied by the default credential rules
+// (including symlink targets) or by project deny patterns. Controlled readers
+// outside the tool registry (project notes) share this decision.
+func DeniedPath(path, cwd string, extraDeny []string) bool {
+	if sensitivePath(path, cwd) || rawSensitivePath(path, cwd) {
+		return true
+	}
+	for _, pattern := range extraDeny {
+		if denyPathMatch(path, cwd, pattern) {
+			return true
+		}
+	}
+	return false
+}
+
 // SensitivePaths enforces the default credential-file denylist before approval
 // or resource scheduling. Unknown path syntax cannot hide an explicit path.
 func SensitivePaths(call message.Call, cwd string, resources []tool.Resource, extraDeny ...string) bool {

@@ -72,6 +72,11 @@ func New(ctx context.Context, o Options) (Runtime, error) {
 		}
 		seenCmd[cmd.Name] = true
 	}
+	if !o.OfflineDemo {
+		if err := validateToolRegistrations(o.Tools); err != nil {
+			return nil, err
+		}
+	}
 	if o.OfflineDemo {
 		if o.DataDir != "" || o.ModelsFile != "" || o.Store != nil || o.Meta != nil || o.Blobs != nil || o.Auth != nil || len(o.Providers) != 0 || len(o.Protocols) != 0 || o.Tools != nil ||
 			len(o.Commands) != 0 || len(o.SkillSources) != 0 || len(o.Hooks.BeforeRequest) != 0 || len(o.Hooks.AfterTool) != 0 || len(o.Hooks.OnEvent) != 0 || o.Hooks.StrictBeforeRequest {
@@ -102,7 +107,7 @@ func New(ctx context.Context, o Options) (Runtime, error) {
 		var mu sync.Mutex
 		newID = func(kind string) string { mu.Lock(); defer mu.Unlock(); return o.IDs.NewID(kind) }
 	}
-	loop := agent.Loop{Provider: providers.Demo{}, Slots: make(chan struct{}, min(cmp.Or(o.MaxModelRequestsPerRuntime, 32), 16)), MaxTurns: cmp.Or(o.MaxTurnsPerRun, 64), MaxGenerates: cmp.Or(o.MaxGeneratesPerRun, 128), MaxTokens: cmp.Or(o.MaxTokensPerRun, 1_000_000)}
+	loop := agent.Loop{Provider: providers.Demo{}, Slots: make(chan struct{}, cmp.Or(o.MaxModelRequestsPerRuntime, 32)), MaxTurns: cmp.Or(o.MaxTurnsPerRun, 64), MaxGenerates: cmp.Or(o.MaxGeneratesPerRun, 128), MaxTokens: cmp.Or(o.MaxTokensPerRun, 1_000_000)}
 	var newTimer func(time.Duration) <-chan time.Time
 	if o.Clock != nil {
 		newTimer = func(d time.Duration) <-chan time.Time { return o.Clock.NewTimer(d).C() }

@@ -3,6 +3,7 @@ package coding
 import (
 	"context"
 	"errors"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -62,8 +63,22 @@ func TestHooksTimeoutIsolationAndStrictVeto(t *testing.T) {
 			t.Fatalf("non-strict timeout/panic should not fail run: %+v", res)
 		}
 		last := prov.last.Load()
-		if last == nil || len(last.System) == 0 || last.System[len(last.System)-1] != "EXT_BLOCK_1" {
-			t.Fatalf("expected good-hook block appended at system tail, got %v", last)
+		if last == nil || len(last.System) < 3 {
+			t.Fatalf("expected base, hook and tail system blocks, got %v", last)
+		}
+		sys := last.System
+		if !strings.Contains(sys[0], "[基础指令]") {
+			t.Fatalf("base instructions must lead the system prompt: %v", sys)
+		}
+		hookIdx := -1
+		for i, blk := range sys {
+			if blk == "EXT_BLOCK_1" {
+				hookIdx = i
+			}
+		}
+		// 架构 §5.4：基础指令 → 项目说明 → Skill 索引 → BeforeRequest 片段 → 会话尾部指令。
+		if hookIdx != len(sys)-2 || !strings.Contains(sys[len(sys)-1], "[会话尾部指令]") {
+			t.Fatalf("good-hook block must sit directly before the session tail: %v", sys)
 		}
 	})
 

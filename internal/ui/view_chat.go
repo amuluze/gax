@@ -849,7 +849,7 @@ func buildSessionView(a *DesktopApp, ctrl *SessionController) {
 		// Message scroll area (always mounted so height is preserved while loading).
 		// Follow the newest transcript content (sticky bottom) unless the user
 		// scrolls up; scrolling back to the bottom re-arms follow.
-		msgs := kui.Scroll().FillWidth().Grow(1).Key("messages-scroll").ScrollToBottom()
+		msgs := kui.Scroll().FillWidth().Grow(1).Shrink(1).Basis(kui.Px(0)).MinHeight(0).Key("messages-scroll").ScrollToBottom()
 		msgs.Focusable(true)
 		msgs.OnClick(func() { msgs.Focus() })
 		msgs.OnKey(messagesScrollKeys(msgs))
@@ -2646,7 +2646,7 @@ func buildComposer(a *DesktopApp, ctrl *SessionController) {
 			ctrl.attachmentsBlockSubmitOnUI()
 	}
 
-	outer := kui.Row().FillWidth().Justify(kui.JustifyCenter)
+	outer := kui.Row().FillWidth().Justify(kui.JustifyCenter).NoShrink()
 	outer.Children(func() {
 		col := kui.Column().Width(func() float64 { return chatContentWidth(a) }).PadXY(0, 8).Gap(8)
 		col.Children(func() {

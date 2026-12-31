@@ -107,6 +107,8 @@ type Session struct {
 	blobs        map[string]message.Blob
 	lastModel    atomic.Pointer[session.ModelSelection]
 	skillsIndex  atomic.Pointer[skills.Index]
+	projectNotes atomic.Pointer[string]
+	skillDiags   atomic.Pointer[[]string]
 	commands     map[string]extension.Command
 	coldReceipts map[message.PromptID]coldReceipt
 	hookQueue    chan session.Event
@@ -348,6 +350,7 @@ func Open(ctx context.Context, cfg Config, params OpenOptions, onClose func(mess
 		guard.Close()
 		return nil, err
 	}
+	s.reloadProjectNotes(params.CWD, policy.denyPaths)
 	w := &storage{db: cfg.Meta, lease: lease, pos: m.Position, guard: guard}
 	go w.run(s)
 	go c.serve(onClose)

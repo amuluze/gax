@@ -60,7 +60,7 @@ func (s *Session) SetModel(ctx context.Context, selection session.ModelSelection
 			}
 			c.refreshModelTargets()
 			rev := c.configDone()
-			c.publish(session.EventConfig, session.ConfigEvent{Revision: rev})
+			c.publish(session.EventConfig, c.configEvent(rev))
 			c.publish(session.EventView, session.ViewEvent{Reason: "target_changed"})
 			out <- reply[session.ConfigRevision]{rev, nil}
 		})
@@ -99,7 +99,7 @@ func (s *Session) SetThinking(ctx context.Context, thinking model.ThinkingConfig
 			}
 			c.thinking = thinking
 			rev := c.configDone()
-			c.publish(session.EventConfig, session.ConfigEvent{Revision: rev})
+			c.publish(session.EventConfig, c.configEvent(rev))
 			out <- reply[session.ConfigRevision]{rev, nil}
 		})
 		return out, nil
@@ -134,7 +134,7 @@ func (s *Session) SetApprovalMode(ctx context.Context, mode session.ApprovalMode
 			}
 			c.approvalMode = mode
 			rev := c.configDone()
-			c.publish(session.EventConfig, session.ConfigEvent{Revision: rev})
+			c.publish(session.EventConfig, c.configEvent(rev))
 			out <- reply[session.ConfigRevision]{rev, nil}
 		})
 		return out, nil
@@ -168,7 +168,7 @@ func (s *Session) ConfirmTarget(ctx context.Context, expected string) (session.C
 			c.confirmedTargetID = expected
 			c.refreshModelTargets()
 			rev := c.configDone()
-			c.publish(session.EventConfig, session.ConfigEvent{Revision: rev})
+			c.publish(session.EventConfig, c.configEvent(rev))
 			out <- reply[session.ConfigRevision]{rev, nil}
 		})
 		return out, nil
@@ -202,7 +202,7 @@ func (s *Session) ConfirmSummaryTarget(ctx context.Context, expected string) (se
 			c.confirmedSummaryTargetID = expected
 			c.refreshModelTargets()
 			rev := c.configDone()
-			c.publish(session.EventConfig, session.ConfigEvent{Revision: rev})
+			c.publish(session.EventConfig, c.configEvent(rev))
 			out <- reply[session.ConfigRevision]{rev, nil}
 		})
 		return out, nil
@@ -250,7 +250,7 @@ func (s *Session) SetWorkspaceEnabled(ctx context.Context, expectedWorkspaceID s
 					c.workspaceEnabled = true
 					c.revocationPending = false
 					rev := c.configDone()
-					c.publish(session.EventConfig, session.ConfigEvent{Revision: rev})
+					c.publish(session.EventConfig, c.configEvent(rev))
 					c.publish(session.EventView, session.ViewEvent{Reason: "workspace_changed"})
 					out <- reply[session.ConfigRevision]{rev, nil}
 				})
@@ -281,7 +281,7 @@ func (s *Session) SetWorkspaceEnabled(ctx context.Context, expectedWorkspaceID s
 				}
 				c.revocationPending = false
 				rev := c.configDone()
-				c.publish(session.EventConfig, session.ConfigEvent{Revision: rev})
+				c.publish(session.EventConfig, c.configEvent(rev))
 				out <- reply[session.ConfigRevision]{rev, nil}
 			})
 		return out, nil
@@ -320,7 +320,7 @@ func (s *Session) Reload(ctx context.Context, scope session.ReloadScope) (sessio
 		s.rebuildSkills(ctx, info.cwd)
 		rev, rerr := call(ctx, s, func(c *coordinator) (session.ConfigRevision, error) {
 			rev := c.configDone()
-			c.publish(session.EventConfig, session.ConfigEvent{Revision: rev})
+			c.publish(session.EventConfig, c.configEvent(rev))
 			return rev, nil
 		})
 		return rev, rerr
@@ -336,6 +336,7 @@ func (s *Session) Reload(ctx context.Context, scope session.ReloadScope) (sessio
 			return 0, err
 		}
 	}
+	s.reloadProjectNotes(info.cwd, policy.denyPaths)
 	ch, err := call(ctx, s, func(c *coordinator) (chan reply[session.ConfigRevision], error) {
 		if c.saveErr != nil {
 			return nil, c.saveErr
@@ -347,7 +348,7 @@ func (s *Session) Reload(ctx context.Context, scope session.ReloadScope) (sessio
 		out := make(chan reply[session.ConfigRevision], 1)
 		if nextMode == c.approvalMode {
 			rev := c.configDone()
-			c.publish(session.EventConfig, session.ConfigEvent{Revision: rev})
+			c.publish(session.EventConfig, c.configEvent(rev))
 			out <- reply[session.ConfigRevision]{rev, nil}
 			return out, nil
 		}
@@ -363,7 +364,7 @@ func (s *Session) Reload(ctx context.Context, scope session.ReloadScope) (sessio
 				return
 			}
 			rev := c.configDone()
-			c.publish(session.EventConfig, session.ConfigEvent{Revision: rev})
+			c.publish(session.EventConfig, c.configEvent(rev))
 			out <- reply[session.ConfigRevision]{rev, nil}
 		})
 		return out, nil

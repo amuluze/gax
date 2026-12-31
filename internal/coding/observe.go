@@ -40,7 +40,8 @@ func (c *coordinator) snapshot() session.Snapshot {
 		SummaryTargetID: c.summaryTarget.TargetID, SummaryTargetConfirmed: c.summaryConfirmed,
 		CompactID: compactID, Compacting: c.compact != nil,
 		Thinking: c.thinking, ConfigRevision: c.configRevision,
-		Draft: cloneDraft(c.meta.Draft), Staged: slices.Clone(c.meta.Staged),
+		SkillDiagnostics: c.s.skillDiagnostics(),
+		Draft:            cloneDraft(c.meta.Draft), Staged: slices.Clone(c.meta.Staged),
 		Restores: cloneRestores(c.meta.Restores), Context: c.usage,
 		Jobs: c.s.jobSummaries(), PendingJobs: slices.Clone(c.unconsumedJobNotesOnPath()),
 	}
