@@ -174,52 +174,38 @@ func (c *coordinator) parseToken(token string) (rev, start, epoch uint64, leaf m
 }
 
 func (c *coordinator) viewForPrefix(rev uint64, leaf message.EntryID) (session.ViewID, bool) {
-	if rev > c.stamp.View.Revision || leaf == "" {
-		return session.ViewID{Instance: c.stamp.At.Instance, Generation: c.stamp.View.Generation, PathEpoch: c.stamp.View.PathEpoch, Revision: rev, Leaf: leaf}, leaf == ""
+	if rev > c.stamp.View.Revision {
+		return session.ViewID{}, false
 	}
-	for i := uint64(0); i < rev; i++ {
-		if c.history[i].ID == leaf {
-			return session.ViewID{Instance: c.stamp.At.Instance, Generation: c.stamp.View.Generation, PathEpoch: c.stamp.View.PathEpoch, Revision: rev, Leaf: leaf}, true
-		}
+	view := session.ViewID{Instance: c.stamp.At.Instance, Generation: c.stamp.View.Generation, PathEpoch: c.stamp.View.PathEpoch, Revision: rev, Leaf: leaf}
+	if leaf == "" {
+		return view, true
 	}
-	return session.ViewID{}, false
+	i, ok := c.index[leaf]
+	return view, ok && uint64(i) < rev
 }
 
-func (c *coordinator) item(i int, view session.ViewID, g *history.Graph, path map[message.EntryID]bool) session.HistoryItem {
+// item projects c.history[i] as of prefix rev. Every field comes from the
+// compact index, so an evicted body is the only thing a caller must cold-read.
+func (c *coordinator) item(i int, rev uint64, onPath bool) session.HistoryItem {
 	e := c.history[i]
 	if e.Message != nil {
 		m := e.Message.Clone()
 		e.Message = &m
 	}
-	e.Children = 0
-	for j := 0; j < int(view.Revision); j++ {
-		if c.history[j].Advance && c.history[j].ParentID == e.ID {
-			e.Children++
-		}
-	}
-	e.OnPath = path[e.ID]
-	if g != nil {
-		_, _, eErr := history.ResolveCut(g, view.Leaf, e.ID, history.NavigateTarget)
-		e.CanNavigate = eErr == nil
-		_, _, bErr := history.ResolveCut(g, view.Leaf, e.ID, history.BranchTarget)
-		e.CanBranch = bErr == nil
-		_, _, fErr := history.ResolveCut(g, view.Leaf, e.ID, history.ForkTarget)
-		e.CanFork = fErr == nil
-	}
+	e.Children = c.childCount(e.ID, rev)
+	e.OnPath = onPath
+	flags := c.cutFlags(i)
+	e.CanNavigate, e.CanBranch, e.CanFork = flags&canNavigateFlag != 0, flags&canBranchFlag != 0, flags&canForkFlag != 0
+	c.s.bodies.lruTouch(e.ID)
 	return e
 }
 
-func pathIDs(g *history.Graph, leaf message.EntryID) map[message.EntryID]bool {
-	out := make(map[message.EntryID]bool)
-	for _, e := range g.Path(leaf) {
-		out[e.ID] = true
-	}
-	return out
-}
-
-func (c *coordinator) page(token string, limit int) (session.Page, error) {
+// page captures one prefix page on C. Entries whose bodies were evicted come
+// back without a Message; plan tells the caller goroutine what to cold-read.
+func (c *coordinator) page(token string, limit int) (session.Page, fillPlan, error) {
 	if limit < 1 {
-		return session.Page{}, session.ErrConflict
+		return session.Page{}, fillPlan{}, session.ErrConflict
 	}
 	rev, start := c.stamp.View.Revision, uint64(0)
 	leaf := c.stamp.View.Leaf
@@ -228,52 +214,83 @@ func (c *coordinator) page(token string, limit int) (session.Page, error) {
 		epoch := uint64(0)
 		rev, start, epoch, leaf, ok = c.parseToken(token)
 		if !ok || epoch != c.stamp.View.PathEpoch || rev > c.stamp.View.Revision || start >= rev {
-			return session.Page{}, session.ErrStale
+			return session.Page{}, fillPlan{}, session.ErrStale
 		}
 	}
 	view, ok := c.viewForPrefix(rev, leaf)
 	if !ok {
-		return session.Page{}, session.ErrStale
+		return session.Page{}, fillPlan{}, session.ErrStale
 	}
-	entries := c.historyEntries(rev)
-	g, err := history.Build(entries)
-	if err != nil {
-		return session.Page{}, err
-	}
-	path := pathIDs(g, leaf)
+	c.syncPath()
 	end := min(rev, start+uint64(limit))
 	p := session.Page{View: view, Revision: rev, Entries: make([]session.HistoryItem, 0, end-start)}
+	var bodyless []message.EntryID
 	for i := start; i < end; i++ {
-		p.Entries = append(p.Entries, c.item(int(i), view, g, path))
+		it := c.item(int(i), rev, c.onPathOf(c.history[i].ID, leaf))
+		if it.Message == nil {
+			bodyless = append(bodyless, it.ID)
+		}
+		p.Entries = append(p.Entries, it)
 	}
 	if end < rev {
 		p.Next = c.token(rev, end, c.stamp.View.PathEpoch, leaf)
 	}
-	return p, nil
+	return p, c.planFill(bodyless), nil
 }
 
 func (s *Session) HistoryEntry(ctx context.Context, v session.ViewID, id message.EntryID) (session.HistoryItem, error) {
-	return call(ctx, s, func(c *coordinator) (session.HistoryItem, error) {
+	// HistoryEntry shares paging's prefix validation: pure appends are allowed,
+	// a cut (PathEpoch) or a generation change is ErrStale and the caller
+	// refetches SnapshotPage. The evicted body, if any, is read on the caller
+	// goroutine through Reader.ReadRange, never on C.
+	type out struct {
+		item session.HistoryItem
+		plan fillPlan
+	}
+	r, err := call(ctx, s, func(c *coordinator) (out, error) {
 		if v.Instance != c.stamp.At.Instance || v.Generation != c.stamp.View.Generation || v.PathEpoch != c.stamp.View.PathEpoch || v.Revision > c.stamp.View.Revision {
-			return session.HistoryItem{}, session.ErrStale
+			return out{}, session.ErrStale
 		}
 		i, ok := c.index[id]
 		if !ok || uint64(i) >= v.Revision {
-			return session.HistoryItem{}, session.ErrStale
+			return out{}, session.ErrStale
 		}
 		if _, ok := c.viewForPrefix(v.Revision, v.Leaf); !ok {
-			return session.HistoryItem{}, session.ErrStale
+			return out{}, session.ErrStale
 		}
-		entries := c.historyEntries(v.Revision)
-		g, err := history.Build(entries)
-		if err != nil {
-			return session.HistoryItem{}, err
+		c.syncPath()
+		item := c.item(i, v.Revision, c.onPathOf(id, v.Leaf))
+		var plan fillPlan
+		if item.Message == nil {
+			plan = c.planFill([]message.EntryID{id})
 		}
-		return c.item(i, v, g, pathIDs(g, v.Leaf)), nil
+		return out{item: item, plan: plan}, nil
 	})
+	if err != nil {
+		return session.HistoryItem{}, err
+	}
+	items := []session.HistoryItem{r.item}
+	if err := s.completeItems(ctx, r.plan, items); err != nil {
+		return session.HistoryItem{}, err
+	}
+	return items[0], nil
 }
 func (s *Session) HistoryPage(ctx context.Context, token string, limit int) (session.Page, error) {
-	return call(ctx, s, func(c *coordinator) (session.Page, error) { return c.page(token, limit) })
+	type out struct {
+		page session.Page
+		plan fillPlan
+	}
+	r, err := call(ctx, s, func(c *coordinator) (out, error) {
+		p, plan, err := c.page(token, limit)
+		return out{page: p, plan: plan}, err
+	})
+	if err != nil {
+		return session.Page{}, err
+	}
+	if err := s.completeItems(ctx, r.plan, r.page.Entries); err != nil {
+		return session.Page{}, err
+	}
+	return r.page, nil
 }
 func (c *coordinator) historyEvent(e *session.HistoryItem) {
 	synced := uint64(c.meta.EntryCount)
@@ -297,7 +314,17 @@ func (s *Session) SnapshotPage(ctx context.Context, limit int) (session.Snapshot
 	type pair struct {
 		snap session.Snapshot
 		page session.Page
+		plan fillPlan
 	}
-	p, err := call(ctx, s, func(c *coordinator) (pair, error) { page, e := c.page("", limit); return pair{c.snapshot(), page}, e })
-	return p.snap, p.page, err
+	p, err := call(ctx, s, func(c *coordinator) (pair, error) {
+		page, plan, e := c.page("", limit)
+		return pair{snap: c.snapshot(), page: page, plan: plan}, e
+	})
+	if err != nil {
+		return p.snap, p.page, err
+	}
+	if err := s.completeItems(ctx, p.plan, p.page.Entries); err != nil {
+		return session.Snapshot{}, session.Page{}, err
+	}
+	return p.snap, p.page, nil
 }

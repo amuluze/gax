@@ -24,6 +24,11 @@ func (s *Session) Navigate(ctx context.Context, cut session.Cut, decision sessio
 	if s.opts.ReadOnly {
 		return session.Draft{}, session.ErrReadOnly
 	}
+	// The cut target's Message is the draft and the new leaf's path is read on
+	// C afterwards; evicted bodies along it are cold-read here first (G96).
+	if err := s.residentPath(ctx, cut.Entry); err != nil {
+		return session.Draft{}, err
+	}
 	ch, err := call(ctx, s, func(c *coordinator) (chan navReply, error) {
 		if c.navInFlight || c.active != nil || c.compact != nil || c.admission != nil || len(c.pending) > 0 || c.writing {
 			return nil, session.ErrBusy
@@ -231,8 +236,14 @@ func (s *Session) Branch(ctx context.Context, cut session.Cut) (session.Session,
 	if s.opts.ReadOnly {
 		return nil, session.Draft{}, session.ErrReadOnly
 	}
+	if err := s.residentPath(ctx, cut.Entry); err != nil {
+		return nil, session.Draft{}, err
+	}
 	capture, err := s.captureForTree(ctx, &cut, history.BranchTarget)
 	if err != nil {
+		return nil, session.Draft{}, err
+	}
+	if capture.copyItems, err = s.fillEntries(ctx, capture.copyItems); err != nil {
 		return nil, session.Draft{}, err
 	}
 	target, err := createTreeCopy(ctx, s.cfg, capture, capture.meta.CWD)
@@ -246,8 +257,18 @@ func (s *Session) Fork(ctx context.Context, cut *session.Cut) (session.Session, 
 	if s.opts.ReadOnly {
 		return nil, session.ErrReadOnly
 	}
+	if cut != nil {
+		if err := s.residentPath(ctx, cut.Entry); err != nil {
+			return nil, err
+		}
+	}
 	capture, err := s.captureForTree(ctx, cut, forkKind(cut != nil))
 	if err != nil {
+		return nil, err
+	}
+	// A full copy includes off-path history: its evicted bodies are cold-read
+	// into the copy only, never into the cache.
+	if capture.copyItems, err = s.fillEntries(ctx, capture.copyItems); err != nil {
 		return nil, err
 	}
 	return createTreeCopy(ctx, s.cfg, capture, capture.meta.CWD)

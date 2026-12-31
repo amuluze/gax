@@ -1,5 +1,7 @@
-# gax 架构设计 v4.12（精简核心基线）
+# gax 架构设计 v4.13（精简核心基线）
 
+> **v4.13 修订（2027-01-01）**：与 [Go 内核设计](go-kernel.md) v2.12 同步 G94–G99 限额与冷读机制闭合——写队列序列化字节背压与派发暂停、文本增量 16ms / 512 字节合并、正文 32 MiB 字节 LRU 与 `Reader.ReadRange` 定向冷读、冷回执可丢弃磁盘索引、Steer 32 组 / Run、工具输出 8 MiB / 槽与会话 32 MiB 完成缓冲预留；§5.2 与 §6 契约文本不变，实现与证据见 [批次 §3.3.3](batches.md)。以下为 v4.12 历史修订。
+>
 > **v4.12 修订（2026-12-31）**：与 [Go 内核设计](go-kernel.md) v2.11 同步系统提示与契约闭合：请求快照按「固定基础指令块 → 项目说明 → Skill 索引 → `BeforeRequest` 片段 → 会话尾部指令」组装，项目说明按 §5.2 上限截断并标注来源，`AGENTS.md` 存在但被拒绝或不可读时不回退 `README.md`，`OfflineDemo` 不读项目说明；Skill 解析诊断经 `Snapshot.SkillDiagnostics` 与 `ConfigEvent.SkillDiagnostics` 暴露给宿主。`CancelCompact` 对不匹配 ID 返回 `ErrStale`，工具同名冲突在 `sdk.New` 阶段返回 `ErrConflict`，Runtime 模型请求信号量默认 32 且不再静默压到 16，用户终端回滚默认统一 10000 行。
 >
 

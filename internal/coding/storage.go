@@ -77,7 +77,21 @@ type writeIntent struct {
 	syncBeforeMeta   bool
 	entry            *session.HistoryItem
 	rawEntry         *history.Entry
+	line             []byte
+	bytes            int64
+	loc              bodyLocation // journal range of the entry line, set once appended and synced
 	finish           func(*coordinator, error)
+}
+
+// entryID is the history entry this intent persists, if any.
+func (x *writeIntent) entryID() message.EntryID {
+	switch {
+	case x.entry != nil:
+		return x.entry.ID
+	case x.rawEntry != nil:
+		return x.rawEntry.ID
+	}
+	return ""
 }
 
 type storage struct {
@@ -94,20 +108,24 @@ func (w *storage) save(x *writeIntent) error {
 	}
 	ctx := context.Background()
 	if x.entry != nil || x.rawEntry != nil {
-		var line []byte
-		if x.rawEntry != nil {
-			b, err := history.EncodeEntry(*x.rawEntry)
-			if err != nil {
-				return err
-			}
-			line = append(b, '\n')
-		} else {
-			var err error
-			line, err = encode(*x.entry)
-			if err != nil {
-				return err
+		line := x.line
+		if line == nil {
+			if x.rawEntry != nil {
+				b, err := history.EncodeEntry(*x.rawEntry)
+				if err != nil {
+					return err
+				}
+				line = append(b, '\n')
+			} else {
+				var err error
+				line, err = encode(*x.entry)
+				if err != nil {
+					return err
+				}
 			}
 		}
+		// Append returns the new tail, so the line occupies [tail, tail+len).
+		start := w.pos
 		pos, err := w.lease.Append(ctx, w.pos, line)
 		if err != nil {
 			return err
@@ -117,6 +135,7 @@ func (w *storage) save(x *writeIntent) error {
 			return err
 		}
 		x.meta.Position = w.pos
+		x.loc = bodyLocation{pos: start, length: int64(len(line))}
 	}
 	if x.syncBeforeMeta {
 		if err := w.lease.Sync(ctx, x.meta.Position); err != nil {
@@ -137,12 +156,37 @@ func (w *storage) save(x *writeIntent) error {
 	return err
 }
 func (w *storage) run(s *Session) {
+	// The live lease is the cold-read Reader for the body cache (G96): its
+	// ReadRange serves any generation-current range, including later appends.
+	// C installs it through the command queue, ahead of every completion, so
+	// the first path sync can adopt the persisted prefix; a session disposed
+	// before C takes the command is closing and needs no reader.
+	var reader journal.Reader
+	if w.reader != nil {
+		reader = w.reader
+	} else if w.lease != nil {
+		reader = w.lease
+	}
+	if reader != nil {
+		attach := func(c *coordinator) {
+			c.s.bodies.reader = reader
+			c.syncPath()
+		}
+		select {
+		case s.priority <- attach:
+		case <-s.dispose:
+		}
+	}
 	for x := range s.writes {
 		err := w.save(&x)
 		s.priority <- func(c *coordinator) {
 			c.writing = false
+			c.subWriteBytes(x.bytes)
 			if err == nil {
 				c.meta = x.meta
+				if id := x.entryID(); id != "" {
+					c.bodyConfirmed(id, x.loc)
+				}
 			}
 			if x.manifest != nil && x.manifest.Revision > x.manifestExpected {
 				c.manifest = *x.manifest
@@ -182,6 +226,8 @@ type pendingWrite struct {
 	syncBeforeMeta bool
 	entry          *session.HistoryItem
 	rawEntry       *history.Entry
+	line           []byte
+	bytes          int64
 	finish         func(*coordinator, error)
 }
 
@@ -189,24 +235,32 @@ type pendingWrite struct {
 // confirmed Meta only when it reaches the head of the FIFO, never to a stale
 // snapshot captured while another write was in flight.
 func (c *coordinator) enqueueWrite(entry *session.HistoryItem, mutate func(*journal.Meta), critical bool, finish func(*coordinator, error)) {
+	line, n := writePayload(entry, nil)
 	c.writeSeq++
-	c.writeQueue = append(c.writeQueue, pendingWrite{mutate: mutate, critical: critical, entry: entry, finish: finish})
+	c.writeQueue = append(c.writeQueue, pendingWrite{mutate: mutate, critical: critical, entry: entry, line: line, bytes: n, finish: finish})
+	c.addWriteBytes(n)
 	c.pumpWrites()
 }
 
 func (c *coordinator) enqueueRawWrite(item *session.HistoryItem, raw *history.Entry, mutate func(*journal.Meta), manifestMutate func(*journal.Manifest), critical bool, finish func(*coordinator, error)) {
+	line, n := writePayload(item, raw)
 	c.writeSeq++
-	c.writeQueue = append(c.writeQueue, pendingWrite{rawEntry: raw, mutate: mutate, manifestMutate: manifestMutate, critical: critical, entry: item, finish: finish})
+	c.writeQueue = append(c.writeQueue, pendingWrite{rawEntry: raw, mutate: mutate, manifestMutate: manifestMutate, critical: critical, entry: item, line: line, bytes: n, finish: finish})
+	c.addWriteBytes(n)
 	c.pumpWrites()
 }
 func (c *coordinator) enqueueWorkspaceWrite(entry *session.HistoryItem, mutate func(*journal.Meta), manifestMutate func(*journal.Manifest), critical bool, finish func(*coordinator, error)) {
+	line, n := writePayload(entry, nil)
 	c.writeSeq++
-	c.writeQueue = append(c.writeQueue, pendingWrite{mutate: mutate, manifestMutate: manifestMutate, critical: critical, entry: entry, finish: finish})
+	c.writeQueue = append(c.writeQueue, pendingWrite{mutate: mutate, manifestMutate: manifestMutate, critical: critical, entry: entry, line: line, bytes: n, finish: finish})
+	c.addWriteBytes(n)
 	c.pumpWrites()
 }
 func (c *coordinator) enqueueValidatedWrite(entry *session.HistoryItem, validate func(*journal.Meta) error, mutate func(*journal.Meta), critical, syncBeforeMeta bool, finish func(*coordinator, error)) {
+	line, n := writePayload(entry, nil)
 	c.writeSeq++
-	c.writeQueue = append(c.writeQueue, pendingWrite{validate: validate, mutate: mutate, critical: critical, syncBeforeMeta: syncBeforeMeta, entry: entry, finish: finish})
+	c.writeQueue = append(c.writeQueue, pendingWrite{validate: validate, mutate: mutate, critical: critical, syncBeforeMeta: syncBeforeMeta, entry: entry, line: line, bytes: n, finish: finish})
+	c.addWriteBytes(n)
 	c.pumpWrites()
 }
 func (c *coordinator) pumpWrites() {
@@ -221,6 +275,7 @@ func (c *coordinator) pumpWrites() {
 		if err := p.validate(&m); err != nil {
 			c.activeWriteSeq = c.writeSeq - uint64(len(c.writeQueue))
 			c.doneWriteSeq = c.activeWriteSeq
+			c.subWriteBytes(p.bytes)
 			p.finish(c, err)
 			c.releaseFlush()
 			c.checkDrain()
@@ -242,7 +297,7 @@ func (c *coordinator) pumpWrites() {
 	}
 	c.activeWriteSeq = c.writeSeq - uint64(len(c.writeQueue))
 	c.writing = true
-	c.s.writes <- writeIntent{meta: m, manifest: manifest, manifestExpected: manifestRev, critical: p.critical, syncBeforeMeta: p.syncBeforeMeta, entry: p.entry, rawEntry: p.rawEntry, finish: p.finish}
+	c.s.writes <- writeIntent{meta: m, manifest: manifest, manifestExpected: manifestRev, critical: p.critical, syncBeforeMeta: p.syncBeforeMeta, entry: p.entry, rawEntry: p.rawEntry, line: p.line, bytes: p.bytes, finish: p.finish}
 }
 func (c *coordinator) drainWrites(fn func()) {
 	if !c.writing && len(c.writeQueue) == 0 && c.doneWriteSeq == c.writeSeq {

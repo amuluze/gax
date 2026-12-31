@@ -93,6 +93,13 @@ func (b *Backend) sessionDir(sid message.SessionID) string {
 	return filepath.Join(b.root, "sessions", string(sid))
 }
 
+// SessionDir returns the per-session directory holding history.jsonl,
+// history.lease and blobs. coding uses it only for its instance-private,
+// discardable cold receipt index; journal files are never written through it.
+func (b *Backend) SessionDir(sid message.SessionID) string {
+	return b.sessionDir(sid)
+}
+
 func (b *Backend) historyPath(sid message.SessionID) string {
 	return filepath.Join(b.sessionDir(sid), "history.jsonl")
 }

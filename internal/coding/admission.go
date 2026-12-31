@@ -17,6 +17,7 @@ const (
 	maxInputBytes    = 256 << 10
 	maxPendingBytes  = 4 << 20
 	maxPromptTickets = 1024
+	maxSteerQueue    = 32 // undelivered Steer groups owed to one Run
 )
 
 // A ticket's first receipt is immutable once ready closes. C updates current
@@ -41,6 +42,18 @@ type queuedInput struct {
 	record   message.PendingRecord
 	ticket   *ticket
 	claiming bool
+}
+
+// pendingForRun counts the queued groups still owed to run. Groups belonging
+// to another Run never consume this Run's Steer budget.
+func (c *coordinator) pendingForRun(run message.RunID) int {
+	n := 0
+	for _, q := range c.pending {
+		if q.ticket.input.Target == run {
+			n++
+		}
+	}
+	return n
 }
 
 type admissionPlan struct {
@@ -154,13 +167,10 @@ func (s *Session) Submit(ctx context.Context, in session.Input) (session.Receipt
 		}
 		return old.wait(ctx, s)
 	}
-	if cr, ok := s.coldReceipts[in.ID]; ok {
+	if tok, ok := s.cold.known(in.ID); ok {
 		s.gate.Unlock()
 		<-s.slots
-		if cr.hash != inputHash(in) || !sameInput(cr.input, in) {
-			return session.Receipt{}, session.ErrConflict
-		}
-		return cr.receipt, nil
+		return s.cold.resolve(ctx, tok, in)
 	}
 	s.evictTicketsLocked()
 	if len(s.tickets) >= maxPromptTickets {
@@ -180,26 +190,36 @@ func rejected(in session.Input, why string) session.Receipt {
 }
 
 func (s *Session) LookupInput(ctx context.Context, id message.PromptID) (session.Receipt, error) {
-	return call(ctx, s, func(c *coordinator) (session.Receipt, error) {
+	type hot struct {
+		receipt session.Receipt
+		found   bool
+	}
+	// C answers only the hot question; the cold index is consulted on the
+	// caller goroutine and never on the coordinator.
+	cur, err := call(ctx, s, func(c *coordinator) (hot, error) {
 		s.gate.Lock()
 		t := s.tickets[id]
-		if t == nil {
-			if cr, ok := s.coldReceipts[id]; ok {
-				s.gate.Unlock()
-				return cr.receipt, nil
-			}
-		}
 		s.gate.Unlock()
 		if t == nil {
-			return session.Receipt{}, session.ErrOutcomeUnknown
+			return hot{}, nil
 		}
 		select {
 		case <-t.ready:
-			return t.current, t.err
+			return hot{receipt: t.current, found: true}, t.err
 		default:
-			return session.Receipt{}, session.ErrBusy
+			return hot{}, session.ErrBusy
 		}
 	})
+	if err != nil || cur.found {
+		return cur.receipt, err
+	}
+	s.gate.Lock()
+	tok, ok := s.cold.known(id)
+	s.gate.Unlock()
+	if !ok {
+		return session.Receipt{}, session.ErrOutcomeUnknown
+	}
+	return s.cold.receipt(ctx, tok)
 }
 
 func (s *Session) CancelAdmission(ctx context.Context, id message.PromptID) error {
@@ -325,7 +345,7 @@ func (c *coordinator) admit(t *ticket) {
 			c.reject(t, "invalid_target")
 			return
 		}
-		if len(c.pending) >= 32 {
+		if c.pendingForRun(c.active.id) >= maxSteerQueue {
 			c.reject(t, "queue_full")
 			return
 		}

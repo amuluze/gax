@@ -7,6 +7,7 @@ import (
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"github.com/amu/gax/internal/providers"
 	"github.com/amu/gax/sdk/journal"
@@ -14,6 +15,27 @@ import (
 	"github.com/amu/gax/sdk/model"
 	"github.com/amu/gax/sdk/session"
 )
+
+// waitStreamPreviews polls Snapshot until keep accepts the live stream
+// previews: merged text deltas (§5.2) may sit in the 16ms coalescing window
+// before they are published. It returns the snapshot that satisfied keep.
+func waitStreamPreviews(t *testing.T, ctx context.Context, s *Session, want string, keep func([]session.StreamPreview) bool) session.Snapshot {
+	t.Helper()
+	deadline := time.Now().Add(2 * time.Second)
+	for {
+		snap, err := s.Snapshot(ctx)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if keep(snap.Streams) {
+			return snap
+		}
+		if time.Now().After(deadline) {
+			t.Fatalf("%s not flushed within the coalescing window: %+v", want, snap.Streams)
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+}
 
 func TestOldRunAbortCannotCancelNewRun(t *testing.T) {
 	ctx := t.Context()
@@ -294,7 +316,9 @@ func TestSnapshotRecoveryDuringStreamAndDraft(t *testing.T) {
 	if _, err := s.Submit(ctx, session.Input{ID: "steer", Route: session.Steer, Target: r.Run, Text: "new direction"}); err != nil {
 		t.Fatal(err)
 	}
-	snap, _ = s.Snapshot(ctx)
+	snap = waitStreamPreviews(t, ctx, s, "partial", func(ps []session.StreamPreview) bool {
+		return len(ps) == 1 && ps[0].Text == "partial"
+	})
 	if snap.Model.Provider != "test" || snap.Thinking.Level != "high" || snap.Thinking.BudgetTokens != 300 || snap.ApprovalMode != session.ApprovalAlwaysAsk {
 		t.Fatal(snap.Model, snap.Thinking, snap.ApprovalMode)
 	}
@@ -574,7 +598,9 @@ func TestSnapshotStreamPreviewKeepsReasoningAndTextBlocks(t *testing.T) {
 		t.Fatal(err)
 	}
 	<-started
-	snap, _ = s.Snapshot(ctx)
+	snap = waitStreamPreviews(t, ctx, s, "reasoning + text", func(ps []session.StreamPreview) bool {
+		return len(ps) == 2 && ps[0].Kind == "reasoning" && ps[0].Text == "think" && ps[1].Kind == "text" && ps[1].Text == "answer"
+	})
 	if len(snap.Streams) != 2 {
 		t.Fatalf("expected reasoning + text previews, got %+v", snap.Streams)
 	}

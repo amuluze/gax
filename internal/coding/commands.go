@@ -102,6 +102,13 @@ func (s *Session) submitCommand(ctx context.Context, in session.Input, cmd exten
 		// Same PromptID while command executing or finished: never run side effect twice.
 		return old.wait(ctx, s)
 	}
+	// K45 / G97: a command evicted from the hot map is answered from the cold
+	// index on the caller goroutine, so its side effect never runs twice either.
+	if tok, ok := s.cold.known(in.ID); ok {
+		s.gate.Unlock()
+		<-s.slots
+		return s.cold.resolve(ctx, tok, in)
+	}
 	s.evictTicketsLocked()
 	if len(s.tickets) >= maxPromptTickets {
 		s.gate.Unlock()

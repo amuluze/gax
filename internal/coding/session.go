@@ -40,6 +40,8 @@ type Config struct {
 	ApprovalFloor   session.ApprovalMode
 	ApprovalTimeout time.Duration
 	MaxNoProgress   int
+	// WriteQueueLimit bounds the log write queue in serialized bytes; <= 0 uses 8 MiB (§5.2).
+	WriteQueueLimit int64
 	Offline         bool
 	workspaceID     string
 	// loopHook is an unexported test barrier at claim/commit boundaries. Production leaves it nil.
@@ -103,6 +105,13 @@ type Session struct {
 	writerDone    chan struct{}
 	closeErr      error
 
+	// Write-queue backpressure (§5.2): metered bytes plus the dispatch pause
+	// signal observed by worker goroutines, never by C.
+	writeBytes     atomic.Int64
+	dispatchMu     sync.Mutex
+	dispatchPaused bool
+	dispatchResume chan struct{}
+
 	blobMu       sync.Mutex
 	blobs        map[string]message.Blob
 	lastModel    atomic.Pointer[session.ModelSelection]
@@ -110,7 +119,7 @@ type Session struct {
 	projectNotes atomic.Pointer[string]
 	skillDiags   atomic.Pointer[[]string]
 	commands     map[string]extension.Command
-	coldReceipts map[message.PromptID]coldReceipt
+	cold         *coldIndex // exact cold receipts; instance-private, see cold_index.go
 	hookQueue    chan session.Event
 	hookStop     chan struct{}
 	hookStopOnce sync.Once
@@ -124,6 +133,16 @@ type Session struct {
 	toolSems  map[string]chan struct{}
 	holdsMu   sync.Mutex
 	holds     map[string]*toolHold
+
+	// Completion-buffer reservations (§5.2): the budget for the output of
+	// outstanding tool slots. Only worker goroutines reserve, wait and release;
+	// C never touches it, so control messages never pass through this buffer.
+	completionBuf completionBudget
+
+	// bodies is the §5.2 body hot cache (G96): byte-LRU over confirmed
+	// off-path entry bodies. Only C mutates it; caller goroutines cold-read
+	// through Reader.ReadRange and post refills via priority.
+	bodies bodyCache
 }
 
 type flushWaiter struct {
@@ -199,6 +218,10 @@ type coordinator struct {
 	inputTokens, outputTokens int64
 	usage                     session.ContextUsage
 	failed                    []session.StreamPreview
+
+	// activeDelta is the live request's text-delta coalescer; C flushes it
+	// before publishing any non-mergeable event (§6). Only C touches it.
+	activeDelta *deltaCoalescer
 }
 
 type settlement struct {
@@ -351,6 +374,7 @@ func Open(ctx context.Context, cfg Config, params OpenOptions, onClose func(mess
 		return nil, err
 	}
 	s.reloadProjectNotes(params.CWD, policy.denyPaths)
+	s.openColdIndex()
 	w := &storage{db: cfg.Meta, lease: lease, pos: m.Position, guard: guard}
 	go w.run(s)
 	go c.serve(onClose)
@@ -483,6 +507,7 @@ func (c *coordinator) serve(onClose func(message.SessionID)) {
 	}
 	close(s.writes)
 	<-s.writerDone
+	s.closeErr = joinErr(s.closeErr, s.cold.close())
 	c.log.close()
 	if s.cfg.OnClose != nil {
 		s.cfg.OnClose(s)
@@ -509,6 +534,12 @@ func (e *joinedError) Error() string   { return e.a.Error() + "; " + e.b.Error()
 func (e *joinedError) Unwrap() []error { return []error{e.a, e.b} }
 
 func (c *coordinator) publish(kind session.EventKind, p session.EventPayload) {
+	if kind != session.EventMessage && c.activeDelta != nil {
+		// §6: every non-text event is a non-mergeable boundary; text buffered
+		// by the active request is published first. The flush itself publishes
+		// EventMessage only, so it cannot recurse.
+		c.flushActiveDelta()
+	}
 	c.stamp.At.Seq++
 	ev := session.Event{Stamp: c.stamp, Kind: kind, Payload: p}
 	c.log.publish(ev)

@@ -7,11 +7,11 @@ Go 实现的桌面 Coding Agent：Kite 原生窗口（`github.com/amuluze/kite`�
 | 文档 | 内容 |
 |---|---|
 | [DOCUMENT.md](DOCUMENT.md) | 文档分层、权威顺序、更新流程、文档门禁与检查清单（改文档前先读） |
-| [.docs/architecture.md](.docs/architecture.md) | 行为契约 v4.12：会话、双 Shell、会话树、压缩、审批、扩展口、S1–S12 |
+| [.docs/architecture.md](.docs/architecture.md) | 行为契约 v4.13：会话、双 Shell、会话树、压缩、审批、扩展口、S1–S12 |
 | [.docs/go-kernel.md](.docs/go-kernel.md) | Go 公开签名、包边界、并发 / 存储协议、K01–K63、G01–G99 |
 | [DESIGN.md](DESIGN.md) | 设计规范根总纲 v1.16：设计意图、视觉基调、通用规则、评审清单 |
 | [.docs/design/desktop.md](.docs/design/desktop.md) | 桌面产品面模块 v1.16：token、页面、布局、组件、文案、验收与 TC 缺口台账 |
-| [.docs/batches.md](.docs/batches.md) | 批次拆分与四态证据 v2.12 |
+| [.docs/batches.md](.docs/batches.md) | 批次拆分与四态证据 v2.13 |
 | [.docs/architecture-diagrams.md](.docs/architecture-diagrams.md) | 架构图索引与 `.docs/assets/*.svg` |
 | [README.md](README.md) | 入口、构建 / 运行 / 测试命令、已接入能力、文档索引 |
 | [.pen/gax.ax](.pen/gax.ax) | 38 页设计稿、14 个 symbol（稿面，不作意图权威） |

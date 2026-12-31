@@ -235,7 +235,7 @@ func openResumed(ctx context.Context, cfg Config, params OpenOptions, onClose fu
 		// Read-only never Syncs, repairs or writes state. It retains the full
 		// valid prefix and only displays its durable items.
 		return assembleSession(cfg, params, openAssembly{
-			meta: m, manifest: manifest, entries: entries, leaf: leaf, pos: pos, guard: guard, onClose: onClose,
+			meta: m, manifest: manifest, entries: entries, leaf: leaf, pos: pos, bounds: bounds, guard: guard, onClose: onClose,
 		})
 	}
 
@@ -299,6 +299,9 @@ func openResumed(ctx context.Context, cfg Config, params OpenOptions, onClose fu
 		}
 		entries = all
 		pos = newPos
+		// The replacement file is re-encoded: line positions restart from its
+		// own header in the new generation.
+		bounds = prefixBoundaries(full, int64(len(full)))
 		metaDirty = true
 	}
 
@@ -354,7 +357,7 @@ func openResumed(ctx context.Context, cfg Config, params OpenOptions, onClose fu
 		manifest = updated
 	}
 	return assembleSession(cfg, params, openAssembly{
-		meta: nextMeta, manifest: manifest, entries: entries, leaf: leaf, pos: pos, lease: lease, guard: guard,
+		meta: nextMeta, manifest: manifest, entries: entries, leaf: leaf, pos: pos, bounds: bounds, lease: lease, guard: guard,
 		policy: policy, onClose: onClose,
 	})
 }
@@ -435,11 +438,15 @@ type openAssembly struct {
 	entries  []history.Entry
 	leaf     message.EntryID
 	pos      journal.Position
-	lease    journal.Writer
-	reader   journal.Reader
-	guard    io.Closer
-	policy   configPolicy
-	onClose  func(message.SessionID)
+	// bounds are the persisted line ends of entries in pos.Generation: the
+	// header end, then each entry's end, so entry k spans [bounds[k],
+	// bounds[k+1]). nil leaves the prefix unlocated (never evicted).
+	bounds  []int64
+	lease   journal.Writer
+	reader  journal.Reader
+	guard   io.Closer
+	policy  configPolicy
+	onClose func(message.SessionID)
 }
 
 func assembleSession(cfg Config, params OpenOptions, a openAssembly) (*Session, error) {
@@ -491,13 +498,22 @@ func assembleSession(cfg Config, params OpenOptions, a openAssembly) (*Session, 
 	if a.manifest.DenyExecution {
 		c.revocationPending = true
 	}
-	for _, e := range a.entries {
+	for k, e := range a.entries {
 		if e.Batch > c.toolBatch {
 			c.toolBatch = e.Batch
 		}
 		item := e.ToHistoryItem()
 		c.index[item.ID] = len(c.history)
 		c.history = append(c.history, item)
+		if a.bounds != nil {
+			// The persisted prefix is confirmed: located entries are evictable
+			// once off the active path (G96).
+			c.s.bodies.locate(item.ID, bodyLocation{
+				pos:     journal.Position{Generation: a.pos.Generation, Offset: a.bounds[k]},
+				length:  a.bounds[k+1] - a.bounds[k],
+				hasBody: item.Message != nil,
+			})
+		}
 	}
 	for _, b := range metaAndHistoryBlobs(a.meta, c.history) {
 		s.blobs[b.ID] = b
@@ -541,6 +557,7 @@ func assembleSession(cfg Config, params OpenOptions, a openAssembly) (*Session, 
 		return nil, err
 	}
 	s.reloadProjectNotes(a.meta.CWD, a.policy.denyPaths)
+	s.openColdIndex()
 	w := &storage{db: cfg.Meta, lease: a.lease, reader: a.reader, pos: a.pos, guard: a.guard}
 	go w.run(s)
 	go c.serve(a.onClose)

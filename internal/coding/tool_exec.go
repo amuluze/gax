@@ -109,8 +109,11 @@ func (c *coordinator) executeToolBatch(r *run, batch uint64, calls []message.Cal
 		wg.Add(1)
 		go func(ord int, call message.Call) {
 			defer wg.Done()
-			res, lateCh := c.invokeToolConcurrent(r, batch, ord, call)
+			res, lateCh, buf := c.invokeToolConcurrent(r, batch, ord, call)
 			entryID := c.recordToolResultSync(r, batch, ord, res)
+			// The slot's result is committed (or the session closed): its
+			// completion-buffer reservation is no longer owed.
+			buf.release()
 			if entryID != "" {
 				c.s.recordWriteIntentForResult(r.ctx, call, batch, ord, entryID, res)
 			}
@@ -191,7 +194,11 @@ func (c *coordinator) recordToolResultSync(r *run, batch uint64, ordinal int, re
 	}
 }
 
-func (c *coordinator) invokeToolConcurrent(r *run, batch uint64, ordinal int, call message.Call) (result message.Result, lateCh <-chan message.Result) {
+// invokeToolConcurrent runs one slot on its worker goroutine and returns the
+// slot's result, an optional late-evidence channel and the completion-buffer
+// reservation the slot holds (nil when it never got one). The caller releases
+// the reservation once the result is committed.
+func (c *coordinator) invokeToolConcurrent(r *run, batch uint64, ordinal int, call message.Call) (result message.Result, lateCh <-chan message.Result, buf *toolHold) {
 	result.For = call.ID
 	defer func() {
 		if rec := recover(); rec != nil {
@@ -216,34 +223,52 @@ func (c *coordinator) invokeToolConcurrent(r *run, batch uint64, ordinal int, ca
 	if effect == 0 {
 		effect = tool.Exec
 	}
+	// §5.2: no new side-effect slot is dispatched while the log write queue is
+	// at its byte limit; slots already running may finish.
+	if err := c.s.waitDispatch(r.ctx); err != nil {
+		if r.ctx.Err() != nil {
+			return gatedResult(buf, result, message.ResultCanceled, "run_canceled")
+		}
+		return gatedResult(buf, result, message.ResultCanceled, "session_closed")
+	}
+	// §5.2: reserve completion-buffer space before the slot may proceed. The
+	// worker waits while the session budget is full ("stop new dispatch");
+	// ctx and session close unblock it and C is never involved.
+	var err error
+	if buf, err = c.s.reserveCompletion(r.ctx); err != nil {
+		if r.ctx.Err() != nil {
+			return gatedResult(buf, result, message.ResultCanceled, "run_canceled")
+		}
+		return gatedResult(buf, result, message.ResultCanceled, "session_closed")
+	}
 	// Hard denials and workspace authorization are checked inside prepareToolGate.
 	var approvedQuestion string
 	approvedGate := toolGate{}
 	for {
 		gate, ok := c.askToolGate(r, call, resources, effect, &entry.Registration)
 		if !ok {
-			return gateResult(result, false, message.ResultCanceled, "run_canceled")
+			return gatedResult(buf, result, message.ResultCanceled, "run_canceled")
 		}
 		if !gate.allow {
-			return gateResult(result, false, gate.status, gate.reason)
+			return gatedResult(buf, result, gate.status, gate.reason)
 		}
 		if gate.questionID != "" {
 			decision, status, reason := c.waitApproval(r, gate)
 			if !decision {
-				return gateResult(result, false, status, reason)
+				return gatedResult(buf, result, status, reason)
 			}
 			approvedQuestion = gate.questionID
 		}
 		second, ok := c.recheckToolSync(r, call, resources, effect, &entry.Registration, approvedQuestion != "")
 		if !ok {
-			return gateResult(result, false, message.ResultCanceled, "run_canceled")
+			return gatedResult(buf, result, message.ResultCanceled, "run_canceled")
 		}
 		if !second.allow {
 			if second.askAgain {
 				approvedQuestion = ""
 				continue
 			}
-			return gateResult(result, false, second.status, second.reason)
+			return gatedResult(buf, result, second.status, second.reason)
 		}
 		approvedGate = second
 		break
@@ -256,7 +281,7 @@ func (c *coordinator) invokeToolConcurrent(r *run, batch uint64, ordinal int, ca
 			if reason == "" {
 				reason = "workspace_job_claim_busy"
 			}
-			return gateResult(result, false, message.ResultDenied, reason)
+			return gatedResult(buf, result, message.ResultDenied, reason)
 		}
 	}
 	hold := &toolHold{}
@@ -269,7 +294,7 @@ func (c *coordinator) invokeToolConcurrent(r *run, batch uint64, ordinal int, ca
 		}
 		rel, err := holdG.Acquire(r.ctx, workspaceRoot, effect, gateRes, known)
 		if err != nil {
-			return gateResult(result, false, message.ResultCanceled, "resource_wait_canceled")
+			return gatedResult(buf, result, message.ResultCanceled, "resource_wait_canceled")
 		}
 		hold.releaseFn = rel
 	}
@@ -283,27 +308,27 @@ func (c *coordinator) invokeToolConcurrent(r *run, batch uint64, ordinal int, ca
 	// Per-tool limit and session/runtime concurrency slots (never held while waiting approval/gate).
 	limSem := c.s.limitSemaphore(call.Name, entry.Registration.Concurrency.Limit)
 	if err := acquireChan(r.ctx, limSem); err != nil {
-		return gateResult(result, false, message.ResultCanceled, "run_canceled")
+		return gatedResult(buf, result, message.ResultCanceled, "run_canceled")
 	}
 	defer releaseChan(limSem)
 	sessSem := c.s.toolSlots
 	if err := acquireChan(r.ctx, sessSem); err != nil {
-		return gateResult(result, false, message.ResultCanceled, "run_canceled")
+		return gatedResult(buf, result, message.ResultCanceled, "run_canceled")
 	}
 	defer releaseChan(sessSem)
 	rtSem := c.s.cfg.ToolRuntimeSlots
 	if err := acquireChan(r.ctx, rtSem); err != nil {
-		return gateResult(result, false, message.ResultCanceled, "run_canceled")
+		return gatedResult(buf, result, message.ResultCanceled, "run_canceled")
 	}
 	defer releaseChan(rtSem)
 
 	// Final authorization / revocation recheck after waiting on locks and slots.
 	finalGate, ok := c.recheckToolSync(r, call, resources, effect, &entry.Registration, approvedQuestion != "")
 	if !ok {
-		return gateResult(result, false, message.ResultCanceled, "run_canceled")
+		return gatedResult(buf, result, message.ResultCanceled, "run_canceled")
 	}
 	if !finalGate.allow {
-		return gateResult(result, false, finalGate.status, finalGate.reason)
+		return gatedResult(buf, result, finalGate.status, finalGate.reason)
 	}
 	cwd := finalGate.cwd
 
@@ -316,8 +341,13 @@ func (c *coordinator) invokeToolConcurrent(r *run, batch uint64, ordinal int, ca
 		res message.Result
 		err error
 	}
-	ch := make(chan outcome, 1)
 	execCtx := r.ctx
+	// settle normalizes a tool outcome and enforces the per-slot output cap
+	// before the result can be retained by history, events or the model.
+	settle := func(o outcome, ctxErr error) message.Result {
+		return c.s.boundToolOutput(execCtx, normalizeToolOutcome(call.ID, o.res, o.err, ctxErr, sideStarted.Load()))
+	}
+	ch := make(chan outcome, 1)
 	go func() {
 		res, err := safeToolExec(entry.Tool, execCtx, inv, func(p tool.Progress) error {
 			if p.SideEffectStarted {
@@ -333,22 +363,21 @@ func (c *coordinator) invokeToolConcurrent(r *run, batch uint64, ordinal int, ca
 
 	select {
 	case o := <-ch:
-		return normalizeToolOutcome(call.ID, o.res, o.err, execCtx.Err(), sideStarted.Load()), nil
+		return settle(o, execCtx.Err()), nil, buf
 	case <-execCtx.Done():
 		// Give a cancel-aware tool a bounded chance to report its real terminal effect.
 		timer := time.NewTimer(lateToolGrace(c.s.cfg.Now))
 		defer timer.Stop()
 		select {
 		case o := <-ch:
-			return normalizeToolOutcome(call.ID, o.res, o.err, execCtx.Err(), sideStarted.Load()), nil
+			return settle(o, execCtx.Err()), nil, buf
 		case <-timer.C:
 		}
 		// Slot closes once; any later physical completion becomes private late evidence.
 		outLate := make(chan message.Result, 1)
 		go func() {
 			o := <-ch
-			res := normalizeToolOutcome(call.ID, o.res, o.err, nil, sideStarted.Load())
-			outLate <- res
+			outLate <- settle(o, nil)
 		}()
 		status := message.ResultUnknown
 		text := "tool outcome unknown after side effect started"
@@ -356,7 +385,7 @@ func (c *coordinator) invokeToolConcurrent(r *run, batch uint64, ordinal int, ca
 			status = message.ResultCanceled
 			text = "run_canceled"
 		}
-		return message.Result{For: call.ID, Status: status, Text: text}, outLate
+		return message.Result{For: call.ID, Status: status, Text: text}, outLate, buf
 	}
 }
 
@@ -399,6 +428,14 @@ func gateResult(base message.Result, _ bool, status message.ResultStatus, reason
 		status = message.ResultError
 	}
 	return message.Result{For: base.For, Status: status, Text: reason}, nil
+}
+
+// gatedResult is gateResult for a slot that may hold a completion-buffer
+// reservation: the hold travels back to the caller, which releases it after
+// the gated result is committed.
+func gatedResult(hold *toolHold, base message.Result, status message.ResultStatus, reason string) (message.Result, <-chan message.Result, *toolHold) {
+	res, late := gateResult(base, false, status, reason)
+	return res, late, hold
 }
 
 func (c *coordinator) askToolGate(r *run, call message.Call, resources []tool.Resource, effect tool.Effect, reg *tool.Registration) (toolGate, bool) {

@@ -933,6 +933,9 @@ func (c *coordinator) stop(r *run, policy session.StopPolicy, why string) {
 	if r == nil || c.active != r || r.policy != 0 {
 		return
 	}
+	// §6: the Run state change is a non-mergeable boundary; publish the
+	// request's buffered text before the failed previews are captured.
+	c.flushActiveDelta()
 	r.policy = policy
 	r.stopReason = why
 	if ps := r.failedPreviews(); len(ps) > 0 {

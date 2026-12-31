@@ -63,12 +63,16 @@ func (s *Session) generateWithRecovery(ctx context.Context, r *run, gen uint64, 
 		maxAttempts = 3
 	}
 
-	attemptStart := func(attempt int) {
+	attemptStart := func(co *deltaCoalescer, attempt int) {
 		// Reset accumulated preview text at the start of each real attempt so
-		// retried attempts never concatenate failed previews.
+		// retried attempts never concatenate failed previews. The reset is a
+		// non-mergeable boundary: flush the previous attempt's buffered tail.
+		co.flush()
 		ack := make(chan struct{}, 1)
 		select {
 		case s.priority <- func(c *coordinator) {
+			// C flushes this request's buffered text before any boundary event.
+			c.activeDelta = co
 			if attempt > 1 {
 				r.resetPreview()
 				r.version++
@@ -82,24 +86,6 @@ func (s *Session) generateWithRecovery(ctx context.Context, r *run, gen uint64, 
 		select {
 		case <-ack:
 		case <-ctx.Done():
-		}
-	}
-
-	emit := func(d model.Delta) error {
-		select {
-		case <-ctx.Done():
-			return ctx.Err()
-		case s.priority <- func(c *coordinator) {
-			if c.active == r && r.loopRunning && r.loopGen == gen && r.turn == turn.turn {
-				if d.Fragment != "" {
-					r.text.WriteString(d.Fragment)
-				}
-				r.version++
-				r.addPreview(d)
-				c.publish(session.EventMessage, session.MessageEvent{Kind: d.Kind, Block: d.Block, Version: r.version, Fragment: d.Fragment})
-			}
-		}:
-			return nil
 		}
 	}
 
@@ -140,9 +126,13 @@ func (s *Session) generateWithRecovery(ctx context.Context, r *run, gen uint64, 
 	}
 
 	runOnce := func(callerCfg ai.Config, baseAttempt int, req model.Request) ai.Outcome {
+		// One coalescer per logical request: its tail is flushed before the
+		// final (or overflow retry) is handed back to C.
+		co := s.newDeltaCoalescer(ctx, r, gen, turn.turn)
+		defer co.close()
 		var curAtt model.AttachmentReader = req.Attachments
 		p := loopProviderFunc{
-			loop: loopCfg, physical: &physical, attemptBase: baseAttempt, onStart: attemptStart,
+			loop: loopCfg, physical: &physical, attemptBase: baseAttempt, onStart: func(attempt int) { attemptStart(co, attempt) },
 			reissueAtt: func(localAttempt int, _ model.AttachmentReader) model.AttachmentReader {
 				if localAttempt <= 1 {
 					return curAtt
@@ -168,13 +158,16 @@ func (s *Session) generateWithRecovery(ctx context.Context, r *run, gen uint64, 
 			},
 		}
 		caller := ai.New(callerCfg)
-		out := caller.Send(ctx, p, req, emit, hooks)
+		out := caller.Send(ctx, p, req, co.emit, hooks)
 		if sa, ok := curAtt.(*scopedAttachments); ok && sa != nil {
 			sa.closeAll()
 		}
 		return out
 	}
 
+	if err := s.waitDispatch(ctx); err != nil {
+		return model.Final{}, err
+	}
 	out := runOnce(s.cfg.Retry, 0, turn.request)
 	usedAttempts := int(physical.Load())
 	if usedAttempts < out.Attempts {
@@ -216,6 +209,9 @@ func (s *Session) generateWithRecovery(ctx context.Context, r *run, gen uint64, 
 							turn.attachments.closeAll()
 						}
 						base := usedAttempts
+						if derr := s.waitDispatch(ctx); derr != nil {
+							return model.Final{}, derr
+						}
 						out2 := runOnce(ai.Config{MaxAttempts: remaining, Window: s.cfg.Retry.Window, BackoffBase: s.cfg.Retry.BackoffBase, BackoffMax: s.cfg.Retry.BackoffMax}, base, newTurn.request)
 						final, err = out2.Final, out2.Err
 						if out2.Usage.Input != nil {

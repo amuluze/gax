@@ -31,6 +31,11 @@ func (s *Session) RecordVerification(ctx context.Context, v session.Verification
 		return "", session.ErrConflict
 	}
 	vCopy := v
+	// The target's Result status is read on C; an evicted body is cold-read
+	// here first (G96).
+	if err := s.residentEntry(ctx, vCopy.Target); err != nil {
+		return "", err
+	}
 	ch, err := call(ctx, s, func(c *coordinator) (chan reply[message.EntryID], error) {
 		if c.active != nil || c.admission != nil || len(c.pending) > 0 || c.navInFlight || c.writing || len(c.writeQueue) != 0 || c.saveErr != nil {
 			return nil, session.ErrBusy
@@ -134,6 +139,11 @@ func (s *Session) Export(ctx context.Context, req session.ExportRequest) (sessio
 		return exportCapture{meta: cloneMeta(c.meta), view: c.stamp.View, synced: synced, items: items, saveErr: c.saveErr != nil}, nil
 	})
 	if err != nil {
+		return session.ExportResult{}, err
+	}
+	// Bodies evicted from the hot cache are cold-read into the copy only; a
+	// whole-history export must not pin the cache budget (G96).
+	if capture.items, err = s.fillItems(ctx, capture.items); err != nil {
 		return session.ExportResult{}, err
 	}
 

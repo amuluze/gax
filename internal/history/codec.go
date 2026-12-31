@@ -552,6 +552,11 @@ func EncodeEntry(e Entry) ([]byte, error) {
 	return json.Marshal(w)
 }
 
+// DecodeEntry decodes one entry line (without trailing newline): the inverse
+// of EncodeEntry for targeted cold reads (G89/G96), through the same
+// per-line validation DecodeLines applies.
+func DecodeEntry(line []byte) (Entry, error) { return decodeEntryLine(line) }
+
 func decodeEntryLine(line []byte) (Entry, error) {
 	var w entryWire
 	if err := json.Unmarshal(line, &w); err != nil {
