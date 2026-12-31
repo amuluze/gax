@@ -9,6 +9,7 @@ Go 实现的桌面 Coding Agent，Kite 原生窗口（`github.com/amuluze/kite`�
 - 打包 macOS `.app`（ad-hoc 签名与自动验签）：`go run github.com/amuluze/kite/cmd/kite build -dir . -o dist/gax.app -name gax -id com.amu.gax -version 0.2.0 -tags desktop -sign - ./cmd/gax`；运行 `open dist/gax.app`。Kite 静态检查：`go run github.com/amuluze/kite/cmd/kite vet ./internal/ui`。
 - 测试：`go test -race ./...`；按变更类型的最小验证见 [DOCUMENT.md](DOCUMENT.md) §2.1。
 - 文档门禁：`go run ./scripts/doccheck`（或 `go test ./scripts/doccheck`，随 `go test ./...` 与 CI 运行）。
+- 任务快捷入口（`Taskfile.yml`，`task --list` 查看全部）：`task build`、`task build:desktop`、`task build:app`、`task test`、`task test:ui`、`task test:desktop`、`task doccheck`、`task doccheck:test`、`task vet`、`task check`、`task clean`。
 
 Kite 依赖通过标准 Go Modules 钉到 `v1.5.3-0.20261230152923-4b631661e9a8`（远端 `main` PR #45 合并提交 `4b631661e9a84c11eb90de2b2199b6f00e35e757`，`v1.5.2` 的直系后代，含 K-CANVAS、K-IME、`kite vet`、`ReadClipboardText`、`kite build -tags`）；`go.mod` 不含 `replace`，不要求同级目录存在 `../kite`。第三方声明见 [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES)。
 

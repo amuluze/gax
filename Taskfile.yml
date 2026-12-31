@@ -1,0 +1,75 @@
+version: '3'
+
+vars:
+  BIN: gax
+  DESKTOP_BIN: gax-desktop
+  APP_PATH: dist/gax.app
+  APP_ID: com.amu.gax
+  APP_VERSION: 0.2.0
+
+tasks:
+  default:
+    desc: List available tasks
+    cmds:
+      - task --list
+
+  build:
+    desc: Build the headless CLI (./cmd/gax)
+    cmds:
+      - go build -o {{.BIN}} ./cmd/gax
+
+  build:desktop:
+    desc: Build the desktop binary (Kite, desktop tag, CGO disabled)
+    env:
+      CGO_ENABLED: "0"
+    cmds:
+      - go build -tags desktop -o {{.DESKTOP_BIN}} ./cmd/gax
+
+  build:app:
+    desc: Package the macOS .app bundle with ad-hoc signing
+    cmds:
+      - go run github.com/amuluze/kite/cmd/kite build -dir . -o {{.APP_PATH}} -name gax -id {{.APP_ID}} -version {{.APP_VERSION}} -tags desktop -sign - ./cmd/gax
+
+  test:
+    desc: Run the full test suite with the race detector
+    cmds:
+      - go test -race ./...
+
+  test:ui:
+    desc: Run desktop UI and terminal package tests with the race detector
+    cmds:
+      - go test -race ./internal/ui ./internal/term ./internal/termhost
+
+  test:desktop:
+    desc: Run tagged desktop and cmd tests (CGO disabled)
+    env:
+      CGO_ENABLED: "0"
+    cmds:
+      - go test -tags desktop ./internal/ui ./cmd/gax
+
+  doccheck:
+    desc: Run the documentation gate
+    cmds:
+      - go run ./scripts/doccheck
+
+  doccheck:test:
+    desc: Run the documentation gate as a Go test
+    cmds:
+      - go test ./scripts/doccheck
+
+  vet:
+    desc: Run Go vet and Kite static checks
+    cmds:
+      - go vet ./...
+      - go run github.com/amuluze/kite/cmd/kite vet ./internal/ui
+
+  check:
+    desc: Run the documentation gate and the full race test suite
+    cmds:
+      - task: doccheck
+      - task: test
+
+  clean:
+    desc: Remove build artifacts
+    cmds:
+      - rm -rf {{.BIN}} {{.DESKTOP_BIN}} {{.APP_PATH}}

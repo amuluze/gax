@@ -28,6 +28,7 @@ Go 实现的桌面 Coding Agent：Kite 原生窗口（`github.com/amuluze/kite`�
 - 构建（Headless，默认）：`go build ./cmd/gax`
 - 构建（桌面）：`CGO_ENABLED=0 go build -tags desktop -o gax-desktop ./cmd/gax`
 - 测试：`go test -race ./...`；按变更类型选择最小验证见 `DOCUMENT.md` §2.1
+- 任务快捷入口（`Taskfile.yml`）：`task --list` 查看全部；常用 `task build` / `task build:desktop` / `task build:app` / `task test` / `task test:ui` / `task test:desktop` / `task doccheck` / `task doccheck:test` / `task vet` / `task check` / `task clean`
 
 ## 协作约束
 
