@@ -223,10 +223,33 @@ func (c *CatalogState) SubmitProviderForm() {
 	}
 	spec := model.ProviderSpec{ID: editID, Name: name, APIType: apiType, Endpoint: ep, EnvVar: env}
 	if editID == "" && presetIdx >= 0 && presetIdx < len(c.Presets) {
-		spec.ID = c.Presets[presetIdx].SuggestedID
+		spec.ID = uniqueProviderID(c.ViewSig.Peek(), c.Presets[presetIdx].SuggestedID)
 	}
 	rev := c.revision()
 	go c.saveProviderWorker(spec, rev)
+}
+
+// uniqueProviderID returns base when unused, otherwise the first free
+// base-2, base-3… suffix so adding a built-in preset twice never overwrites the
+// existing provider through SaveProvider's update path.
+func uniqueProviderID(view model.CatalogView, base string) string {
+	if base == "" {
+		return ""
+	}
+	used := make(map[string]bool, len(view.Providers))
+	for _, p := range view.Providers {
+		used[p.Spec.ID] = true
+	}
+	if !used[base] {
+		return base
+	}
+	for n := 2; n < 1000; n++ {
+		cand := base + "-" + strconv.Itoa(n)
+		if !used[cand] {
+			return cand
+		}
+	}
+	return ""
 }
 
 func validEnvName(s string) bool {

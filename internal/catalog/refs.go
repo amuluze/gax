@@ -46,6 +46,15 @@ func (c *Catalog) CloseOwned(ctx context.Context) error {
 	return nil
 }
 
+// discardProvider retires a factory-created provider that was never published.
+// ManagedProvider instances release their resources in the background.
+func discardProvider(p model.Provider) {
+	if p == nil {
+		return
+	}
+	newProviderLease(p).retire()
+}
+
 // providerLease tracks active borrows of one Runtime-owned factory Provider
 // instance. Retirement stops future catalog routing; already-issued references
 // (in-flight Generate) finish before ManagedProvider.Close runs once.

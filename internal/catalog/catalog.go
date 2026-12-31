@@ -132,7 +132,7 @@ func New(cfg Config) (*Catalog, error) {
 	c.localSem = localSemFor(c.lockPath)
 
 	// Initial load does not create models.yml (nor its lock file).
-	c.loadDiskStateLocked(nil)
+	c.loadInitialState()
 	c.bindings, c.leases = c.buildBindings(c.providers)
 	return c, nil
 }
@@ -197,21 +197,13 @@ func (c *Catalog) firePublish() {
 	}
 }
 
-// loadDiskStateLocked reads disk and updates cached state. Caller must hold c.mu write lock or be single-threaded in New.
-func (c *Catalog) loadDiskStateLocked(rawOverride []byte) {
-	var raw []byte
-	var exists bool
-	var err error
-	if rawOverride != nil {
-		raw, exists = rawOverride, true
-	} else {
-		raw, exists, err = readDisk(c.path)
-		if err != nil {
-			c.loadErr = fileError(c.path, 0, 0, "读取 models.yml 失败: "+err.Error())
-			c.providers = []storedProvider{}
-			c.defaultModel = model.ModelRef{}
-			return
-		}
+// loadInitialState performs the initial read on a single-threaded Catalog.
+func (c *Catalog) loadInitialState() {
+	raw, exists, err := readDisk(c.path)
+	if err != nil {
+		c.loadErr = fileError(c.path, 0, 0, "读取 models.yml 失败: "+err.Error())
+		c.defaultModel = model.ModelRef{}
+		return
 	}
 	c.fingerprint = sha256.Sum256(raw)
 	if !exists {
@@ -226,14 +218,18 @@ func (c *Catalog) loadDiskStateLocked(rawOverride []byte) {
 		c.defaultModel = model.ModelRef{}
 		return
 	}
-	for i := range st.providers {
-		if st.providers[i].TargetGeneration == "" {
-			st.providers[i].TargetGeneration = randomHex(8)
-		}
-	}
+	assignTargetGenerations(st.providers)
 	c.loadErr = nil
 	c.providers = st.providers
 	c.defaultModel = st.defaultModel
+}
+
+func assignTargetGenerations(providers []storedProvider) {
+	for i := range providers {
+		if providers[i].TargetGeneration == "" {
+			providers[i].TargetGeneration = randomHex(8)
+		}
+	}
 }
 
 func keyStateFor(p storedProvider) model.KeyState {
@@ -293,44 +289,136 @@ func (c *Catalog) View(ctx context.Context) (model.CatalogView, error) {
 }
 
 func (c *Catalog) Reload(ctx context.Context) (model.CatalogView, error) {
-	var clean bool
-	err := c.withFileLock(ctx, func() error {
-		raw, _, rerr := readDisk(c.path)
-		if rerr != nil {
-			return rerr
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	for {
+		if err := ctx.Err(); err != nil {
+			v, _ := c.View(context.Background())
+			return v, err
 		}
-		c.mu.Lock()
-		c.revision++
-		c.loadDiskStateLocked(raw)
-		clean = c.loadErr == nil
-		providers := cloneStoredProviders(c.providers)
-		c.mu.Unlock()
+		var (
+			prevRev     model.CatalogRevision
+			prevFP      [32]byte
+			prevHadErr  bool
+			newFP       [32]byte
+			parsed      *diskState
+			needBuild   bool
+			changed     bool
+			cleanNow    bool
+			appliedHere bool
+		)
+		// Phase 1 under the catalog lock: read, parse, and either update
+		// metadata in place (unchanged/corrupt/read failure) or prepare a
+		// candidate snapshot whose bindings are built outside the lock.
+		err := c.withFileLock(ctx, func() error {
+			raw, _, rerr := readDisk(c.path)
+			c.mu.RLock()
+			prevRev, prevFP, prevHadErr = c.revision, c.fingerprint, c.loadErr != nil
+			c.mu.RUnlock()
+			if rerr != nil {
+				c.mu.Lock()
+				c.revision = prevRev + 1
+				c.loadErr = fileError(c.path, 0, 0, "读取 models.yml 失败: "+rerr.Error())
+				c.defaultModel = model.ModelRef{}
+				c.mu.Unlock()
+				appliedHere = true
+				return nil
+			}
+			newFP = sha256.Sum256(raw)
+			if !prevHadErr && newFP == prevFP {
+				// Unchanged bytes: keep the live provider instances and
+				// generations (so TargetID stays stable) and only advance the
+				// revision/publish notification.
+				c.mu.Lock()
+				c.revision = prevRev + 1
+				c.mu.Unlock()
+				cleanNow = true
+				appliedHere = true
+				return nil
+			}
+			st, fe := parseDiskYAML(c.path, raw)
+			if fe != nil {
+				c.mu.Lock()
+				c.revision = prevRev + 1
+				c.loadErr = fe
+				c.defaultModel = model.ModelRef{}
+				c.fingerprint = newFP
+				c.mu.Unlock()
+				appliedHere = true
+				return nil
+			}
+			assignTargetGenerations(st.providers)
+			parsed = st
+			needBuild = true
+			return nil
+		})
+		if err != nil {
+			v, _ := c.View(context.Background())
+			return v, err
+		}
+		if appliedHere {
+			if cleanNow {
+				c.firePublish()
+			}
+			return c.View(ctx)
+		}
+		if !needBuild {
+			continue
+		}
 
-		bindings, leases := c.buildBindings(providers)
-		var old map[string]*providerLease
-		c.mu.Lock()
-		// Only swap bindings if clean; on corrupt keep last good routing snapshot.
-		if clean {
-			old = c.leases
+		// Build candidate provider bindings without holding the catalog lock.
+		bindings, leases := c.buildBindings(parsed.providers)
+
+		var retry bool
+		err = c.withFileLock(ctx, func() error {
+			c.mu.RLock()
+			same := c.revision == prevRev && c.fingerprint == prevFP && (c.loadErr != nil) == prevHadErr
+			c.mu.RUnlock()
+			if !same {
+				retry = true
+				return nil
+			}
+			raw, _, rerr := readDisk(c.path)
+			if rerr != nil || sha256.Sum256(raw) != newFP {
+				retry = true
+				return nil
+			}
+			c.mu.Lock()
+			if c.revision != prevRev || c.fingerprint != prevFP || (c.loadErr != nil) != prevHadErr {
+				c.mu.Unlock()
+				retry = true
+				return nil
+			}
+			c.revision = prevRev + 1
+			c.fingerprint = newFP
+			c.loadErr = nil
+			c.providers = parsed.providers
+			c.defaultModel = parsed.defaultModel
+			oldLeases := c.leases
 			c.bindings = bindings
 			c.leases = leases
-		}
-		c.mu.Unlock()
-		if clean {
-			retireLeaseMap(old)
-		} else {
+			c.mu.Unlock()
+			retireLeaseMap(oldLeases)
+			changed = true
+			return nil
+		})
+		if retry {
 			retireLeaseMap(leases)
+			continue
 		}
-		return nil
-	})
-	if err != nil {
-		v, _ := c.View(context.Background())
-		return v, err
-	}
-	if clean {
+		if err != nil {
+			retireLeaseMap(leases)
+			v, _ := c.View(context.Background())
+			return v, err
+		}
+		if !changed {
+			retireLeaseMap(leases)
+			continue
+		}
 		c.firePublish()
+		return c.View(ctx)
 	}
-	return c.View(ctx)
 }
 
 func (c *Catalog) Protocols() []model.ProtocolInfo {
@@ -488,11 +576,12 @@ func (c *Catalog) buildBindings(providers []storedProvider) (map[bindingKey]bind
 		inputTargets := append([]model.TargetDescriptor(nil), expected...)
 		b, err := f.New(context.Background(), p.spec(), inputTargets, c.cfg.Auth)
 		if err != nil || b.Provider == nil {
+			discardProvider(b.Provider)
 			continue
 		}
 		lease := newProviderLease(b.Provider)
-		leases[p.ID] = lease
 		provWrap := &leaseProvider{lease: lease}
+		used := false
 		for i, et := range expected {
 			var rt model.TargetDescriptor
 			found := false
@@ -524,6 +613,12 @@ func (c *Catalog) buildBindings(providers []storedProvider) (map[bindingKey]bind
 				continue
 			}
 			out[bindingKey{p.ID, et.Model}] = bindingEntry{provider: provWrap, desc: et}
+			used = true
+		}
+		if used {
+			leases[p.ID] = lease
+		} else {
+			lease.retire()
 		}
 	}
 	// Borrowed bindings for providerIDs not present in models.yml.

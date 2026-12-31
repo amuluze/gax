@@ -73,6 +73,26 @@ func nodeError(path string, n *yaml.Node, msg string) *model.CatalogFileError {
 	return fileError(path, line, col, msg)
 }
 
+// fieldNode returns the node of key when present, otherwise fallback.
+func fieldNode(fields map[string]yamlField, fallback *yaml.Node, key string) *yaml.Node {
+	if f, ok := fields[key]; ok {
+		return f.key
+	}
+	return fallback
+}
+
+// itemFieldNode locates a missing model field relative to its model_id key so
+// semantic errors point at the model entry rather than the sequence dash.
+func itemFieldNode(fields map[string]yamlField, fallback *yaml.Node, key string) *yaml.Node {
+	if f, ok := fields[key]; ok {
+		return f.key
+	}
+	if f, ok := fields["model_id"]; ok {
+		return f.key
+	}
+	return fallback
+}
+
 func extractYAMLLocation(err error) (int, int) {
 	msg := err.Error()
 	// yaml.v3 reports e.g. "yaml: line 4: did not find expected key".
@@ -332,8 +352,14 @@ func parseDiskYAML(path string, raw []byte) (*diskState, *model.CatalogFileError
 							ms.ThinkingLevels = append(ms.ThinkingLevels, t.Value)
 						}
 					}
+					if fld, reason := modelSpecIssue(ms); fld != "" {
+						return nil, nodeError(path, itemFieldNode(mf, mItem, fld), reason)
+					}
 					sp.Models = append(sp.Models, ms)
 				}
+			}
+			if fld, reason := providerSpecIssue(sp.spec()); fld != "" {
+				return nil, nodeError(path, fieldNode(pf, item, fld), reason)
 			}
 			st.providers = append(st.providers, sp)
 		}

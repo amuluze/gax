@@ -77,7 +77,7 @@ type ProviderPreset struct {
 	PresetID        string
 	GroupLabel      string
 	DisplayName     string
-	SuggestedID     string
+	SuggestedID     string // 建议 providerID（添加界面在冲突时加 -2 等后缀，避免覆盖已有服务商）
 	APIType         string
 	DefaultEndpoint string
 	EnvVar          string

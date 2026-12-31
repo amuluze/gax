@@ -11,15 +11,17 @@ import (
 
 type fakeCatalog struct {
 	model.Catalog
-	mu           sync.Mutex
-	view         model.CatalogView
-	impacts      []model.CatalogImpact
-	impactCalls  int
-	removedTok   []model.ImpactToken
-	conflictOnce bool
-	testGate     <-chan struct{}
-	testCalls    int
-	saveCalls    int
+	mu             sync.Mutex
+	view           model.CatalogView
+	impacts        []model.CatalogImpact
+	impactCalls    int
+	removedTok     []model.ImpactToken
+	conflictOnce   bool
+	testGate       <-chan struct{}
+	testCalls      int
+	saveCalls      int
+	presets        []model.ProviderPreset
+	savedProviders []model.ProviderSpec
 }
 
 func (f *fakeCatalog) View(ctx context.Context) (model.CatalogView, error) {
@@ -35,12 +37,16 @@ func (f *fakeCatalog) Reload(ctx context.Context) (model.CatalogView, error) {
 func (f *fakeCatalog) Protocols() []model.ProtocolInfo {
 	return []model.ProtocolInfo{{APIType: "openai-compatible", DisplayName: "OpenAI 兼容"}, {APIType: "anthropic", DisplayName: "Anthropic"}}
 }
-func (f *fakeCatalog) Presets() []model.ProviderPreset { return nil }
+func (f *fakeCatalog) Presets() []model.ProviderPreset { return f.presets }
 func (f *fakeCatalog) SaveProvider(ctx context.Context, spec model.ProviderSpec, expected model.CatalogRevision) (model.CatalogRevision, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.saveCalls++
+	f.savedProviders = append(f.savedProviders, spec)
 	f.view.Revision++
+	f.view.Providers = append(f.view.Providers, model.CatalogProvider{Spec: model.ProviderSpec{
+		ID: spec.ID, Name: spec.Name, APIType: spec.APIType, Endpoint: spec.Endpoint, EnvVar: spec.EnvVar, Enabled: true,
+	}})
 	return f.view.Revision, nil
 }
 func (f *fakeCatalog) Impact(ctx context.Context, ref model.ModelRef) (model.CatalogImpact, error) {
@@ -84,6 +90,62 @@ func (f *fakeCatalog) TestConnection(ctx context.Context, pid, mid string) (mode
 func runDeliveryUntil(t *testing.T, fp *fakePoster, desc string, cond func() bool) {
 	t.Helper()
 	pumpUntil(t, fp, desc, cond)
+}
+
+func TestAddingPresetProviderTwiceUsesUniqueSuffixedID(t *testing.T) {
+	preset := model.ProviderPreset{
+		PresetID: "anthropic", DisplayName: "Anthropic", SuggestedID: "anthropic",
+		APIType: "anthropic", DefaultEndpoint: "https://api.anthropic.com/v1/messages",
+		EnvVar: "ANTHROPIC_API_KEY", LockedAPIType: true,
+	}
+	fc := &fakeCatalog{
+		view: model.CatalogView{
+			Revision:  1,
+			Providers: []model.CatalogProvider{{Spec: model.ProviderSpec{ID: "anthropic", Name: "Anthropic", APIType: "anthropic"}}},
+		},
+		presets: []model.ProviderPreset{preset},
+	}
+	fp := &fakePoster{}
+	cs := NewCatalogState(fc, NewUIDelivery(fp.post, "catalog"))
+	cs.applyViewOnUI(fc.view)
+
+	cs.OpenAddProvider(0)
+	cs.SubmitProviderForm()
+	runDeliveryUntil(t, fp, "first preset provider saved", func() bool {
+		return len(cs.ViewSig.Peek().Providers) == 2
+	})
+	fc.mu.Lock()
+	firstID := fc.savedProviders[0].ID
+	fc.mu.Unlock()
+	if firstID != "anthropic-2" {
+		t.Fatalf("first preset add ID = %q, want anthropic-2", firstID)
+	}
+
+	cs.OpenAddProvider(0)
+	cs.SubmitProviderForm()
+	runDeliveryUntil(t, fp, "second preset provider saved", func() bool {
+		return len(cs.ViewSig.Peek().Providers) == 3
+	})
+	fc.mu.Lock()
+	secondID := fc.savedProviders[1].ID
+	fc.mu.Unlock()
+	if secondID != "anthropic-3" {
+		t.Fatalf("second preset add ID = %q, want anthropic-3", secondID)
+	}
+
+	// Editing an existing provider must still keep its exact ID.
+	cs.OpenEditProvider(model.ProviderSpec{ID: "anthropic", Name: "Anthropic", APIType: "anthropic", Endpoint: "https://api.anthropic.com/v1/messages", EnvVar: "ANTHROPIC_API_KEY"})
+	cs.NameSig.Set("Anthropic Edited")
+	cs.SubmitProviderForm()
+	runDeliveryUntil(t, fp, "edited provider saved", func() bool {
+		return len(cs.ViewSig.Peek().Providers) == 4
+	})
+	fc.mu.Lock()
+	editedID := fc.savedProviders[2].ID
+	fc.mu.Unlock()
+	if editedID != "anthropic" {
+		t.Fatalf("edited provider ID = %q, want anthropic", editedID)
+	}
 }
 
 func TestCatalogStateUsesImpactTokenNotRevisionAndReconfirmsOnConflict(t *testing.T) {

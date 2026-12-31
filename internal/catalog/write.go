@@ -14,42 +14,77 @@ import (
 	"github.com/amu/gax/sdk/model"
 )
 
+// providerSpecIssue returns the offending field and a user-facing reason when a
+// provider entry violates the models.yml semantics shared by file loading and
+// SaveProvider. APIType registration is checked separately because hand-written
+// files may name a protocol whose adapter is not registered yet.
+func providerSpecIssue(spec model.ProviderSpec) (field, reason string) {
+	if spec.ID != "" && !providerIDRe.MatchString(spec.ID) {
+		return "id", "provider id 格式无效"
+	}
+	if strings.TrimSpace(spec.Name) == "" {
+		return "name", "name 不能为空"
+	}
+	if spec.APIType == "" {
+		return "api_type", "api_type 不能为空"
+	}
+	if spec.APIType == "demo" {
+		if spec.Endpoint != "" {
+			return "endpoint", "demo 服务商不允许填写 endpoint"
+		}
+		if spec.EnvVar != "" {
+			return "env_var", "demo 服务商不允许填写 env_var"
+		}
+		return "", ""
+	}
+	ep := strings.TrimSpace(spec.Endpoint)
+	if ep == "" {
+		return "endpoint", "endpoint 不能为空"
+	}
+	u, err := url.Parse(ep)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+		return "endpoint", "endpoint 必须为 http:// 或 https:// URL"
+	}
+	if spec.EnvVar != "" && !envVarRe.MatchString(spec.EnvVar) {
+		return "env_var", "env_var 不是合法的环境变量名"
+	}
+	return "", ""
+}
+
+// modelSpecIssue mirrors providerSpecIssue for embedded model entries.
+func modelSpecIssue(m model.ModelSpec) (field, reason string) {
+	if m.ModelID == "" || strings.TrimSpace(m.ModelID) != m.ModelID {
+		return "model_id", "model_id 不能为空且首尾不能有空白"
+	}
+	for _, r := range m.ModelID {
+		if r < 0x20 || r == 0x7f {
+			return "model_id", "model_id 不能包含控制字符"
+		}
+	}
+	if m.ContextWindow <= 0 {
+		return "context_window", "context_window 必须为正整数"
+	}
+	if m.MaxOutput <= 0 {
+		return "max_output", "max_output 必须为正整数"
+	}
+	if m.MaxOutput > m.ContextWindow {
+		return "max_output", "max_output 不能大于 context_window"
+	}
+	return "", ""
+}
+
 func validateProviderFields(apiTypes map[string]bool, spec model.ProviderSpec) error {
 	if !apiTypes[spec.APIType] {
 		return model.ErrCatalogInvalid
 	}
-	if strings.TrimSpace(spec.Name) == "" {
-		return model.ErrCatalogInvalid
-	}
-	if spec.APIType == "demo" {
-		if spec.Endpoint != "" || spec.EnvVar != "" {
-			return model.ErrCatalogInvalid
-		}
-	} else {
-		if spec.Endpoint == "" {
-			return model.ErrCatalogInvalid
-		}
-		u, err := url.Parse(spec.Endpoint)
-		if err != nil || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
-			return model.ErrCatalogInvalid
-		}
-	}
-	if spec.EnvVar != "" && !envVarRe.MatchString(spec.EnvVar) {
+	if field, _ := providerSpecIssue(spec); field != "" {
 		return model.ErrCatalogInvalid
 	}
 	return nil
 }
 
 func validateModelSpec(m model.ModelSpec) error {
-	if m.ModelID == "" || strings.TrimSpace(m.ModelID) != m.ModelID {
-		return model.ErrCatalogInvalid
-	}
-	for _, r := range m.ModelID {
-		if r < 0x20 || r == 0x7f {
-			return model.ErrCatalogInvalid
-		}
-	}
-	if m.ContextWindow <= 0 || m.MaxOutput <= 0 || m.MaxOutput > m.ContextWindow {
+	if field, _ := modelSpecIssue(m); field != "" {
 		return model.ErrCatalogInvalid
 	}
 	return nil
@@ -78,87 +113,129 @@ type mutationResult struct {
 	def       model.ModelRef
 }
 
-// commitLocked validates disk revision/fingerprint, runs build, writes atomically and publishes state.
-// Caller must already hold withFileLock. Returns new revision.
-func (c *Catalog) commitLocked(ctx context.Context, expectedRev *model.CatalogRevision, token model.ImpactToken, impactRef model.ModelRef, build func([]storedProvider, model.ModelRef) (mutationResult, error)) (model.CatalogRevision, error) {
-	c.mu.RLock()
-	loadErr := c.loadErr
-	cachedFP := c.fingerprint
-	cachedRev := c.revision
-	providers := cloneStoredProviders(c.providers)
-	def := c.defaultModel
-	c.mu.RUnlock()
-
-	if loadErr != nil {
-		return 0, model.ErrCatalogCorrupt
-	}
-	raw, _, err := readDisk(c.path)
-	if err != nil {
-		return 0, model.ErrCatalogConflict
-	}
-	diskFP := sha256.Sum256(raw)
-	if impactRef.Provider != "" {
-		fresh, err := c.computeImpactUnderLock(ctx, impactRef, diskFP)
-		if err != nil {
-			return 0, err
-		}
-		if token == "" || !hmac.Equal([]byte(fresh.Token), []byte(token)) {
-			return 0, model.ErrCatalogConflict
-		}
-	}
-	if expectedRev != nil {
-		if *expectedRev != cachedRev || diskFP != cachedFP {
-			return 0, model.ErrCatalogConflict
-		}
-	}
-	res, err := build(providers, def)
-	if err != nil {
-		return 0, err
-	}
-	for i := range res.providers {
-		if res.providers[i].TargetGeneration == "" {
-			res.providers[i].TargetGeneration = randomHex(8)
-		}
-	}
-	data, err := marshalDiskYAML(res.providers, res.def)
-	if err != nil {
-		return 0, err
-	}
-	bindings, leases := c.buildBindings(res.providers)
-	if err := atomicWriteFile(c.path, data); err != nil {
-		retireLeaseMap(leases)
-		return 0, err
-	}
-	newFP := sha256.Sum256(data)
-	c.mu.Lock()
-	if c.revision != cachedRev || c.fingerprint != cachedFP || c.loadErr != nil {
-		c.mu.Unlock()
-		retireLeaseMap(leases)
-		return 0, model.ErrCatalogConflict
-	}
-	c.providers = res.providers
-	c.defaultModel = res.def
-	c.fingerprint = newFP
-	c.revision = cachedRev + 1
-	c.bindings = bindings
-	oldLeases := c.leases
-	c.leases = leases
-	newRev := c.revision
-	c.mu.Unlock()
-	retireLeaseMap(oldLeases)
-	return newRev, nil
+type commitOptions struct {
+	expectedRev *model.CatalogRevision
+	token       model.ImpactToken
+	impactRef   model.ModelRef
+	precheck    func([]storedProvider) error
 }
 
-func (c *Catalog) runWrite(ctx context.Context, fn func() (model.CatalogRevision, error)) (model.CatalogRevision, error) {
-	var newRev model.CatalogRevision
+// commitWrite validates the disk revision/fingerprint and mutation under the
+// catalog lock, builds candidate provider bindings outside that lock, then
+// revalidates and commits atomically. Candidate leases are released whenever
+// the write is not published.
+func (c *Catalog) commitWrite(ctx context.Context, opt commitOptions, build func([]storedProvider, model.ModelRef) (mutationResult, error)) (model.CatalogRevision, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	var (
+		prevRev model.CatalogRevision
+		prevFP  [32]byte
+		prep    mutationResult
+		data    []byte
+		newFP   [32]byte
+	)
+	// Phase 1: validate against a consistent catalog snapshot and prepare the
+	// serialized mutation while holding the file lock.
 	err := c.withFileLock(ctx, func() error {
-		r, err := fn()
+		c.mu.RLock()
+		loadErr := c.loadErr
+		prevRev, prevFP = c.revision, c.fingerprint
+		providers := cloneStoredProviders(c.providers)
+		def := c.defaultModel
+		c.mu.RUnlock()
+		if loadErr != nil {
+			return model.ErrCatalogCorrupt
+		}
+		raw, _, rerr := readDisk(c.path)
+		if rerr != nil {
+			return model.ErrCatalogConflict
+		}
+		diskFP := sha256.Sum256(raw)
+		if opt.precheck != nil {
+			if err := opt.precheck(cloneStoredProviders(providers)); err != nil {
+				return err
+			}
+		}
+		if diskFP != prevFP {
+			return model.ErrCatalogConflict
+		}
+		if opt.impactRef.Provider != "" {
+			fresh, err := c.computeImpactUnderLock(ctx, opt.impactRef, diskFP)
+			if err != nil {
+				return err
+			}
+			if opt.token == "" || !hmac.Equal([]byte(fresh.Token), []byte(opt.token)) {
+				return model.ErrCatalogConflict
+			}
+		}
+		if opt.expectedRev != nil && *opt.expectedRev != prevRev {
+			return model.ErrCatalogConflict
+		}
+		res, err := build(providers, def)
 		if err != nil {
 			return err
 		}
-		newRev = r
+		assignTargetGenerations(res.providers)
+		out, err := marshalDiskYAML(res.providers, res.def)
+		if err != nil {
+			return err
+		}
+		prep, data, newFP = res, out, sha256.Sum256(out)
 		return nil
 	})
+	if err != nil {
+		return 0, err
+	}
+
+	// Phase 2: construct provider bindings without holding the catalog lock.
+	bindings, leases := c.buildBindings(prep.providers)
+	committed := false
+	var newRev model.CatalogRevision
+	err = c.withFileLock(ctx, func() error {
+		c.mu.RLock()
+		same := c.revision == prevRev && c.fingerprint == prevFP && c.loadErr == nil
+		c.mu.RUnlock()
+		if !same {
+			return model.ErrCatalogConflict
+		}
+		raw, _, rerr := readDisk(c.path)
+		if rerr != nil || sha256.Sum256(raw) != prevFP {
+			return model.ErrCatalogConflict
+		}
+		if opt.impactRef.Provider != "" {
+			fresh, err := c.computeImpactUnderLock(ctx, opt.impactRef, prevFP)
+			if err != nil {
+				return err
+			}
+			if opt.token == "" || !hmac.Equal([]byte(fresh.Token), []byte(opt.token)) {
+				return model.ErrCatalogConflict
+			}
+		}
+		if err := atomicWriteFile(c.path, data); err != nil {
+			return err
+		}
+		c.mu.Lock()
+		if c.revision != prevRev || c.fingerprint != prevFP || c.loadErr != nil {
+			c.mu.Unlock()
+			return model.ErrCatalogConflict
+		}
+		c.providers = prep.providers
+		c.defaultModel = prep.def
+		c.fingerprint = newFP
+		c.revision = prevRev + 1
+		c.bindings = bindings
+		oldLeases := c.leases
+		c.leases = leases
+		newRev = c.revision
+		c.mu.Unlock()
+		retireLeaseMap(oldLeases)
+		committed = true
+		return nil
+	})
+	if !committed {
+		retireLeaseMap(leases)
+	}
 	if err != nil {
 		return 0, err
 	}
@@ -166,58 +243,34 @@ func (c *Catalog) runWrite(ctx context.Context, fn func() (model.CatalogRevision
 	return newRev, nil
 }
 
+func (c *Catalog) runWrite(ctx context.Context, expectedRevision model.CatalogRevision, build func([]storedProvider, model.ModelRef) (mutationResult, error)) (model.CatalogRevision, error) {
+	return c.commitWrite(ctx, commitOptions{expectedRev: &expectedRevision}, build)
+}
+
 func (c *Catalog) SaveProvider(ctx context.Context, spec model.ProviderSpec, expectedRevision model.CatalogRevision) (model.CatalogRevision, error) {
-	return c.runWrite(ctx, func() (model.CatalogRevision, error) {
-		return c.commitLocked(ctx, &expectedRevision, "", model.ModelRef{}, func(providers []storedProvider, def model.ModelRef) (mutationResult, error) {
-			if err := validateProviderFields(c.protocolSet, spec); err != nil {
-				return mutationResult{}, err
-			}
-			endpoint := ""
-			if spec.APIType != "demo" {
-				endpoint = model.NormalizeEndpoint(spec.Endpoint)
-			}
-			name := strings.TrimSpace(spec.Name)
-			if spec.ID == "" {
-				id := ""
-				for range 100 {
-					cand := "p-" + randomHex(6)
-					if _, exists := findProvider(providers, cand); !exists {
-						id = cand
-						break
-					}
+	return c.runWrite(ctx, expectedRevision, func(providers []storedProvider, def model.ModelRef) (mutationResult, error) {
+		if err := validateProviderFields(c.protocolSet, spec); err != nil {
+			return mutationResult{}, err
+		}
+		endpoint := ""
+		if spec.APIType != "demo" {
+			endpoint = model.NormalizeEndpoint(spec.Endpoint)
+		}
+		name := strings.TrimSpace(spec.Name)
+		if spec.ID == "" {
+			id := ""
+			for range 100 {
+				cand := "p-" + randomHex(6)
+				if _, exists := findProvider(providers, cand); !exists {
+					id = cand
+					break
 				}
-				if id == "" {
-					return mutationResult{}, model.ErrCatalogInvalid
-				}
-				np := storedProvider{
-					ID:               id,
-					Name:             name,
-					APIType:          spec.APIType,
-					Endpoint:         endpoint,
-					EnvVar:           spec.EnvVar,
-					Enabled:          true,
-					TargetGeneration: randomHex(8),
-					Models:           []model.ModelSpec{},
-				}
-				providers = append(providers, np)
-				return mutationResult{providers: providers, def: def}, nil
 			}
-			if !providerIDRe.MatchString(spec.ID) {
+			if id == "" {
 				return mutationResult{}, model.ErrCatalogInvalid
 			}
-			if idx, ok := findProvider(providers, spec.ID); ok {
-				existing := providers[idx]
-				if existing.APIType != spec.APIType {
-					return mutationResult{}, model.ErrCatalogInvalid
-				}
-				existing.Name = name
-				existing.Endpoint = endpoint
-				existing.EnvVar = spec.EnvVar
-				providers[idx] = existing
-				return mutationResult{providers: providers, def: def}, nil
-			}
 			np := storedProvider{
-				ID:               spec.ID,
+				ID:               id,
 				Name:             name,
 				APIType:          spec.APIType,
 				Endpoint:         endpoint,
@@ -228,78 +281,98 @@ func (c *Catalog) SaveProvider(ctx context.Context, spec model.ProviderSpec, exp
 			}
 			providers = append(providers, np)
 			return mutationResult{providers: providers, def: def}, nil
-		})
+		}
+		if !providerIDRe.MatchString(spec.ID) {
+			return mutationResult{}, model.ErrCatalogInvalid
+		}
+		if idx, ok := findProvider(providers, spec.ID); ok {
+			existing := providers[idx]
+			if existing.APIType != spec.APIType {
+				return mutationResult{}, model.ErrCatalogInvalid
+			}
+			existing.Name = name
+			existing.Endpoint = endpoint
+			existing.EnvVar = spec.EnvVar
+			providers[idx] = existing
+			return mutationResult{providers: providers, def: def}, nil
+		}
+		np := storedProvider{
+			ID:               spec.ID,
+			Name:             name,
+			APIType:          spec.APIType,
+			Endpoint:         endpoint,
+			EnvVar:           spec.EnvVar,
+			Enabled:          true,
+			TargetGeneration: randomHex(8),
+			Models:           []model.ModelSpec{},
+		}
+		providers = append(providers, np)
+		return mutationResult{providers: providers, def: def}, nil
 	})
 }
 
 func (c *Catalog) SetProviderEnabled(ctx context.Context, providerID string, enabled bool, expectedRevision model.CatalogRevision) (model.CatalogRevision, error) {
-	return c.runWrite(ctx, func() (model.CatalogRevision, error) {
-		return c.commitLocked(ctx, &expectedRevision, "", model.ModelRef{}, func(providers []storedProvider, def model.ModelRef) (mutationResult, error) {
-			idx, ok := findProvider(providers, providerID)
-			if !ok {
-				return mutationResult{}, model.ErrCatalogNotFound
-			}
-			providers[idx].Enabled = enabled
-			if !enabled && def.Provider == providerID {
-				def = model.ModelRef{}
-			}
-			return mutationResult{providers: providers, def: def}, nil
-		})
+	return c.runWrite(ctx, expectedRevision, func(providers []storedProvider, def model.ModelRef) (mutationResult, error) {
+		idx, ok := findProvider(providers, providerID)
+		if !ok {
+			return mutationResult{}, model.ErrCatalogNotFound
+		}
+		providers[idx].Enabled = enabled
+		if !enabled && def.Provider == providerID {
+			def = model.ModelRef{}
+		}
+		return mutationResult{providers: providers, def: def}, nil
 	})
 }
 
 func (c *Catalog) SaveModel(ctx context.Context, providerID string, m model.ModelSpec, expectedRevision model.CatalogRevision) (model.CatalogRevision, error) {
-	return c.runWrite(ctx, func() (model.CatalogRevision, error) {
-		return c.commitLocked(ctx, &expectedRevision, "", model.ModelRef{}, func(providers []storedProvider, def model.ModelRef) (mutationResult, error) {
-			idx, ok := findProvider(providers, providerID)
-			if !ok {
-				return mutationResult{}, model.ErrCatalogNotFound
-			}
-			if err := validateModelSpec(m); err != nil {
-				return mutationResult{}, err
-			}
-			clean := model.ModelSpec{
-				ModelID:        m.ModelID,
-				Name:           m.Name,
-				ContextWindow:  m.ContextWindow,
-				MaxOutput:      m.MaxOutput,
-				ThinkingLevels: append([]string(nil), m.ThinkingLevels...),
-			}
-			if clean.Name == "" {
-				clean.Name = clean.ModelID
-			}
-			if mIdx, found := findModel(providers[idx].Models, m.ModelID); found {
-				providers[idx].Models[mIdx] = clean
-			} else {
-				providers[idx].Models = append(providers[idx].Models, clean)
-			}
-			return mutationResult{providers: providers, def: def}, nil
-		})
+	return c.runWrite(ctx, expectedRevision, func(providers []storedProvider, def model.ModelRef) (mutationResult, error) {
+		idx, ok := findProvider(providers, providerID)
+		if !ok {
+			return mutationResult{}, model.ErrCatalogNotFound
+		}
+		if err := validateModelSpec(m); err != nil {
+			return mutationResult{}, err
+		}
+		clean := model.ModelSpec{
+			ModelID:        m.ModelID,
+			Name:           m.Name,
+			ContextWindow:  m.ContextWindow,
+			MaxOutput:      m.MaxOutput,
+			ThinkingLevels: append([]string(nil), m.ThinkingLevels...),
+		}
+		if clean.Name == "" {
+			clean.Name = clean.ModelID
+		}
+		if mIdx, found := findModel(providers[idx].Models, m.ModelID); found {
+			providers[idx].Models[mIdx] = clean
+		} else {
+			providers[idx].Models = append(providers[idx].Models, clean)
+		}
+		return mutationResult{providers: providers, def: def}, nil
 	})
 }
 
 func (c *Catalog) SetDefaultModel(ctx context.Context, ref model.ModelRef, expectedRevision model.CatalogRevision) (model.CatalogRevision, error) {
-	return c.runWrite(ctx, func() (model.CatalogRevision, error) {
-		return c.commitLocked(ctx, &expectedRevision, "", model.ModelRef{}, func(providers []storedProvider, def model.ModelRef) (mutationResult, error) {
-			if ref.Provider == "" && ref.Model == "" {
-				return mutationResult{providers: providers, def: model.ModelRef{}}, nil
-			}
-			idx, ok := findProvider(providers, ref.Provider)
-			if !ok {
-				return mutationResult{}, model.ErrCatalogNotFound
-			}
-			p := providers[idx]
-			if !p.Enabled || keyStateFor(p) == model.KeyMissing {
-				return mutationResult{}, model.ErrCatalogInvalid
-			}
-			if ref.Model == "" {
-				return mutationResult{}, model.ErrCatalogInvalid
-			}
-			if _, mok := findModel(p.Models, ref.Model); !mok {
-				return mutationResult{}, model.ErrCatalogNotFound
-			}
-			return mutationResult{providers: providers, def: ref}, nil
-		})
+	return c.runWrite(ctx, expectedRevision, func(providers []storedProvider, def model.ModelRef) (mutationResult, error) {
+		if ref.Provider == "" && ref.Model == "" {
+			return mutationResult{providers: providers, def: model.ModelRef{}}, nil
+		}
+		idx, ok := findProvider(providers, ref.Provider)
+		if !ok {
+			return mutationResult{}, model.ErrCatalogNotFound
+		}
+		p := providers[idx]
+		if !p.Enabled || keyStateFor(p) == model.KeyMissing {
+			return mutationResult{}, model.ErrCatalogInvalid
+		}
+		if ref.Model == "" {
+			return mutationResult{}, model.ErrCatalogInvalid
+		}
+		if _, mok := findModel(p.Models, ref.Model); !mok {
+			return mutationResult{}, model.ErrCatalogNotFound
+		}
+		return mutationResult{providers: providers, def: ref}, nil
 	})
 }
 
@@ -412,93 +485,59 @@ func (c *Catalog) computeImpactUnderLock(ctx context.Context, ref model.ModelRef
 }
 
 func (c *Catalog) RemoveProvider(ctx context.Context, providerID string, token model.ImpactToken) (model.CatalogRevision, error) {
-	var newRev model.CatalogRevision
-	err := c.withFileLock(ctx, func() error {
-		c.mu.RLock()
-		le := c.loadErr
-		c.mu.RUnlock()
-		if le != nil {
-			return model.ErrCatalogCorrupt
-		}
+	return c.commitWrite(ctx, commitOptions{
+		token:     token,
+		impactRef: model.ModelRef{Provider: providerID},
 		// Verify existence before token comparison per contract ordering.
-		providersSnap := c.snapshotProviders()
-		if _, ok := findProvider(providersSnap, providerID); !ok {
-			return model.ErrCatalogNotFound
-		}
-		rev, err := c.commitLocked(ctx, nil, token, model.ModelRef{Provider: providerID}, func(providers []storedProvider, def model.ModelRef) (mutationResult, error) {
-			idx, ok := findProvider(providers, providerID)
-			if !ok {
-				return mutationResult{}, model.ErrCatalogNotFound
+		precheck: func(providers []storedProvider) error {
+			if _, ok := findProvider(providers, providerID); !ok {
+				return model.ErrCatalogNotFound
 			}
-			providers = append(providers[:idx], providers[idx+1:]...)
-			if def.Provider == providerID {
-				def = model.ModelRef{}
-			}
-			return mutationResult{providers: providers, def: def}, nil
-		})
-		if err != nil {
-			return err
+			return nil
+		},
+	}, func(providers []storedProvider, def model.ModelRef) (mutationResult, error) {
+		idx, ok := findProvider(providers, providerID)
+		if !ok {
+			return mutationResult{}, model.ErrCatalogNotFound
 		}
-		newRev = rev
-		return nil
+		providers = append(providers[:idx], providers[idx+1:]...)
+		if def.Provider == providerID {
+			def = model.ModelRef{}
+		}
+		return mutationResult{providers: providers, def: def}, nil
 	})
-	if err != nil {
-		return 0, err
-	}
-	c.firePublish()
-	return newRev, nil
 }
 
 func (c *Catalog) RemoveModel(ctx context.Context, ref model.ModelRef, token model.ImpactToken) (model.CatalogRevision, error) {
-	var newRev model.CatalogRevision
-	err := c.withFileLock(ctx, func() error {
-		c.mu.RLock()
-		le := c.loadErr
-		c.mu.RUnlock()
-		if le != nil {
-			return model.ErrCatalogCorrupt
-		}
-		providersSnap := c.snapshotProviders()
-		pIdx, ok := findProvider(providersSnap, ref.Provider)
-		if !ok {
-			return model.ErrCatalogNotFound
-		}
-		if ref.Model == "" {
-			return model.ErrCatalogInvalid
-		}
-		if _, mOk := findModel(providersSnap[pIdx].Models, ref.Model); !mOk {
-			return model.ErrCatalogNotFound
-		}
-		rev, err := c.commitLocked(ctx, nil, token, ref, func(providers []storedProvider, def model.ModelRef) (mutationResult, error) {
-			idx, ok := findProvider(providers, ref.Provider)
+	return c.commitWrite(ctx, commitOptions{
+		token:     token,
+		impactRef: ref,
+		precheck: func(providers []storedProvider) error {
+			pIdx, ok := findProvider(providers, ref.Provider)
 			if !ok {
-				return mutationResult{}, model.ErrCatalogNotFound
+				return model.ErrCatalogNotFound
 			}
-			mIdx, mOk := findModel(providers[idx].Models, ref.Model)
-			if !mOk {
-				return mutationResult{}, model.ErrCatalogNotFound
+			if ref.Model == "" {
+				return model.ErrCatalogInvalid
 			}
-			providers[idx].Models = append(providers[idx].Models[:mIdx], providers[idx].Models[mIdx+1:]...)
-			if def.Provider == ref.Provider && def.Model == ref.Model {
-				def = model.ModelRef{}
+			if _, mOk := findModel(providers[pIdx].Models, ref.Model); !mOk {
+				return model.ErrCatalogNotFound
 			}
-			return mutationResult{providers: providers, def: def}, nil
-		})
-		if err != nil {
-			return err
+			return nil
+		},
+	}, func(providers []storedProvider, def model.ModelRef) (mutationResult, error) {
+		idx, ok := findProvider(providers, ref.Provider)
+		if !ok {
+			return mutationResult{}, model.ErrCatalogNotFound
 		}
-		newRev = rev
-		return nil
+		mIdx, mOk := findModel(providers[idx].Models, ref.Model)
+		if !mOk {
+			return mutationResult{}, model.ErrCatalogNotFound
+		}
+		providers[idx].Models = append(providers[idx].Models[:mIdx], providers[idx].Models[mIdx+1:]...)
+		if def.Provider == ref.Provider && def.Model == ref.Model {
+			def = model.ModelRef{}
+		}
+		return mutationResult{providers: providers, def: def}, nil
 	})
-	if err != nil {
-		return 0, err
-	}
-	c.firePublish()
-	return newRev, nil
-}
-
-func (c *Catalog) snapshotProviders() []storedProvider {
-	c.mu.RLock()
-	defer c.mu.RUnlock()
-	return cloneStoredProviders(c.providers)
 }
