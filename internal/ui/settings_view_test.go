@@ -32,13 +32,33 @@ func TestSettingsDialogCardGeometryAndResize(t *testing.T) {
 		t.Fatalf("1180x780 settings dialog card = %.0fx%.0f, want 760x660", b.W, b.H)
 	}
 
-	// Nav switch via clickable rows, close via header x.
-	if !tester.ClickKey("settings-nav-terminal") {
-		t.Fatal("settings-nav-terminal not clickable")
+	// General page now has three cards; its body must scroll via wheel/scrollbar.
+	scroll := tester.FindKey("settings-body-scroll")
+	if scroll == nil {
+		t.Fatal("settings-body-scroll missing when settings open")
+	}
+	if !tester.ScrollKey("settings-body-scroll", 120) {
+		t.Fatal("settings-body-scroll not scrollable by wheel")
+	}
+	if scroll.ScrollOffset() <= 0 {
+		t.Fatalf("settings body did not scroll: offset=%v", scroll.ScrollOffset())
+	}
+
+	// Terminal settings card lives on General; the old Terminal tab must not exist.
+	if tester.FindKey("settings-nav-terminal") != nil {
+		t.Fatal("settings-nav-terminal should be removed after moving card to General")
+	}
+	if !tester.ClickKey("settings-nav-general") {
+		t.Fatal("settings-nav-general not clickable")
 	}
 	tester.Pump()
-	if app.SettingsTabSig.Peek() != "terminal" {
-		t.Fatalf("nav click tab = %q, want terminal", app.SettingsTabSig.Peek())
+	if app.SettingsTabSig.Peek() != "general" {
+		t.Fatalf("nav click tab = %q, want general", app.SettingsTabSig.Peek())
+	}
+	for _, want := range []string{"字体", "字号", "回滚行数", "JetBrains Mono"} {
+		if !tester.HasText(want) {
+			t.Fatalf("settings general tab missing terminal setting %q; texts=%v", want, tester.Texts())
+		}
 	}
 	for _, step := range []struct{ nav, text string }{
 		{"about", "v1.5.2"},

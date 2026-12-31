@@ -176,3 +176,48 @@ func TestWorkspacePoolIndependenceAndResize(t *testing.T) {
 		return strings.Contains(gridText(s2.Snapshot()), "W2_OK")
 	})
 }
+
+func TestSnapshotRevisionMonotonicAcrossMutationsAndRestart(t *testing.T) {
+	dir := t.TempDir()
+	script := filepath.Join(dir, "exit-shell.sh")
+	if err := os.WriteFile(script, []byte("#!/bin/sh\nexit 0\n"), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	s, err := New(Config{CWD: dir, Shell: script, Cols: 40, Rows: 10})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close(context.Background())
+
+	prev := s.Snapshot().Revision
+	if prev == 0 {
+		t.Fatal("initial snapshot revision must be non-zero")
+	}
+	checkAdvance := func(label string, fn func()) {
+		t.Helper()
+		fn()
+		got := s.Snapshot().Revision
+		if got <= prev {
+			t.Fatalf("%s: revision %d did not advance past %d", label, got, prev)
+		}
+		prev = got
+	}
+	checkAdvance("resize", func() { s.Resize(60, 12) })
+	checkAdvance("marked preedit", func() { s.SetMarked("ni") })
+	checkAdvance("unmark preedit", func() { s.SetMarked("") })
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	if err := s.WaitExit(ctx); err != nil {
+		cancel()
+		t.Fatalf("WaitExit: %v", err)
+	}
+	cancel()
+	beforeRestart := s.Snapshot().Revision
+	if err := s.Restart(); err != nil {
+		t.Fatalf("Restart: %v", err)
+	}
+	got := s.Snapshot().Revision
+	if got <= beforeRestart {
+		t.Fatalf("restart reset revision: got %d, want > %d", got, beforeRestart)
+	}
+}

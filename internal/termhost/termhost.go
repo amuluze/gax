@@ -19,7 +19,7 @@ import (
 // ErrAlreadyRunning is returned by Restart while the shell process is still alive.
 var ErrAlreadyRunning = errors.New("termhost: shell is still running")
 
-// DefaultScrollback matches .docs/design/desktop.md §5.4 / pg-settings-terminal (10000 lines).
+// DefaultScrollback matches .docs/design/desktop.md §5.4 (General → Terminal card, 10000 lines).
 const DefaultScrollback = 10000
 
 // Config configures one user terminal session for a workspace directory.
@@ -48,6 +48,7 @@ type Snapshot struct {
 	Cursor     term.Cursor
 	Title      string
 	Version    uint64
+	Revision   uint64 // monotonic across Write/Resize/Scroll/Marked/exit/restart, unlike per-emulator Version
 	Exited     bool
 	ExitCode   int
 	ViewOffset int
@@ -75,6 +76,7 @@ type Session struct {
 	// marked holds uncommitted IME preedit text for display only (never in PTY).
 	marked string
 
+	rev       uint64
 	doneCh    chan struct{}
 	notifyCh  chan struct{}
 	closeOnce sync.Once
@@ -153,6 +155,7 @@ func (s *Session) startShell() error {
 	s.ptmx = f
 	s.pgpid = cmd.Process.Pid
 	s.gen++
+	s.rev++
 	gen := s.gen
 	s.exited = false
 	s.code = 0
@@ -174,6 +177,7 @@ func (s *Session) readLoop(f *os.File, cmd *exec.Cmd, gen uint64, done chan stru
 		if n > 0 {
 			s.mu.Lock()
 			s.term.Write(buf[:n])
+			s.rev++
 			s.mu.Unlock()
 			s.signalChange()
 		}
@@ -181,7 +185,9 @@ func (s *Session) readLoop(f *os.File, cmd *exec.Cmd, gen uint64, done chan stru
 			break
 		}
 	}
+	s.mu.Lock()
 	_ = f.Close()
+	s.mu.Unlock()
 	code := 0
 	if err := cmd.Wait(); err != nil {
 		var ee *exec.ExitError
@@ -195,6 +201,7 @@ func (s *Session) readLoop(f *os.File, cmd *exec.Cmd, gen uint64, done chan stru
 	if s.gen == gen {
 		s.exited = true
 		s.code = code
+		s.rev++
 	}
 	s.mu.Unlock()
 	s.signalChange()
@@ -296,21 +303,28 @@ func (s *Session) Resize(cols, rows int) {
 		return
 	}
 	s.mu.Lock()
+	oldCols, oldRows := s.term.Size()
 	s.cfg.Cols, s.cfg.Rows = cols, rows
 	s.term.Resize(cols, rows)
+	if oldCols != cols || oldRows != rows {
+		s.rev++
+	}
 	f := s.ptmx
 	exited := s.exited || s.closed
-	s.mu.Unlock()
 	if f != nil && !exited {
+		// Serialize with readLoop/killShell closing the PTY file descriptor.
 		_ = pty.Setsize(f, &pty.Winsize{Cols: uint16(cols), Rows: uint16(rows)})
 	}
+	s.mu.Unlock()
 	s.signalChange()
 }
 
 // Scroll scrolls the view by lines (positive toward older output).
 func (s *Session) Scroll(lines int) {
 	s.mu.Lock()
-	s.term.Scroll(lines)
+	if s.term.Scroll(lines) {
+		s.rev++
+	}
 	s.mu.Unlock()
 	s.signalChange()
 }
@@ -318,7 +332,10 @@ func (s *Session) Scroll(lines int) {
 // SetMarked records the uncommitted IME preedit for local overlay drawing only.
 func (s *Session) SetMarked(marked string) {
 	s.mu.Lock()
-	s.marked = marked
+	if s.marked != marked {
+		s.marked = marked
+		s.rev++
+	}
 	s.mu.Unlock()
 	s.signalChange()
 }
@@ -344,6 +361,7 @@ func (s *Session) Snapshot() Snapshot {
 		Cursor:     t.Cursor(),
 		Title:      t.Title(),
 		Version:    t.Version(),
+		Revision:   s.rev,
 		Exited:     s.exited,
 		ExitCode:   s.code,
 		ViewOffset: t.ViewOffset(),
@@ -366,6 +384,7 @@ func (s *Session) Restart() error {
 	}
 	s.term = s.newEmulator()
 	s.marked = ""
+	s.rev++
 	s.mu.Unlock()
 	return s.startShell()
 }
@@ -388,7 +407,9 @@ func (s *Session) killShell(ctx context.Context) error {
 		_ = syscall.Kill(-pgpid, syscall.SIGKILL)
 	}
 	if f != nil {
+		s.mu.Lock()
 		_ = f.Close()
+		s.mu.Unlock()
 	}
 	if done != nil {
 		select {

@@ -15,34 +15,47 @@ import (
 	kui "github.com/amuluze/kite/ui"
 )
 
+func settingsDialogHeight(vh float64) float64 {
+	h := vh - 40
+	if h > 660 {
+		h = 660
+	}
+	if h < 240 {
+		h = 240
+	}
+	return h
+}
+
 func (a *DesktopApp) buildSettingsOverlay() {
-	// Key the Dialog binding by viewport height so reopening after a resize uses
-	// fresh DialogOptions (Dialog captures Height per binding).
-	kui.Each(func() []string {
-		return []string{strconv.Itoa(int(a.ViewportHSig.Get()))}
-	}, func(s string) string { return s }, func(s string) {
-		vh, _ := strconv.Atoi(s)
-		h := vh - 40
-		if h > 660 {
-			h = 660
-		}
-		if h < 240 {
-			h = 240
-		}
-		host := kui.Column().Width(0).Height(0).Key("settings-dialog-host")
-		host.Dialog(a.SettingsOpenSig, kui.DialogOptions{
-			Title:        "",
-			Width:        760,
-			Height:       float64(h),
-			CloseOnScrim: false,
-		}, func() {
-			a.buildSettingsDialogBody(float64(h))
+	// Settings lives in the root Stack rather than a Kite overlay-layer Dialog:
+	// Kite's wheel/scrollbar routing only inspects Engine.root, so a Scroll inside
+	// an overlay-layer Dialog cannot scroll. The full-window scrim still blocks
+	// background pointer input while the modal is open.
+	kui.Show(a.SettingsOpenSig, func() {
+		var card *kui.Node
+		scrim := kui.Column().Key("settings-scrim").Fill().Align(kui.AlignCenter).Justify(kui.JustifyCenter).
+			Background(func() kui.Color { return a.activePaletteOnUI().Scrim })
+		// Swallow presses outside the card without capturing presses inside it;
+		// capturing here would stop clicks on the nav and settings controls.
+		scrim.OnPointerDown(func(pe kui.PointerEvent) bool {
+			return card == nil || !card.Bounds().Contains(pe.X, pe.Y)
+		})
+		scrim.Children(func() {
+			card = kui.Column().Key("ui-dialog-card").Width(760).
+				Height(func() float64 { return settingsDialogHeight(a.ViewportHSig.Get()) }).
+				Background(func() kui.Color { return a.activePaletteOnUI().BgMain }).
+				Border(1, func() kui.Color { return a.activePaletteOnUI().BorderSubtle }).
+				Radius(RadiusModal).Pad(16).Gap(12).Align(kui.AlignStretch).Focusable()
+			card.Children(func() {
+				a.buildSettingsDialogBody()
+			})
 		})
 	})
 }
 
-func (a *DesktopApp) buildSettingsDialogBody(h float64) {
-	root := kui.Row().Key("settings-modal").Width(728).Height(h - 32).Gap(0)
+func (a *DesktopApp) buildSettingsDialogBody() {
+	root := kui.Row().Key("settings-modal").Width(728).
+		Height(func() float64 { return settingsDialogHeight(a.ViewportHSig.Get()) - 32 }).Gap(0)
 	root.Children(func() {
 		// Left navigation (SettingsBrand + 应用 / 系统 groups; Esc and header x close).
 		nav := kui.Column().Width(200).FillHeight().Background(func() kui.Color {
@@ -57,7 +70,6 @@ func (a *DesktopApp) buildSettingsDialogBody(h float64) {
 			a.buildSettingsNavGroup("应用", [][3]string{
 				{"general", "常规", "sliders-horizontal"},
 				{"model", "模型", "plug"},
-				{"terminal", "终端", "square-terminal"},
 				{"keys", "快捷键", "keyboard"},
 			})
 			a.buildSettingsNavGroup("系统", [][3]string{
@@ -75,8 +87,6 @@ func (a *DesktopApp) buildSettingsDialogBody(h float64) {
 					switch a.SettingsTabSig.Get() {
 					case "model":
 						return "模型"
-					case "terminal":
-						return "终端"
 					case "keys":
 						return "快捷键"
 					case "archive":
@@ -96,16 +106,15 @@ func (a *DesktopApp) buildSettingsDialogBody(h float64) {
 					a.SettingsOpenSig.Set(false)
 				}).Tooltip("关闭设置")
 			})
-			body := kui.Scroll().FillWidth().Grow(1)
-			body.Children(func() {
-				kui.Each(func() []string { return []string{a.SettingsTabSig.Get()} }, func(s string) string { return s }, func(tab string) {
+			// Rebuild the scroll container per tab so switching tabs starts at the top.
+			kui.Each(func() []string { return []string{a.SettingsTabSig.Get()} }, func(s string) string { return s }, func(tab string) {
+				body := kui.Scroll().FillWidth().Grow(1).Key("settings-body-scroll")
+				body.Children(func() {
 					content := kui.Column().FillWidth().Gap(12)
 					content.Children(func() {
 						switch tab {
 						case "model":
 							a.buildModelSettingsTab()
-						case "terminal":
-							a.buildTerminalSettingsTab()
 						case "keys":
 							a.buildKeysSettingsTab()
 						case "archive":
@@ -430,6 +439,7 @@ func (a *DesktopApp) buildGeneralSettingsTab() {
 			}
 		})
 	})
+	a.buildTerminalSettingsCard()
 }
 
 func (a *DesktopApp) dataDirLabel() string {
@@ -971,10 +981,10 @@ func findKeyState(list []model.CatalogProvider, pid string) model.KeyState {
 	return model.KeyNotRequired
 }
 
-// --- 终端设置 ---
+// --- 终端设置卡片（常规页） ---
 
-func (a *DesktopApp) buildTerminalSettingsTab() {
-	a.settingsCard("", func() {
+func (a *DesktopApp) buildTerminalSettingsCard() {
+	a.settingsCard("终端", func() {
 		a.settingsRow("字体", "未安装时回退系统等宽字体。", func() {
 			a.valueBox(180, func() string { return "JetBrains Mono" }, true, "chevron-down")
 		})

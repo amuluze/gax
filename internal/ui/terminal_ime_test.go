@@ -138,20 +138,19 @@ func TestTerminalKCanvasDrawMonoLineAndZeroChatRelayout(t *testing.T) {
 	// Use Engine.Post from tester so posts run through real Kite engine queue.
 	var rail *TerminalRail
 	tester := kui.NewTester(func() {
-		rail = NewTerminalRail(func(fn func()) bool { return true }, nil, nil, "", DarkPalette())
+		eng := kui.CurrentContext().Engine()
+		rail = NewTerminalRail(eng.Post, eng, nil, "", DarkPalette())
 		// Inject session directly without Pool for deterministic PTY control.
 		rail.sess = s
 		rail.snap = s.Snapshot()
-		rail.OpenOnUI() // returns early since sess != nil? OpenOnUI checks sess != nil and returns — start refresh manually
 		holder := kui.Column().Width(400).Height(500)
 		holder.Children(func() {
 			rail.BuildNode(nil)
 		})
-		// OpenOnUI returned early before starting worker because sess already set -> start refresh manually below.
+		// Start refresh manually: OpenOnUI returned early because sess was injected above.
 	}, 460, 560)
 	eng := tester.Engine()
-	rail.post = eng.Post
-	go rail.refreshWorker(s, rail.snap.Version, rail.snap.Exited, rail.snap.Marked)
+	go rail.refreshWorker(s, rail.snap.Revision)
 	defer rail.CloseOnUI()
 
 	_ = s.CommitText("printf 'KCANVAS_MONO_TOKEN\\n'\r")

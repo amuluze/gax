@@ -299,7 +299,7 @@ func (c *checker) checkDesignSplit() {
 	c.check(len(rootDoc) <= 16*1024, "DESIGN.md root exceeds 16 KiB (%d bytes)", len(rootDoc))
 	c.check(strings.Contains(rootDoc, "design/desktop.md"), "DESIGN.md root does not link the product-surface module")
 	c.check(strings.Contains(modDoc, "../../DESIGN.md"), "desktop.md does not link the root DESIGN.md")
-	c.check(strings.Contains(rootDoc, "v1.14") && strings.Contains(modDoc, "v1.14"), "design files not on v1.14 split baseline")
+	c.check(strings.Contains(rootDoc, "v1.15") && strings.Contains(modDoc, "v1.15"), "design files not on v1.15 baseline")
 }
 
 func (c *checker) checkIndexCoverage() {

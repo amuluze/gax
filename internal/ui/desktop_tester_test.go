@@ -526,7 +526,7 @@ func TestDesktopResponsiveBreakpointsSettingsGeometryAboutAndPalette(t *testing.
 		}
 	}
 	// Navigate all settings tabs via UI clicks without panic.
-	for _, nav := range []string{"general", "model", "terminal", "keys", "archive", "about"} {
+	for _, nav := range []string{"general", "model", "keys", "archive", "about"} {
 		if !tester.ClickKey("settings-nav-" + nav) {
 			t.Fatalf("settings nav key %s not clickable", nav)
 		}

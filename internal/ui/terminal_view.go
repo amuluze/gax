@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -17,11 +18,12 @@ import (
 // Terminal updates repaint the canvas directly and never touch chat signals,
 // chat relayout or chat conversion cursor.
 type TerminalRail struct {
-	post func(func()) bool // target window Engine().Post (return value checked)
-	eng  *kui.Engine       // used only in UI-thread callbacks for clipboard; never captured by workers
-	pool *termhost.Pool
-	cwd  string
-	pal  Palette
+	post     func(func()) bool // target window Engine().Post (return value checked)
+	delivery *UIDelivery       // coalesces full-grid snapshots: at most one in-flight UI apply
+	eng      *kui.Engine       // used only in UI-thread callbacks for clipboard; never captured by workers
+	pool     *termhost.Pool
+	cwd      string
+	pal      Palette
 
 	sess              *termhost.Session
 	snap              termhost.Snapshot
@@ -37,6 +39,8 @@ type TerminalRail struct {
 	FontScalePctSig *kui.Signal[int]
 	IsDarkFn        func() bool
 	closed          atomic.Bool
+	done            chan struct{}
+	closeOnce       sync.Once
 
 	FooterSig          *kui.Signal[string]
 	ExitedSig          *kui.Signal[bool]
@@ -49,11 +53,13 @@ type TerminalRail struct {
 func NewTerminalRail(post func(func()) bool, eng *kui.Engine, pool *termhost.Pool, cwd string, pal Palette) *TerminalRail {
 	return &TerminalRail{
 		post:               post,
+		delivery:           NewUIDelivery(post, "terminal-snapshot"),
 		eng:                eng,
 		pool:               pool,
 		cwd:                cwd,
 		pal:                pal,
 		fontSize:           FontXS,
+		done:               make(chan struct{}),
 		FooterSig:          kui.NewSignal("login shell"),
 		ExitedSig:          kui.NewSignal(false),
 		StatusChip:         kui.NewSignal("login shell"),
@@ -98,12 +104,18 @@ func termFooterText(cwd string, cols, rows int, exited bool) string {
 	return fmt.Sprintf("bash · %d×%d · cwd %s", cols, rows, p)
 }
 
+func termCellMetrics(fontSize float64) (cellW, lineH float64) {
+	if fontSize <= 0 {
+		fontSize = FontXS
+	}
+	return fontSize * 0.6, fontSize * 1.6
+}
+
 func (t *TerminalRail) gridSizeForContent(innerW, innerH float64) (int, int) {
-	cellW := t.fontSize * 0.6
-	lineH := t.fontSize * 1.6
-	if cellW <= 0 || lineH <= 0 {
+	if t.fontSize <= 0 {
 		return 80, 24
 	}
+	cellW, lineH := termCellMetrics(t.fontSize)
 	cols := int(innerW / cellW)
 	rows := int(innerH / lineH)
 	if cols < 20 {
@@ -164,6 +176,22 @@ func (t *TerminalRail) resizeToFitOnUI() {
 	}
 }
 
+// contentRectOnUI returns the terminal content box in view coordinates. The
+// last painted content rect is authoritative; before the first paint fall back
+// to the grid node bounds minus its 16/12 inner padding.
+func (t *TerminalRail) contentRectOnUI() kui.Rect {
+	if t.lastContentRect.W > 0 && t.lastContentRect.H > 0 {
+		return t.lastContentRect
+	}
+	if t.gridNode != nil {
+		b := t.gridNode.Bounds()
+		if b.W > 32 && b.H > 24 {
+			return kui.Rect{X: b.X + 16, Y: b.Y + 12, W: b.W - 32, H: b.H - 24}
+		}
+	}
+	return kui.Rect{}
+}
+
 // Session returns the underlying user PTY session (nil before OpenOnUI).
 func (t *TerminalRail) Session() *termhost.Session { return t.sess }
 
@@ -182,37 +210,43 @@ func (t *TerminalRail) OpenOnUI() {
 	t.ExitedSig.Set(t.snap.Exited)
 	t.StatusChip.Set("login shell")
 	t.FooterSig.Set(termFooterText(t.cwd, t.snap.Cols, t.snap.Rows, t.snap.Exited))
-	go t.refreshWorker(t.sess, t.snap.Version, t.snap.Exited, t.snap.Marked)
+	go t.refreshWorker(t.sess, t.snap.Revision)
 }
 
-func (t *TerminalRail) refreshWorker(s *termhost.Session, startVer uint64, startExit bool, startMark string) {
-	lastVer, lastExit, lastMark := startVer, startExit, startMark
-	lastCols, lastRows := 0, 0
-	ticker := time.NewTicker(35 * time.Millisecond)
-	defer ticker.Stop()
-	for !t.closed.Load() {
-		notify := s.Notify()
+// postSnapshotOnUI schedules the latest full-grid snapshot for the UI thread.
+// UIDelivery.PostLatest keeps at most one closure in flight, so a burst of PTY
+// output coalesces into one apply/repaint instead of queueing every frame.
+func (t *TerminalRail) postSnapshotOnUI(snap termhost.Snapshot) bool {
+	if t.delivery != nil {
+		return t.delivery.PostLatest("terminal-snapshot", snap, func(v any) {
+			t.applyTermSnapshotOnUI(v.(termhost.Snapshot))
+		})
+	}
+	if t.post == nil {
+		return false
+	}
+	return t.post(func() { t.applyTermSnapshotOnUI(snap) })
+}
+
+func (t *TerminalRail) refreshWorker(s *termhost.Session, startRev uint64) {
+	lastRev := startRev
+	for {
 		select {
-		case <-ticker.C:
-		case <-notify:
+		case <-t.done:
+			return
+		case <-s.Notify():
 		}
 		if t.closed.Load() {
 			return
 		}
 		snap := s.Snapshot()
-		if lastCols == 0 {
-			lastCols, lastRows = snap.Cols, snap.Rows
-		}
-		need := snap.Version != lastVer || snap.Exited != lastExit || snap.Marked != lastMark ||
-			snap.Cols != lastCols || snap.Rows != lastRows
-		if !need {
+		if snap.Revision == lastRev {
 			continue
 		}
-		lastCols, lastRows = snap.Cols, snap.Rows
-		if !t.post(func() { t.applyTermSnapshotOnUI(snap) }) {
+		lastRev = snap.Revision
+		if !t.postSnapshotOnUI(snap) {
 			return // engine closed -> exit pump
 		}
-		lastVer, lastExit, lastMark = snap.Version, snap.Exited, snap.Marked
 	}
 }
 
@@ -220,10 +254,24 @@ func (t *TerminalRail) refreshWorker(s *termhost.Session, startVer uint64, start
 // unless TerminateSessionOnUI is called explicitly (collapse keeps reading bytes).
 func (t *TerminalRail) CloseOnUI() {
 	t.closed.Store(true)
+	t.closeOnce.Do(func() {
+		if t.done != nil {
+			close(t.done)
+		}
+	})
+	if t.delivery != nil {
+		t.delivery.Release()
+	}
 }
 
 func (t *TerminalRail) applyTermSnapshotOnUI(snap termhost.Snapshot) {
 	if t.closed.Load() {
+		return
+	}
+	// Reject a snapshot captured before an already-applied Resize/Restart/exit.
+	// Without this an older queued closure can overwrite a newer grid and make
+	// the next Draw request another resize (visible flicker).
+	if snap.Revision != 0 && t.snap.Revision != 0 && snap.Revision < t.snap.Revision {
 		return
 	}
 	t.snap = snap
@@ -263,8 +311,7 @@ func (t *TerminalRail) terminateWorker(s *termhost.Session) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	_ = s.Terminate(ctx)
-	snap := s.Snapshot()
-	_ = t.post(func() { t.applyTermSnapshotOnUI(snap) })
+	t.postSnapshotOnUI(s.Snapshot())
 }
 
 // RestartUserShellOnUI restarts an exited shell explicitly on a worker.
@@ -279,8 +326,7 @@ func (t *TerminalRail) RestartUserShellOnUI() {
 func (t *TerminalRail) restartWorker(s *termhost.Session) {
 	err := s.Restart()
 	_ = err
-	snap := s.Snapshot()
-	_ = t.post(func() { t.applyTermSnapshotOnUI(snap) })
+	t.postSnapshotOnUI(s.Snapshot())
 }
 
 // BuildNode constructs the Kite rail card once.
@@ -394,16 +440,23 @@ type railIME struct{ rail *TerminalRail }
 
 func (m *railIME) IMESurfaceState() kui.IMESurfaceState {
 	t := m.rail
-	lineH := t.fontSize * 1.6
-	cellW := t.fontSize * 0.6
+	cellW, lineH := termCellMetrics(t.fontSize)
 	cur := t.snap.Cursor
+	// Caret is in view coordinates (Kite maps it to the window/screen without
+	// adding node origin), so include the terminal content-box origin.
+	box := t.contentRectOnUI()
 	return kui.IMESurfaceState{
 		Text:     "",
 		SelStart: 0,
 		SelEnd:   0,
 		Marked:   t.imeMarked,
-		Caret:    kui.Rect{X: float64(cur.X) * cellW, Y: float64(cur.Y) * lineH, W: cellW, H: lineH},
-		HasCaret: cur.Visible,
+		Caret: kui.Rect{
+			X: box.X + float64(cur.X)*cellW,
+			Y: box.Y + float64(cur.Y)*lineH,
+			W: cellW,
+			H: lineH,
+		},
+		HasCaret: cur.Visible && !t.snap.Exited,
 	}
 }
 
@@ -443,15 +496,30 @@ func (m *railIME) CommitText(text string, replacement kui.TextRange) {
 // drawTermGrid paints cells using K-CANVAS DrawMonoLine. Wide and narrow runs
 // are split so monospace glyph advance never misaligns after CJK characters.
 func drawTermGrid(c *kui.Canvas, r kui.Rect, snap termhost.Snapshot, pal Palette, fontSize float64, preedit string) {
-	if fontSize <= 0 {
-		fontSize = FontXS
-	}
-	cellW := fontSize * 0.6
-	lineH := fontSize * 1.6
+	cellW, lineH := termCellMetrics(fontSize)
 	spans := make([]kui.MonoSpan, 0, 256)
 	cur := snap.Cursor
 
 	maxRowY := r.Y + r.H
+	maxCols := int(r.W / cellW)
+	if maxCols < 0 {
+		maxCols = 0
+	}
+	// Draw the block cursor before text so the glyph under it stays visible:
+	// the cursor cell's span is recolored to TermBg below.
+	cursorRow, cursorCol := -1, -1
+	if cur.Visible && !snap.Exited && cur.X >= 0 && cur.Y >= 0 &&
+		float64(cur.X)*cellW < r.W && float64(cur.Y)*lineH < r.H {
+		cursorRow, cursorCol = cur.Y, cur.X
+		x := r.X + float64(cur.X)*cellW
+		y := r.Y + float64(cur.Y)*lineH
+		curW := fontSize * (7.0 / 11.0)
+		curH := fontSize * (13.0 / 11.0)
+		if curH > lineH {
+			curH = lineH
+		}
+		c.FillRect(kui.Rect{X: x, Y: y + (lineH-curH)/2, W: curW, H: curH}, pal.TermGreen)
+	}
 	for rowIdx, row := range snap.Lines {
 		baselineY := r.Y + float64(rowIdx)*lineH + lineH*0.78
 		if baselineY > maxRowY {
@@ -459,10 +527,6 @@ func drawTermGrid(c *kui.Canvas, r kui.Rect, snap termhost.Snapshot, pal Palette
 		}
 		spans = spans[:0]
 		lastSpanWide := false
-		maxCols := int(r.W / cellW)
-		if maxCols < 0 {
-			maxCols = 0
-		}
 		for col := 0; col < len(row.Cells) && col < maxCols; col++ {
 			cell := row.Cells[col]
 			if cell.Attr&term.WideTail != 0 {
@@ -486,6 +550,10 @@ func drawTermGrid(c *kui.Canvas, r kui.Rect, snap termhost.Snapshot, pal Palette
 			if cell.Attr&term.WideHead != 0 {
 				wCells = 2
 			}
+			if rowIdx == cursorRow && col <= cursorCol && cursorCol < col+wCells {
+				fg = pal.TermBg
+				hasBG = false
+			}
 			bold := cell.Attr&term.Bold != 0
 			curWide := wCells == 2
 			// Split on wide/narrow boundary, style change, or non-contiguous column.
@@ -503,12 +571,6 @@ func drawTermGrid(c *kui.Canvas, r kui.Rect, snap termhost.Snapshot, pal Palette
 		}
 		// Background default fill for whole row band is already TermBg from node.
 		c.DrawMonoLine(r.X, baselineY, lineH, cellW, fontSize, spans)
-	}
-	// Cursor block (drawn via DrawOver or before text: draw using FillRect in overlay? Keep subtle outline bar)
-	if cur.Visible && !snap.Exited && float64(cur.X)*cellW < r.W && float64(cur.Y)*lineH < r.H {
-		x := r.X + float64(cur.X)*cellW
-		y := r.Y + float64(cur.Y)*lineH
-		c.FillRect(kui.Rect{X: x, Y: y, W: 7, H: 13}, pal.TermGreen)
 	}
 	// Uncommitted IME preedit overlay above cursor line (not in PTY).
 	if preedit != "" {
