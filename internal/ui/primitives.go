@@ -122,6 +122,46 @@ func (a *DesktopApp) priBtn(label func() string, key string, onClick func()) *ku
 	return b
 }
 
+// iconActionBtn builds a 28px action button with an optional leading icon.
+// primary uses accent; disabled uses the muted input treatment.
+func (a *DesktopApp) iconActionBtn(label, icon string, primary bool, disabled func() bool, key string, onClick func()) *kui.Node {
+	isDisabled := func() bool { return disabled != nil && disabled() }
+	fg := func() kui.Color {
+		if isDisabled() {
+			return a.activePaletteOnUI().TextTertiary
+		}
+		if primary {
+			return a.activePaletteOnUI().TextInverse
+		}
+		return a.activePaletteOnUI().TextPrimary
+	}
+	b := kui.ButtonBase().Height(28).NoShrink().PadXY(14, 0).Radius(RadiusItem).Gap(6).Key(key)
+	b.Style(kui.Disabled(isDisabled))
+	b.Background(func() kui.Color {
+		if isDisabled() || !primary {
+			return a.activePaletteOnUI().BgInput
+		}
+		return a.activePaletteOnUI().Accent
+	})
+	b.OnClick(func() {
+		if !isDisabled() {
+			onClick()
+		}
+	})
+	b.Children(func() {
+		if icon != "" {
+			lucideIcon(icon, 13, fg)
+		}
+		t := kui.Text(label).FontSize(a.fs(FontSM)).Foreground(fg)
+		if primary {
+			medium(t)
+		} else {
+			regular(t)
+		}
+	})
+	return b
+}
+
 func (a *DesktopApp) dangerBtn(label string, key string, onClick func()) *kui.Node {
 	b := kui.Button(label).Height(28).PadXY(14, 0).Radius(RadiusItem).
 		FontSize(a.fs(FontSM)).Key(key).OnClick(onClick)

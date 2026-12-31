@@ -22,7 +22,7 @@ import (
 )
 
 func providerSpecForVisual() model.ProviderSpec {
-	return model.ProviderSpec{ID: "localdemo", Name: "本地演示服务商", APIType: "openai-compatible", Endpoint: "http://127.0.0.1:11434/v1"}
+	return model.ProviderSpec{ID: "localdemo", Name: "本地演示服务商", APIType: "openai-compatible", Endpoint: "http://127.0.0.1:11434/v1", Discovery: "openai-models-list"}
 }
 
 func modelSpecForVisual() model.ModelSpec {
@@ -326,7 +326,10 @@ func runVisualCaptureChild() error {
 			if err := mustCardSize("settings model dialog", 760, 660); err != nil {
 				return err
 			}
-			return mustText("settings model", "添加服务商")
+			if err := mustText("settings model", "添加服务商"); err != nil {
+				return err
+			}
+			return mustText("settings model discovery", "模型发现未刷新")
 		}) {
 			return
 		}

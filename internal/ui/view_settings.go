@@ -44,8 +44,7 @@ func (a *DesktopApp) buildSettingsOverlay() {
 			card = kui.Column().Key("ui-dialog-card").Width(760).
 				Height(func() float64 { return settingsDialogHeight(a.ViewportHSig.Get()) }).
 				Background(func() kui.Color { return a.activePaletteOnUI().BgMain }).
-				Border(1, func() kui.Color { return a.activePaletteOnUI().BorderSubtle }).
-				Radius(RadiusModal).Pad(16).Gap(12).Align(kui.AlignStretch).Focusable()
+				Radius(RadiusModal).Pad(0).Gap(0).Align(kui.AlignStretch).Focusable()
 			card.Children(func() {
 				a.buildSettingsDialogBody()
 			})
@@ -54,13 +53,13 @@ func (a *DesktopApp) buildSettingsOverlay() {
 }
 
 func (a *DesktopApp) buildSettingsDialogBody() {
-	root := kui.Row().Key("settings-modal").Width(728).
-		Height(func() float64 { return settingsDialogHeight(a.ViewportHSig.Get()) - 32 }).Gap(0)
+	root := kui.Row().Key("settings-modal").Width(760).
+		Height(func() float64 { return settingsDialogHeight(a.ViewportHSig.Get()) }).Gap(0)
 	root.Children(func() {
 		// Left navigation (SettingsBrand + 应用 / 系统 groups; Esc and header x close).
 		nav := kui.Column().Width(200).FillHeight().Background(func() kui.Color {
 			return a.activePaletteOnUI().BgSidebar
-		}).Radius(RadiusCard).Pad(12).Gap(4)
+		}).Radius(RadiusCard).Style(kui.PaddingLTRB(14, 10, 10, 10)).Gap(4)
 		nav.Children(func() {
 			brand := kui.Row().Gap(8).PadXY(6, 4).MarginLTRB(0, 0, 0, 8).Align(kui.AlignCenter)
 			brand.Children(func() {
@@ -79,7 +78,7 @@ func (a *DesktopApp) buildSettingsDialogBody() {
 		})
 
 		// Right content: fixed header + scrolling tab body.
-		right := kui.Column().Grow(1).FillHeight().PadXY(10, 4).Gap(16)
+		right := kui.Column().Grow(1).FillHeight().Style(kui.PaddingLTRB(20, 16, 20, 20)).Gap(20)
 		right.Children(func() {
 			hdr := kui.Row().FillWidth().Height(30).NoShrink().Align(kui.AlignCenter).Gap(12)
 			hdr.Children(func() {
@@ -101,6 +100,12 @@ func (a *DesktopApp) buildSettingsDialogBody() {
 				kui.Show(func() bool { return a.SettingsTabSig.Get() == "archive" }, func() {
 					kui.Text(func() string { return itoa(len(a.ArchivedSig.Get())) + " 个" }).
 						FontSize(a.fs(FontSM)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+				})
+				kui.Show(func() bool { return a.SettingsTabSig.Get() == "model" }, func() {
+					c := a.catState
+					a.iconActionBtn("添加服务商", "plus", true, func() bool {
+						return c.ViewSig.Get().LoadError != nil
+					}, "btn-add-provider", func() { c.OpenAddProvider(-1) })
 				})
 				a.iconBtn("x", 16, func() kui.Color { return a.activePaletteOnUI().TextSecondary }, "btn-close-settings", func() {
 					a.SettingsOpenSig.Set(false)
@@ -463,34 +468,6 @@ func (a *DesktopApp) dataDirLabel() string {
 func (a *DesktopApp) buildModelSettingsTab() {
 	c := a.catState
 
-	// One toolbar outside the LoadError Shows: 添加服务商 always visible, disabled on LoadError.
-	bar := kui.Row().FillWidth().Align(kui.AlignCenter).Gap(8)
-	bar.Children(func() {
-		kui.Text("~/.gax/models.yml").FontSize(a.fs(FontXS)).Monospace().Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
-		kui.Spacer()
-		addBtn := kui.Button(func() string { return "添加服务商" }).Height(28).PadXY(14, 0).Radius(RadiusItem).
-			FontSize(a.fs(FontSM)).Key("btn-add-provider").
-			Style(kui.Disabled(func() bool { return c.ViewSig.Get().LoadError != nil })).
-			OnClick(func() {
-				if c.ViewSig.Peek().LoadError != nil {
-					return
-				}
-				c.OpenAddProvider(-1)
-			})
-		addBtn.Background(func() kui.Color {
-			if c.ViewSig.Get().LoadError != nil {
-				return a.activePaletteOnUI().BgInput
-			}
-			return a.activePaletteOnUI().Accent
-		}).Foreground(func() kui.Color {
-			if c.ViewSig.Get().LoadError != nil {
-				return a.activePaletteOnUI().TextTertiary
-			}
-			return a.activePaletteOnUI().TextInverse
-		})
-		medium(addBtn)
-	})
-
 	kui.Show(func() bool { return c.ErrorSig.Get() != "" }, func() {
 		kui.Text(func() string { return c.ErrorSig.Get() }).FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().DiffRed })
 	})
@@ -625,9 +602,19 @@ func (a *DesktopApp) buildProviderCard(c *CatalogState, p model.CatalogProvider)
 	card := kui.Column().FillWidth().Key("provider-" + pid).Gap(0)
 	card.Children(func() {
 		// Header row: clickable left zone (chevron/name/count/默认 chip) + right actions/switch.
-		hdr := kui.Row().FillWidth().Gap(8).PadXY(0, 10).Align(kui.AlignCenter)
+		hdr := kui.Row().FillWidth().Gap(8).Align(kui.AlignCenter).Style(kui.PaddingLTRB(0, 10, 0, func() float64 {
+			if isExpanded() {
+				return 2
+			}
+			return 10
+		}))
 		hdr.Children(func() {
-			left := kui.Row().Grow(1).Gap(8).Align(kui.AlignCenter).Key("provider-toggle-" + pid).Focusable(true).
+			left := kui.Row().Grow(1).Gap(8).Align(kui.AlignCenter).MinHeight(func() float64 {
+				if isExpanded() {
+					return 28
+				}
+				return 20
+			}).Key("provider-toggle-" + pid).Focusable(true).
 				OnClick(toggleExpand)
 			left.OnKey(func(ev kui.KeyEvent) bool {
 				if ev.Key == "Enter" || (ev.Key == "" && ev.Text == " ") {
@@ -642,13 +629,17 @@ func (a *DesktopApp) buildProviderCard(c *CatalogState, p model.CatalogProvider)
 				}, func() {
 					lucideIcon("chevron-down", 13, func() kui.Color { return a.activePaletteOnUI().TextTertiary })
 				})
-				nt := kui.Text(p.Spec.Name).FontSize(a.fs(FontMD)).Foreground(func() kui.Color {
+				nameColor := func() kui.Color {
 					if isExpanded() {
 						return a.activePaletteOnUI().TextPrimary
 					}
 					return a.activePaletteOnUI().TextSecondary
+				}
+				kui.Show(isExpanded, func() {
+					medium(kui.Text(p.Spec.Name).FontSize(a.fs(FontMD)).Foreground(nameColor))
+				}, func() {
+					regular(kui.Text(p.Spec.Name).FontSize(a.fs(FontMD)).Foreground(nameColor))
 				})
-				medium(nt)
 				if len(p.Models) > 0 {
 					kui.Text(itoa(len(p.Models)) + " 个模型").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
 				}
@@ -660,12 +651,7 @@ func (a *DesktopApp) buildProviderCard(c *CatalogState, p model.CatalogProvider)
 				})
 				kui.Spacer()
 			})
-			// Key chip on provider header (kept visible alongside test results).
-			ksChip := a.staticChip(KeyStateLabel(string(p.KeyState)), keyStateChipTone(p.KeyState))
-			if p.KeyState == model.KeyMissing {
-				ksChip.Key("pg-settings-model-nokey")
-			}
-			// Expanded inline icon actions (测试连接 / 编辑 / 删除).
+			// Expanded inline icon actions (刷新发现 / 测试连接 / 编辑 / 删除).
 			kui.Show(isExpanded, func() {
 				acts := kui.Row().Gap(4).Align(kui.AlignCenter)
 				acts.Children(func() {
@@ -712,15 +698,34 @@ func (a *DesktopApp) buildProviderCard(c *CatalogState, p model.CatalogProvider)
 		kui.Show(isExpanded, func() {
 			exp := kui.Column().FillWidth().MarginLTRB(21, 0, 0, 2).Gap(0)
 			exp.Children(func() {
-				// 说明行: protocol · endpoint
-				meta := kui.Row().FillWidth().Gap(4).MarginLTRB(0, 0, 0, 10).Align(kui.AlignCenter)
+				// 说明行: protocol · endpoint + key status chip (same place as design).
+				metaBottom := func() float64 {
+					if p.Spec.Discovery != "" || c.TestConnectionLabel(pid) != "" {
+						return 4
+					}
+					return 10
+				}
+				meta := kui.Row().FillWidth().Gap(8).Align(kui.AlignCenter).Style(kui.MarginLTRB(0, 0, 0, metaBottom))
 				meta.Children(func() {
-					kui.Text(protocolDisplayName(p.Spec.APIType, c.Protocols)).FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
-					kui.Text("·").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
-					kui.Text(p.Spec.Endpoint).FontSize(a.fs(FontXS)).Monospace().LineHeight(17).Width(280).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+					left := kui.Row().Grow(1).MinWidth(0).Gap(4).Align(kui.AlignCenter)
+					left.Children(func() {
+						kui.Text(protocolDisplayName(p.Spec.APIType, c.Protocols)).FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+						kui.Text("·").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+						kui.Text(p.Spec.Endpoint).FontSize(a.fs(FontXS)).Monospace().LineHeight(17).Width(280).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+					})
+					ksChip := a.staticChip(KeyStateLabel(string(p.KeyState)), keyStateChipTone(p.KeyState))
+					if p.KeyState == model.KeyMissing {
+						ksChip.Key("pg-settings-model-nokey")
+					}
 				})
 				if p.Spec.Discovery != "" {
-					status := kui.Row().Gap(6).PadXY(0, 6).Align(kui.AlignCenter)
+					statusBottom := func() float64 {
+						if c.TestConnectionLabel(pid) != "" {
+							return 4
+						}
+						return 10
+					}
+					status := kui.Row().FillWidth().Gap(6).Align(kui.AlignCenter).Style(kui.MarginLTRB(0, 0, 0, statusBottom))
 					status.Children(func() {
 						lucideIcon("sparkles", 13, func() kui.Color {
 							switch {
@@ -741,11 +746,10 @@ func (a *DesktopApp) buildProviderCard(c *CatalogState, p model.CatalogProvider)
 					})
 					status.Key("discovery-status-" + pid)
 				}
-				a.settingsDivider()
 
 				// 测试结果行（一次只出现一份「正在测试…」/「连接正常」/「连接失败：…」）。
 				kui.Show(func() bool { return c.TestConnectionLabel(pid) != "" }, func() {
-					res := kui.Row().Gap(6).PadXY(0, 6).Align(kui.AlignCenter)
+					res := kui.Row().Gap(6).Align(kui.AlignCenter).Style(kui.MarginLTRB(0, 0, 0, 10))
 					res.Children(func() {
 						lucideIcon("plug-zap", 13, func() kui.Color {
 							r, ok := c.TestResultSig.Get()[pid]
@@ -763,6 +767,7 @@ func (a *DesktopApp) buildProviderCard(c *CatalogState, p model.CatalogProvider)
 						})
 					})
 				})
+				a.settingsDivider()
 
 				// 密钥行（仅 EnvVar != ""）。
 				if p.Spec.EnvVar != "" {
@@ -782,22 +787,22 @@ func (a *DesktopApp) buildProviderCard(c *CatalogState, p model.CatalogProvider)
 				}
 
 				// 模型表标题 + 添加模型/收起按钮。
-				mh := kui.Row().FillWidth().MarginLTRB(0, 4, 0, 8).Align(kui.AlignCenter)
+				mh := kui.Row().FillWidth().MarginLTRB(0, 10, 0, 8).Align(kui.AlignCenter)
 				mh.Children(func() {
 					semibold(kui.Text("模型").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary }))
 					kui.Spacer()
-					a.secBtn(func() string {
-						if a.isAddFormOpen(c, p) {
-							return "收起"
-						}
-						return "添加模型"
-					}, "add-model-btn-"+pid, func() {
+					toggleAddForm := func() {
 						if a.isAddFormOpen(c, p) {
 							c.ActiveFormForSig.Set(closedFormSentinelFor(pid))
 						} else {
 							c.FormErrSig.Set("")
 							c.ActiveFormForSig.Set(pid)
 						}
+					}
+					kui.Show(func() bool { return a.isAddFormOpen(c, p) }, func() {
+						a.iconActionBtn("收起", "", false, nil, "add-model-btn-"+pid, toggleAddForm)
+					}, func() {
+						a.iconActionBtn("添加模型", "plus", false, nil, "add-model-btn-"+pid, toggleAddForm)
 					})
 				})
 
@@ -876,7 +881,8 @@ func formatTokenK(n int) string {
 func (a *DesktopApp) buildModelRow(c *CatalogState, p model.CatalogProvider, m model.ModelSpec) {
 	pid, mid := p.Spec.ID, m.ModelID
 	missing := p.KeyState == model.KeyMissing
-	mr := kui.Row().FillWidth().Gap(8).Align(kui.AlignCenter)
+	mr := kui.Row().FillWidth().Gap(8).Align(kui.AlignCenter).Key("model-row-" + pid + "-" + mid).
+		Style(kui.PaddingLTRB(8, 8, 0, 8))
 	mr.Children(func() {
 		isDef := func() bool {
 			v := c.ViewSig.Get()
@@ -951,10 +957,15 @@ func (a *DesktopApp) buildAddModelForm(c *CatalogState, pid string) {
 					Background(func() kui.Color { return a.activePaletteOnUI().BgInput }).
 					Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
 			}
-			kui.Text("上下文窗口").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
-			numInput(c.NewModelContextSig, "input-model-context")
-			kui.Text("输出上限").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
-			numInput(c.NewModelOutputSig, "input-model-output")
+			field := func(label, key string, sig *kui.Signal[string]) {
+				g := kui.Row().Gap(6).Align(kui.AlignCenter)
+				g.Children(func() {
+					kui.Text(label).FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+					numInput(sig, key)
+				})
+			}
+			field("上下文窗口", "input-model-context", c.NewModelContextSig)
+			field("输出上限", "input-model-output", c.NewModelOutputSig)
 		})
 		kui.Show(func() bool { return c.FormErrSig.Get() != "" }, func() {
 			kui.Text(func() string { return c.FormErrSig.Get() }).FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().DiffRed })

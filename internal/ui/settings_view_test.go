@@ -153,6 +153,37 @@ func TestSettingsModelDiscoveryListIntegration(t *testing.T) {
 		t.Fatal("discovered model name missing")
 	}
 
+	// Layout: provider card stays at the design width; the model table and
+	// add-provider action align to the model-page card and header.
+	provider := tester.FindKey("provider-p1")
+	row := tester.FindKey("model-row-p1-discovered")
+	remove := tester.FindKey("remove-model-p1-discovered")
+	addProvider := tester.FindKey("btn-add-provider")
+	addModel := tester.FindKey("add-model-btn-p1")
+	if provider == nil || row == nil || remove == nil || addProvider == nil || addModel == nil {
+		t.Fatalf("model layout nodes missing: provider=%v row=%v remove=%v addProvider=%v addModel=%v", provider, row, remove, addProvider, addModel)
+	}
+	pb := provider.Bounds()
+	rb := row.Bounds()
+	delB := remove.Bounds()
+	apB := addProvider.Bounds()
+	amB := addModel.Bounds()
+	if int(pb.W) != 488 {
+		t.Fatalf("provider card width = %.0f, want 488 (520 content width minus card padding)", pb.W)
+	}
+	if rb.X+rb.W > pb.X+pb.W+0.5 {
+		t.Fatalf("model row overflows provider card: row.right=%.1f card.right=%.1f", rb.X+rb.W, pb.X+pb.W)
+	}
+	if delB.X+delB.W > pb.X+pb.W+0.5 {
+		t.Fatalf("model delete button overflows provider card: button.right=%.1f card.right=%.1f", delB.X+delB.W, pb.X+pb.W)
+	}
+	if apB.Y+apB.H > pb.Y {
+		t.Fatalf("add-provider action should stay in header above provider card: action.bottom=%.1f card.top=%.1f", apB.Y+apB.H, pb.Y)
+	}
+	if amB.X+amB.W > pb.X+pb.W+0.5 {
+		t.Fatalf("add-model action overflows provider card: action.right=%.1f card.right=%.1f", amB.X+amB.W, pb.X+pb.W)
+	}
+
 	// Non-discovery providers do not expose the discovery control or status row.
 	app.catState.applyViewOnUI(model.CatalogView{Revision: 8, Providers: []model.CatalogProvider{{
 		Spec:     model.ProviderSpec{ID: "plain", Name: "Plain", APIType: "openai-compatible", Endpoint: "https://plain.example/v1", Enabled: true},
@@ -219,6 +250,14 @@ func TestSettingsModelAccordionAndMissingKeyRadioDisabled(t *testing.T) {
 	radio := tester.FindKey("model-radio-deepseek-ds-chat")
 	if radio == nil {
 		t.Fatal("deepseek model radio missing when expanded")
+	}
+	noKey := tester.FindKey("pg-settings-model-nokey")
+	toggle := tester.FindKey("provider-toggle-deepseek")
+	if noKey == nil || toggle == nil {
+		t.Fatalf("missing key chip or provider toggle: chip=%v toggle=%v", noKey, toggle)
+	}
+	if noKey.Bounds().Y < toggle.Bounds().Y+toggle.Bounds().H {
+		t.Fatalf("missing-key chip should sit in provider description row below header: chip.y=%.1f header.bottom=%.1f", noKey.Bounds().Y, toggle.Bounds().Y+toggle.Bounds().H)
 	}
 	// Clicking a missing-key radio must NOT change the default model.
 	tester.ClickKey("model-radio-deepseek-ds-chat")

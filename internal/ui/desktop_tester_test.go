@@ -638,6 +638,14 @@ func TestCatalogCorruptYAMLShowsErrorPageAndReloadRecovers(t *testing.T) {
 	if !tester.HasTextContaining("models.yml 无法解析，已拒绝读取：") {
 		t.Fatalf("missing corrupt page copy; texts=%v", tester.Texts())
 	}
+	if tester.FindKey("btn-add-provider") == nil {
+		t.Fatal("add-provider action should remain in model header during load error")
+	}
+	tester.ClickKey("btn-add-provider")
+	tester.Pump()
+	if app.catState.AddOpenSig.Peek() || tester.FindKey("pg-settings-model-add") != nil {
+		t.Fatal("disabled add-provider action must not open the provider dialog on load error")
+	}
 	// Writes refused and original file not overwritten.
 	_, werr := r.Providers().SaveProvider(t.Context(), model.ProviderSpec{ID: "x", Name: "x", APIType: "openai-compatible", Endpoint: "https://example.com"}, v0.Revision)
 	if !errors.Is(werr, model.ErrCatalogCorrupt) {
@@ -658,6 +666,13 @@ func TestCatalogCorruptYAMLShowsErrorPageAndReloadRecovers(t *testing.T) {
 	})
 	if !tester.HasText("还没有添加服务商") {
 		t.Fatalf("empty provider state expected after recovery: %v", tester.Texts())
+	}
+	if !tester.ClickKey("btn-add-provider") {
+		t.Fatal("add-provider header action not clickable after recovery")
+	}
+	tester.Pump()
+	if !app.catState.AddOpenSig.Peek() || tester.FindKey("pg-settings-model-add") == nil {
+		t.Fatal("add-provider header action should open the provider dialog after recovery")
 	}
 }
 
