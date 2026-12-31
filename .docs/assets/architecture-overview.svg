@@ -1,0 +1,184 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 860" width="1000" height="860" role="img" aria-labelledby="gax-arch-title gax-arch-desc" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+  <title id="gax-arch-title">gax 总体架构与运行时所有权</title>
+  <desc id="gax-arch-desc">从宿主经 sdk 装配根读到会话内核和外部资源。C 串行裁决接收与停止但不等盘；工作区每次打开重新授权。文件发布须先同步再引用，模型凭据按实际绑定解析，Agent 失联作业不自动接管。用户终端独立运行。</desc>
+  <defs>
+    <marker id="gax-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#315570"/>
+    </marker>
+    <marker id="gax-arrow-dash" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#6B7C93"/>
+    </marker>
+    <marker id="gax-arrow-async" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#6A559E"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1000" height="860" fill="#FFFFFF" data-node="false"/>
+
+  <text x="24" y="32" font-size="20" font-weight="600" fill="#1F2933">gax 总体架构与运行时所有权</text>
+  <text x="24" y="54" font-size="12" fill="#52606D">架构 v4.9 / Go 内核 v2.9 · sdk 唯一装配根 · 设计基线，尚无实现代码</text>
+
+  <g id="gax-legend" data-text-role="aux">
+    <line x1="694" y1="28" x2="726" y2="28" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-arrow)"/>
+    <text x="733" y="32" font-size="11" fill="#3E4C59">依赖 / 调用</text>
+    <line x1="822" y1="28" x2="854" y2="28" stroke="#6B7C93" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#gax-arrow-dash)"/>
+    <text x="861" y="32" font-size="11" fill="#3E4C59">实现 / 注入</text>
+    <line x1="694" y1="50" x2="726" y2="50" stroke="#6A559E" stroke-width="1.6" marker-end="url(#gax-arrow-async)"/>
+    <text x="733" y="54" font-size="11" fill="#3E4C59">异步信箱 / 覆盖通知</text>
+  </g>
+
+  <!-- 宿主层 -->
+  <rect x="20" y="70" width="960" height="86" rx="8" fill="#F5F7FA" stroke="#D6DEE8" data-node="false"/>
+  <text x="32" y="83" font-size="10.5" font-weight="600" fill="#52606D">宿主层</text>
+
+  <rect id="host-gui" data-node="true" x="36" y="86" width="288" height="62" rx="6" fill="#FFFFFF" stroke="#8FA6BF" stroke-width="1.2"/>
+  <text x="48" y="110" font-size="14" font-weight="600" fill="#1F2933">Kite 桌面（internal/ui）</text>
+  <text x="48" y="131" font-size="11.5" fill="#52606D">desktop · 转换游标与绘制版本分离</text>
+
+  <rect id="host-cli" data-node="true" x="356" y="86" width="288" height="62" rx="6" fill="#FFFFFF" stroke="#8FA6BF" stroke-width="1.2"/>
+  <text x="368" y="110" font-size="14" font-weight="600" fill="#1F2933">Headless CLI（cmd/gax）</text>
+  <text x="368" y="131" font-size="11.5" fill="#52606D">默认构建 · print / chat / sessions</text>
+
+  <rect id="host-term" data-node="true" x="676" y="86" width="288" height="62" rx="6" fill="#FFFFFF" stroke="#8FA6BF" stroke-width="1.2"/>
+  <text x="688" y="110" font-size="14" font-weight="600" fill="#1F2933">internal/term 用户终端仿真</text>
+  <text x="688" y="131" font-size="11.5" fill="#52606D">供 desktop 下 ui 消费 · 不导入 Kite</text>
+
+  <!-- 公开 sdk 层 -->
+  <rect x="20" y="172" width="960" height="102" rx="8" fill="#F5F7FA" stroke="#D6DEE8" data-node="false"/>
+  <text x="32" y="184.5" font-size="10.5" font-weight="600" fill="#52606D">公开 sdk 层</text>
+
+  <rect id="ses-api" data-node="true" x="36" y="188" width="288" height="74" rx="6" fill="#EDF3F9" stroke="#5B7FA6" stroke-width="1.2"/>
+  <text x="48" y="210" font-size="14" font-weight="600" fill="#1F2933">session.Session 窄接口</text>
+  <text x="48" y="231" font-size="11.5" fill="#3E4C59">Control·Inbox·Tree·Observer</text>
+  <text x="48" y="250" font-size="11.5" fill="#3E4C59">Config·History·Jobs·附件</text>
+
+  <rect id="sdk-root" data-node="true" x="356" y="188" width="288" height="74" rx="6" fill="#EDF3F9" stroke="#5B7FA6" stroke-width="1.2"/>
+  <text x="368" y="210" font-size="14" font-weight="600" fill="#1F2933">sdk 装配根（New / Runtime）</text>
+  <text x="368" y="231" font-size="11.5" fill="#3E4C59">构造内部实现 · 注入端口</text>
+  <text x="368" y="250" font-size="11.5" fill="#3E4C59">OfflineDemo 仅内存与内置 demo</text>
+
+  <rect id="ext-api" data-node="true" x="676" y="188" width="288" height="74" rx="6" fill="#EDF3F9" stroke="#5B7FA6" stroke-width="1.2"/>
+  <text x="688" y="210" font-size="14" font-weight="600" fill="#1F2933">四类进程内扩展端口</text>
+  <text x="688" y="231" font-size="11.5" fill="#3E4C59">tool · model · Command/Skill</text>
+  <text x="688" y="250" font-size="11.5" fill="#3E4C59">Hooks 3 点位 · 同名冲突报错</text>
+
+  <path d="M 110 148 L 110 188" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-arrow)" data-from="host-gui" data-to="ses-api"/>
+  <text x="120" y="173" font-size="11" fill="#315570">仅持窄接口</text>
+
+  <path d="M 250 148 L 250 166 L 430 166 L 430 188" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-arrow)" data-from="host-gui" data-to="sdk-root"/>
+  <text x="268" y="162" font-size="10.5" fill="#315570">Open</text>
+
+  <path d="M 500 148 L 500 188" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-arrow)" data-from="host-cli" data-to="sdk-root"/>
+  <text x="510" y="173" font-size="10.5" fill="#315570">Open</text>
+
+  <path d="M 356 225 L 324 225" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-arrow)" data-from="sdk-root" data-to="ses-api"/>
+  <text x="340" y="216" font-size="9.5" text-anchor="middle" fill="#315570">Open</text>
+
+  <path d="M 676 225 L 644 225" fill="none" stroke="#6B7C93" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#gax-arrow-dash)" data-from="ext-api" data-to="sdk-root"/>
+  <text x="660" y="216" font-size="10.5" text-anchor="middle" fill="#52606D">注入</text>
+
+  <!-- 内核层 -->
+  <rect x="20" y="292" width="960" height="232" rx="8" fill="#F5F7FA" stroke="#D6DEE8" data-node="false"/>
+  <text x="32" y="310" font-size="11.5" font-weight="600" fill="#52606D">会话内核 internal/（不依赖 Kite；ai / tools / shell / jobs / compact / providers 由 sdk 构造注入）</text>
+
+  <rect id="c-coord" data-node="true" x="36" y="322" width="270" height="110" rx="6" fill="#FFFFFF" stroke="#5B7FA6" stroke-width="1.5"/>
+  <text x="48" y="344" font-size="14" font-weight="600" fill="#1F2933">协调者 C · internal/coding</text>
+  <text x="48" y="363" font-size="11.5" fill="#3E4C59">先存 Pending 再接收 · 接收前可取消</text>
+  <text x="48" y="382" font-size="11.5" fill="#3E4C59">树索引 · pathEpoch · Revision/Seq</text>
+  <text x="48" y="401" font-size="11.5" fill="#3E4C59">优先控制槽 · 串行裁决停止与提交</text>
+  <text x="48" y="420" font-size="11.5" font-weight="600" fill="#92580A" data-text-role="key">禁做模型/Hook/工具 · 不等 fsync</text>
+
+  <rect id="l-loop" data-node="true" x="365" y="322" width="270" height="110" rx="6" fill="#FFFFFF" stroke="#5B7FA6" stroke-width="1.5"/>
+  <text x="377" y="344" font-size="14" font-weight="600" fill="#1F2933">主 Loop L · internal/agent</text>
+  <text x="377" y="363" font-size="11.5" fill="#3E4C59">每 Run 至多一个 L · 按代次认领</text>
+  <text x="377" y="382" font-size="11.5" fill="#3E4C59">发送前复核可见尾、作业与目标</text>
+  <text x="377" y="401" font-size="11.5" fill="#3E4C59">调 ai 退避预算 · prompt 纯函数</text>
+  <text x="377" y="420" font-size="11.5" fill="#3E4C59">waiting 时 L 退出 · Run 仍可取消</text>
+
+  <rect id="tools" data-node="true" x="694" y="322" width="270" height="110" rx="6" fill="#FFFFFF" stroke="#8FA6BF" stroke-width="1.2"/>
+  <text x="706" y="344" font-size="14" font-weight="600" fill="#1F2933">internal/tools · 工具与审批</text>
+  <text x="706" y="363" font-size="11.5" fill="#3E4C59">6 内置工具 + Registration 扩展</text>
+  <text x="706" y="382" font-size="11.5" fill="#3E4C59">每次打开重新授权 · 撤权立即阻断</text>
+  <text x="706" y="401" font-size="11.5" fill="#3E4C59">跨会话资源锁 · 写或执行前同步声明</text>
+  <text x="706" y="420" font-size="11.5" fill="#3E4C59">逐槽入队 · 结果全同步才再请求模型</text>
+
+  <path d="M 365 348 L 306 348" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-arrow)" data-from="l-loop" data-to="c-coord"/>
+  <text x="335.5" y="338" font-size="10.5" text-anchor="middle" fill="#315570">认领/提交</text>
+  <text x="335.5" y="365" font-size="9.5" text-anchor="middle" fill="#52606D">replyCh=1</text>
+
+  <path d="M 306 398 L 365 398" fill="none" stroke="#6A559E" stroke-width="1.5" marker-end="url(#gax-arrow-async)" data-from="c-coord" data-to="l-loop"/>
+  <text x="335.5" y="388" font-size="10.5" text-anchor="middle" fill="#6A559E">覆盖通知</text>
+
+  <path d="M 635 348 L 694 348" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-arrow)" data-from="l-loop" data-to="tools"/>
+  <text x="664.5" y="338" font-size="10.5" text-anchor="middle" fill="#315570">驱动批次</text>
+
+  <path d="M 171 432 L 171 452" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-arrow)" data-from="c-coord" data-to="hist"/>
+  <path d="M 500 432 L 500 452" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-arrow)" data-from="l-loop" data-to="ai"/>
+
+  <rect id="hist" data-node="true" x="36" y="452" width="270" height="60" rx="6" fill="#FFFFFF" stroke="#8FA6BF" stroke-width="1.2"/>
+  <text x="48" y="474" font-size="13" font-weight="600" fill="#1F2933">internal/history + compact</text>
+  <text x="48" y="495" font-size="11.5" fill="#52606D">切叶与草稿同次 CAS · 摘要须累积</text>
+
+  <rect id="ai" data-node="true" x="365" y="452" width="270" height="60" rx="6" fill="#FFFFFF" stroke="#8FA6BF" stroke-width="1.2"/>
+  <text x="377" y="474" font-size="13" font-weight="600" fill="#1F2933">internal/ai · 预算与退避</text>
+  <text x="377" y="495" font-size="11.5" fill="#52606D">限次不代表可重放 · 重试固定目标</text>
+
+  <rect id="jobs" data-node="true" x="694" y="452" width="270" height="60" rx="6" fill="#FFFFFF" stroke="#8FA6BF" stroke-width="1.2"/>
+  <text x="706" y="474" font-size="13" font-weight="600" fill="#1F2933">internal/jobs · 作业归属</text>
+  <text x="706" y="495" font-size="11.5" fill="#52606D">服务仅旁路 · 失联不自动接管</text>
+
+  <!-- 端口与默认实现 -->
+  <rect x="20" y="540" width="960" height="116" rx="8" fill="#F5F7FA" stroke="#D6DEE8" data-node="false"/>
+  <text x="285" y="557" font-size="11.5" font-weight="600" fill="#52606D">端口与默认实现（sdk 注入）</text>
+
+  <rect id="store" data-node="true" x="36" y="568" width="270" height="76" rx="6" fill="#EDF3F9" stroke="#5B7FA6" stroke-width="1.2"/>
+  <text x="48" y="589" font-size="13" font-weight="600" fill="#1F2933">sdk/journal ← internal/store</text>
+  <text x="48" y="609" font-size="11.5" fill="#3E4C59">Store · MetaStore · BlobStore</text>
+  <text x="48" y="628" font-size="11.5" fill="#3E4C59">只发布 ready · 删除后保留墓碑</text>
+
+  <rect id="model" data-node="true" x="365" y="568" width="270" height="76" rx="6" fill="#EDF3F9" stroke="#5B7FA6" stroke-width="1.2"/>
+  <text x="377" y="589" font-size="13" font-weight="600" fill="#1F2933">sdk/model ← internal/providers</text>
+  <text x="377" y="609" font-size="11.5" fill="#3E4C59">ProviderBinding 按模型核验实际目标</text>
+  <text x="377" y="628" font-size="11.5" fill="#3E4C59">AuthResolver 按同一目标解析凭据</text>
+
+  <rect id="shell" data-node="true" x="694" y="568" width="270" height="76" rx="6" fill="#FFFFFF" stroke="#8FA6BF" stroke-width="1.2"/>
+  <text x="706" y="589" font-size="13" font-weight="600" fill="#1F2933">internal/shell · Agent Shell</text>
+  <text x="706" y="609" font-size="11.5" fill="#3E4C59">按 cmdID 隔离输出 · END 判完成</text>
+  <text x="706" y="628" font-size="11.5" fill="#3E4C59">同步 running 才放行 · 移交仍持锁</text>
+
+  <path d="M 171 512 L 171 568" fill="none" stroke="#6A559E" stroke-width="1.5" marker-end="url(#gax-arrow-async)" data-from="hist" data-to="store"/>
+  <text x="181" y="538" font-size="10.5" fill="#6A559E">journal 端口</text>
+
+  <path d="M 500 512 L 500 568" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-arrow)" data-from="ai" data-to="model"/>
+  <text x="510" y="538" font-size="10.5" fill="#315570">model 端口</text>
+
+  <path d="M 829 512 L 829 568" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-arrow)" data-from="jobs" data-to="shell"/>
+  <text x="839" y="538" font-size="10.5" fill="#315570">进程句柄</text>
+
+  <!-- 外部边界 -->
+  <rect id="disk" data-node="true" x="36" y="696" width="270" height="76" rx="6" fill="#FAFBFC" stroke="#8A99A8" stroke-width="1.2" stroke-dasharray="4 3"/>
+  <text x="48" y="718" font-size="13" font-weight="600" fill="#1F2933">~/.gax/sessions/&lt;id&gt;/</text>
+  <text x="48" y="738" font-size="11.5" fill="#3E4C59">history.jsonl · state.json</text>
+  <text x="48" y="757" font-size="11.5" fill="#3E4C59">Blob 原子发布且目录同步后才引用</text>
+
+  <rect id="cloud" data-node="true" x="365" y="696" width="270" height="76" rx="6" fill="#FAFBFC" stroke="#8A99A8" stroke-width="1.2" stroke-dasharray="4 3"/>
+  <text x="377" y="718" font-size="13" font-weight="600" fill="#1F2933">外部模型服务（网络边界）</text>
+  <text x="377" y="738" font-size="11.5" fill="#3E4C59">Anthropic / OpenAI 兼容端点</text>
+  <text x="377" y="757" font-size="11.5" fill="#3E4C59">默认不监听任何网络端口</text>
+
+  <rect id="os-procs" data-node="true" x="694" y="696" width="270" height="76" rx="6" fill="#FAFBFC" stroke="#8A99A8" stroke-width="1.2" stroke-dasharray="4 3"/>
+  <text x="706" y="718" font-size="13" font-weight="600" fill="#1F2933">两类隔离的 Shell 进程</text>
+  <text x="706" y="738" font-size="11.5" font-weight="600" fill="#24557D" data-text-role="key">Agent bash ≠ 用户 login shell</text>
+  <text x="706" y="757" font-size="11.5" fill="#3E4C59">不共享 cwd / stdin / 屏幕</text>
+
+  <path d="M 171 644 L 171 696" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-arrow)" data-from="store" data-to="disk"/>
+  <text x="183" y="678" font-size="10.5" fill="#315570">条件写 / Sync</text>
+
+  <path d="M 500 644 L 500 696" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-arrow)" data-from="model" data-to="cloud"/>
+  <text x="512" y="678" font-size="10.5" fill="#315570">HTTPS 流</text>
+
+  <path d="M 829 644 L 829 696" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-arrow)" data-from="shell" data-to="os-procs"/>
+  <text x="841" y="678" font-size="10.5" fill="#315570">子进程管道</text>
+
+  <text x="36" y="810" font-size="12" fill="#3E4C59">进程：按次看护尽力清理进程组；重开未见终态则标记 JobUnknown，阻断冲突操作。停止 Agent Run 不杀用户终端。</text>
+  <text x="36" y="833" font-size="12" fill="#3E4C59">恢复：只重演选叶锚点后的有效追加；脏尾先备份，仅在 Replace 新副本中剔除。持租约同步后才开放写入。</text>
+</svg>
