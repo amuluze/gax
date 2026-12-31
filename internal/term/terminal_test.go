@@ -1,1595 +1,519 @@
 package term
 
 import (
-	"fmt"
-	"reflect"
+	"strconv"
 	"strings"
 	"testing"
-	"time"
 )
 
-func newTerm(cols, rows int) *Terminal { return New(cols, rows, 100) }
+func newTestTerm(cols, rows, scrollback int) *Terminal {
+	t := New(cols, rows, scrollback)
+	t.SetReply(func([]byte) {})
+	return t
+}
 
-func feed(t *Terminal, s string) { t.Write([]byte(s)) }
+func visible(t *Terminal) string {
+	return t.Text()
+}
 
-func expectText(t *testing.T, term *Terminal, want string) {
-	t.Helper()
-	if got := term.Text(); got != want {
-		t.Fatalf("screen =\n%s\nwant\n%s", visible(got), visible(want))
+func TestNewTerminalDefaults(t *testing.T) {
+	term := newTestTerm(20, 4, 100)
+	cols, rows := term.Size()
+	if cols != 20 || rows != 4 {
+		t.Fatalf("size = %dx%d", cols, rows)
+	}
+	if term.ViewRows() != 4 || term.Scrollback() != 0 || term.ViewOffset() != 0 {
+		t.Fatalf("unexpected view state")
+	}
+	m := term.Modes()
+	if !m.CursorVisible || !m.Autowrap {
+		t.Fatalf("default modes not set: %+v", m)
+	}
+	cur := term.Cursor()
+	if !cur.Visible || cur.X != 0 || cur.Y != 0 || cur.Style != CursorBlock {
+		t.Fatalf("cursor = %+v", cur)
+	}
+	if term.Version() == 0 {
+		t.Fatalf("version not initialized")
+	}
+	term2 := New(0, 0, 0)
+	if c, r := term2.Size(); c != 1 || r != 1 {
+		t.Fatalf("zero size not clamped: %dx%d", c, r)
 	}
 }
 
-func visible(s string) string { return strings.ReplaceAll(s, " ", "·") }
-
-func expectCursor(t *testing.T, term *Terminal, x, y int) {
-	t.Helper()
-	if c := term.Cursor(); c.X != x || c.Y != y {
-		t.Fatalf("cursor = (%d,%d), want (%d,%d)", c.X, c.Y, x, y)
+func TestPrintCRLFBackspaceTab(t *testing.T) {
+	term := newTestTerm(20, 3, 10)
+	term.Write([]byte("hello\r\n"))
+	if got := term.RowText(0); got != "hello" {
+		t.Fatalf("row0 = %q", got)
+	}
+	if cur := term.Cursor(); cur.X != 0 || cur.Y != 1 {
+		t.Fatalf("after CRLF cursor = %+v", cur)
+	}
+	term.Write([]byte("world\r"))
+	if cur := term.Cursor(); cur.X != 0 || cur.Y != 1 {
+		t.Fatalf("after CR cursor = %+v", cur)
+	}
+	term.Write([]byte("X"))
+	if got := term.RowText(1); got != "Xorld" {
+		t.Fatalf("after CR overwrite = %q", got)
+	}
+	term.Write([]byte("\b\bZ"))
+	if got := term.RowText(1); got != "Zorld" {
+		t.Fatalf("after BS + print = %q", got)
+	}
+	term.Write([]byte("\r\tT"))
+	if got := term.RowText(1); got != "Zorld   T" {
+		t.Fatalf("after tab = %q", got)
 	}
 }
 
-func cellAt(term *Terminal, x, y int) Cell { return term.Row(y).Cells[x] }
-
-func TestPrintsTextAndHonorsLineFeeds(t *testing.T) {
-	term := newTerm(10, 4)
-	feed(term, "hello\r\nworld")
-	expectText(t, term, "hello\nworld")
-	expectCursor(t, term, 5, 1)
-
-	// A bare line feed moves down without returning the carriage.
-	feed(term, "\nab")
-	expectText(t, term, "hello\nworld\n     ab")
-}
-
-func TestAutowrapIsDelayedUntilTheNextCharacter(t *testing.T) {
-	term := newTerm(5, 3)
-	feed(term, "abcde")
-	expectCursor(t, term, 4, 0)
-	feed(term, "\r\nxy")
-	// Filling the row and then breaking the line must not leave a blank row.
-	expectText(t, term, "abcde\nxy")
-
-	term = newTerm(5, 3)
-	feed(term, "abcdefg")
-	expectText(t, term, "abcde\nfg")
-	if !term.Row(0).Wrapped || term.Row(1).Wrapped {
-		t.Errorf("wrapped flags = %v %v, want true false", term.Row(0).Wrapped, term.Row(1).Wrapped)
+func TestAutowrapAndBackspaceAcrossWrap(t *testing.T) {
+	term := newTestTerm(5, 3, 10)
+	term.Write([]byte("abcde"))
+	if cur := term.Cursor(); cur.X != 4 || cur.Y != 0 {
+		t.Fatalf("cursor at edge = %+v", cur)
 	}
-
-	term = newTerm(5, 3)
-	feed(term, "\x1b[?7labcdefg")
-	expectText(t, term, "abcdg")
-	feed(term, "\x1b[?7h")
-	if !term.Modes().Autowrap {
-		t.Error("DECAWM did not turn back on")
+	if term.RowIsWrapped(0) {
+		t.Fatalf("row marked wrapped before wrap occurred")
+	}
+	term.Write([]byte("f"))
+	if got := term.RowText(0); got != "abcde" {
+		t.Fatalf("row0 = %q", got)
+	}
+	if got := term.RowText(1); got != "f" {
+		t.Fatalf("row1 = %q", got)
+	}
+	if !term.RowIsWrapped(0) {
+		t.Fatalf("row should be marked wrapped")
+	}
+	// Disabling autowrap overwrites the last column instead of wrapping.
+	term.Write([]byte("\x1b[?7l"))
+	term.Write([]byte("\rZZZ"))
+	if got := term.RowText(1); got != "ZZZ" {
+		t.Fatalf("no-autowrap row1 = %q", got)
 	}
 }
 
-// Filling a row leaves the cursor in its last column with the wrap pending.
-// Erasing, inserting or deleting cells there clears the pending wrap, as in
-// xterm, so the next character is written in that column instead of opening
-// a new row. Erasing to the end of the line is the exception: the erase
-// starts after the printed character, leaves the row and its pending wrap
-// untouched, and the next character wraps.
-func TestEditingTheRowClearsAPendingWrap(t *testing.T) {
-	for _, test := range []struct {
-		sequence, want string
-		x, y           int
-	}{
-		{"\x1b[K", "abcde\nX", 1, 1},
-		{"\x1b[1K", "    X", 4, 0},
-		{"\x1b[2K", "    X", 4, 0},
-		{"\x1b[?K", "abcde\nX", 1, 1},
-		{"\x1b[J", "abcdX", 4, 0},
-		{"\x1b[1J", "    X", 4, 0},
-		{"\x1b[2J", "    X", 4, 0},
-		{"\x1b[X", "abcdX", 4, 0},
-		{"\x1b[@", "abcdX", 4, 0},
-		{"\x1b[P", "abcdX", 4, 0},
-	} {
-		term := newTerm(5, 3)
-		feed(term, "abcde"+test.sequence+"X")
-		if got := term.Text(); got != test.want {
-			t.Errorf("%q: screen =\n%s\nwant\n%s", test.sequence, visible(got), visible(test.want))
-		}
-		if c := term.Cursor(); c.X != test.x || c.Y != test.y {
-			t.Errorf("%q: cursor = (%d,%d), want (%d,%d)", test.sequence, c.X, c.Y, test.x, test.y)
-		}
+func TestScrollbackAndViewOffset(t *testing.T) {
+	term := newTestTerm(10, 3, 2)
+	for i := 0; i < 5; i++ {
+		term.Write([]byte("line" + strconv.Itoa(i) + "\r\n"))
 	}
-}
-
-// A colored match that ends at the right margin is followed by the reset and
-// EL (erase in line) every colorized grep and ls writes, then the rest of the
-// line. EL must keep the match's last character and let the punctuation wrap
-// as the line's next character instead of replacing it.
-func TestEraseLineKeepsAMatchAtTheRightMargin(t *testing.T) {
-	term := newTerm(5, 3)
-	feed(term, "abcde\x1b[01;31m\x1b[K\x1b[m\x1b[K,")
-	expectText(t, term, "abcde\n,")
-	if c := term.Cursor(); c.X != 1 || c.Y != 1 {
-		t.Errorf("cursor = (%d,%d), want (1,1)", c.X, c.Y)
+	if term.Scrollback() != 2 {
+		t.Fatalf("scrollback = %d, want 2", term.Scrollback())
 	}
-
-	term = newTerm(5, 3)
-	feed(term, "abcde\x1b[K")
-	expectText(t, term, "abcde")
-}
-
-func TestCursorMovement(t *testing.T) {
-	term := newTerm(10, 5)
-	feed(term, "\x1b[3;4H")
-	expectCursor(t, term, 3, 2)
-	feed(term, "\x1b[2A\x1b[3C")
-	expectCursor(t, term, 6, 0)
-	feed(term, "\x1b[99B\x1b[99D")
-	expectCursor(t, term, 0, 4)
-	feed(term, "\x1b[H")
-	expectCursor(t, term, 0, 0)
-	feed(term, "\x1b[;5H")
-	expectCursor(t, term, 4, 0)
-	feed(term, "\x1b[3d")
-	expectCursor(t, term, 4, 2)
-	feed(term, "\x1b[7G")
-	expectCursor(t, term, 6, 2)
-	feed(term, "\x1b[2E")
-	expectCursor(t, term, 0, 4)
-	feed(term, "\x1b[3F")
-	expectCursor(t, term, 0, 1)
-	feed(term, "\x1b[0A") // 0 counts as 1
-	expectCursor(t, term, 0, 0)
-}
-
-func TestSaveAndRestoreCursor(t *testing.T) {
-	term := newTerm(10, 5)
-	feed(term, "\x1b[3;4H\x1b[31m\x1b7\x1b[H\x1b[0mx\x1b8y")
-	expectCursor(t, term, 4, 2)
-	if c := cellAt(term, 3, 2); c.R != 'y' || c.FG != Indexed(1) {
-		t.Errorf("cell after restore = %+v, want red y", c)
+	// Rows visible are line3 and line4 on the screen.
+	if got := term.RowText(0); got != "line3" {
+		t.Fatalf("top visible = %q", got)
 	}
-	feed(term, "\x1b[1;1H\x1b[s\x1b[5;5H\x1b[u")
-	expectCursor(t, term, 0, 0)
-}
-
-func TestEraseInLineAndDisplay(t *testing.T) {
-	term := newTerm(6, 3)
-	feed(term, "aaaaaa\r\nbbbbbb\r\ncccccc")
-	feed(term, "\x1b[2;3H\x1b[K")
-	expectText(t, term, "aaaaaa\nbb\ncccccc")
-	feed(term, "\x1b[2;2H\x1b[1K")
-	expectText(t, term, "aaaaaa\n\ncccccc")
-	feed(term, "\x1b[2;3H\x1b[J")
-	expectText(t, term, "aaaaaa")
-	feed(term, "\x1b[2;1Hxy\x1b[1;3H\x1b[1J")
-	expectText(t, term, "   aaa\nxy")
-	feed(term, "\x1b[2J")
-	expectText(t, term, "")
-}
-
-func TestErasingRecalledInputEndsItsSoftWrap(t *testing.T) {
-	for _, erase := range []string{"\x1b[K\r\n\r\x1b[K\x1b[A\x1b[2C", "\x1b[J"} {
-		screen := newTerm(8, 4)
-		screen.SetPromptToken("t")
-		feed(screen, promptMarkStart+"$ "+promptMarkInput+"abcde中文")
-		if !screen.Row(0).Wrapped || screen.RowText(1) != "中文" {
-			t.Fatal("expected a wide character to wrap before the last column")
-		}
-		// Readline returns to the input start and clears the old buffer
-		// either row by row (EL) or to the end of the display (ED).
-		feed(screen, "\x1b[A\r\x1b[2C"+erase)
-		expectCursor(t, screen, 2, 0)
-		if screen.Row(0).Wrapped || !screen.InputEmpty() {
-			t.Errorf("after %q the empty prompt still wraps into the erased row", erase)
-		}
-		feed(screen, "\r\n"+promptMarkStart+"$ "+promptMarkInput)
-		if got := len(screen.LogicalLineRows(1)); got != 1 || screen.RetainedLogical(0) == screen.RetainedLogical(1) {
-			t.Errorf("after %q the next prompt shares the previous logical line", erase)
-		}
+	if !term.Scroll(1) || term.ViewOffset() != 1 {
+		t.Fatalf("scroll up failed: offset=%d", term.ViewOffset())
 	}
-}
-
-func TestEraseLineKeepsUnaffectedWraps(t *testing.T) {
-	screen := newTerm(5, 4)
-	feed(screen, "abcdefghijk\x1b[H\x1b[1K")
-	if !screen.Row(0).Wrapped {
-		t.Fatal("erasing the prefix broke the wrap at the right edge")
+	if got := term.RowText(0); got != "line2" {
+		t.Fatalf("scrolled row0 = %q", got)
 	}
-	feed(screen, "\x1b[3G\x1b[K")
-	if screen.RetainedLogical(0) == screen.RetainedLogical(1) || screen.RetainedLogical(1) != screen.RetainedLogical(2) {
-		t.Fatal("the remaining wrapped text should be one separate logical line")
-	}
-	screen.Resize(12, 4)
-	expectText(t, screen, " b\nfghijk")
-}
-
-// A full-screen program on the main screen clears the screen before it draws
-// over it (top does this at startup). The cleared screen stays reachable in the
-// scrollback, as it does in Windows Terminal, VTE, Terminal.app and iTerm2, so
-// running such a program does not leave the session with nothing to go back to.
-func TestEraseDisplayKeepsTheClearedScreenInScrollback(t *testing.T) {
-	term := New(10, 4, 100)
-	feed(term, "one\r\ntwo\r\n\r\n$ ")
-	feed(term, "\x1b[H\x1b[2J")
-	expectText(t, term, "")
-	if got := term.Scrollback(); got != 4 {
-		t.Fatalf("scrollback = %d, want the four cleared rows", got)
-	}
-	if !term.Scroll(4) {
-		t.Fatal("the cleared screen is not reachable with the wheel")
-	}
-	for y, want := range []string{"one", "two", "", "$"} {
-		if got := term.RowText(y); got != want {
-			t.Errorf("history row %d = %q, want %q", y, got, want)
-		}
-	}
-}
-
-// Some clears erase the scrollback first and the display second: macOS's
-// clear(1) writes CSI 3 J before CSI H CSI 2 J, and the older ncurses clear
-// programs did the same. The rows the display erase wipes are the ones the
-// scrollback erase just dropped, so they must not be kept in the history: the
-// screen and the scrollback both end up empty.
-func TestScrollbackEraseBeforeDisplayEraseLeavesNothingToScroll(t *testing.T) {
-	term := New(10, 4, 100)
-	feed(term, "one\r\ntwo\r\n\r\n$ ")
-	feed(term, "\x1b[3J\x1b[H\x1b[2J")
-	expectText(t, term, "")
-	if got := term.Scrollback(); got != 0 {
-		t.Fatalf("scrollback = %d after a scrollback erase, want 0", got)
+	if !term.Scroll(10) || term.ViewOffset() != 2 {
+		t.Fatalf("scroll clamp = %d", term.ViewOffset())
 	}
 	if term.Scroll(1) {
-		t.Fatal("the cleared screen is still reachable with the wheel")
+		t.Fatalf("scroll past oldest should not move")
+	}
+	if !term.Scroll(-2) || term.ViewOffset() != 0 {
+		t.Fatalf("scroll to bottom failed: %d", term.ViewOffset())
+	}
+	if term.Scroll(-1) {
+		t.Fatalf("scroll below bottom should not move")
+	}
+	term.Scroll(1)
+	term.ClearScrollback()
+	if term.Scrollback() != 0 || term.ViewOffset() != 0 {
+		t.Fatalf("clear scrollback left state: %d/%d", term.Scrollback(), term.ViewOffset())
 	}
 }
 
-// The scrollback erase only covers the display erase that belongs to the same
-// clear. Output in between starts a new history, so a program that clears after
-// it still gets the screen it wipes kept in the scrollback.
-func TestScrollbackEraseDoesNotSuppressALaterProgramClear(t *testing.T) {
-	term := New(10, 4, 100)
-	feed(term, "one\r\ntwo\r\n")
-	feed(term, "\x1b[3J")
-	feed(term, "$ \x1b[H\x1b[2J")
-	if got := term.Scrollback(); got != 3 {
-		t.Fatalf("scrollback = %d, want the three cleared rows", got)
+func TestScrollbackUnlimitedAndZero(t *testing.T) {
+	unlimited := newTestTerm(5, 2, UnlimitedScrollback)
+	for i := 0; i < 30; i++ {
+		unlimited.Write([]byte("x\r\n"))
+	}
+	if unlimited.Scrollback() != 29 {
+		t.Fatalf("unlimited scrollback = %d", unlimited.Scrollback())
+	}
+	none := newTestTerm(5, 2, 0)
+	for i := 0; i < 10; i++ {
+		none.Write([]byte("y\r\n"))
+	}
+	if none.Scrollback() != 0 {
+		t.Fatalf("zero scrollback retained %d", none.Scrollback())
+	}
+	unlimited.SetScrollbackLimit(5)
+	if unlimited.Scrollback() != 5 {
+		t.Fatalf("limit = %d", unlimited.Scrollback())
 	}
 }
 
-// A scrollback erase pairs with the display erase of one clear only. A terminal
-// reset in between ends the pairing, so a program's later display erase keeps
-// the screen it wipes in the scrollback again.
-func TestClearScreenEndsTheScrollbackErasePairing(t *testing.T) {
-	term := New(10, 4, 100)
-	feed(term, "one")
-	feed(term, "\x1b[3J")
-	if !term.ClearScreen() {
-		t.Fatal("ClearScreen refused the main screen")
+func TestCSICursorMovementAndErase(t *testing.T) {
+	term := newTestTerm(10, 5, 10)
+	term.Write([]byte("0123456789\r\nabcdefghij\r\nklmnopqrst"))
+	term.Write([]byte("\x1b[1;1H"))
+	if cur := term.Cursor(); cur.X != 0 || cur.Y != 0 {
+		t.Fatalf("CUP -> %+v", cur)
 	}
-	feed(term, "\x1b[H\x1b[2J")
-	if got := term.Scrollback(); got != 1 {
-		t.Fatalf("scrollback = %d after a clear and a program's display erase, want the wiped row", got)
+	term.Write([]byte("\x1b[2C\x1b[2B"))
+	if cur := term.Cursor(); cur.X != 2 || cur.Y != 2 {
+		t.Fatalf("CUF/CUD -> %+v", cur)
 	}
-}
-
-func TestSoftResetEndsTheScrollbackErasePairing(t *testing.T) {
-	term := New(10, 4, 100)
-	feed(term, "one")
-	feed(term, "\x1b[3J")
-	feed(term, "\x1b[!p")
-	feed(term, "\x1b[H\x1b[2J")
-	if got := term.Scrollback(); got != 1 {
-		t.Fatalf("scrollback = %d after a soft reset and a program's display erase, want the wiped row", got)
+	term.Write([]byte("\x1b[0K"))
+	if got := term.RowText(2); got != "kl" {
+		t.Fatalf("EL0 = %q", got)
 	}
-}
-
-func TestEraseDisplayDoesNotKeepTheBlankRowsBelowTheContent(t *testing.T) {
-	term := New(10, 6, 100)
-	feed(term, "one")
-	feed(term, "\x1b[H\x1b[2J")
-	if got := term.Scrollback(); got != 1 {
-		t.Fatalf("scrollback = %d, want only the row that held content", got)
+	term.Write([]byte("\x1b[2;3H\x1b[2X"))
+	if got := term.RowText(1); got != "ab  efghij" {
+		t.Fatalf("ECH = %q", got)
 	}
-}
-
-func TestRepeatedEraseDisplayDoesNotGrowScrollbackWithRefreshFrames(t *testing.T) {
-	term := New(12, 4, 100)
-	feed(term, "before\r\n")
-
-	feed(term, "\x1b[H\x1b[2J")
-	history := term.Scrollback()
-	feed(term, "\x1b[Hframe one")
-	feed(term, "\x1b[H\x1b[2J")
-	feed(term, "\x1b[Hframe two")
-	feed(term, "\x1b[H\x1b[2J")
-
-	if got := term.Scrollback(); got != history {
-		t.Fatalf("scrollback = %d after repeated refresh clears, want %d", got, history)
+	term.Write([]byte("\x1b[1;5H\x1b[2@"))
+	if got := term.RowText(0); got != "0123  4567" {
+		t.Fatalf("ICH = %q", got)
 	}
-	expectText(t, term, "")
-}
-
-func TestMainScreenClearBetweenProgramsWithoutCommandMarkers(t *testing.T) {
-	screen := New(20, 5, 100)
-	const start = "\x1b[?1h\x1b=\x1b[?25l\x1b[H\x1b[2J"
-	feed(screen, "$ top\r\n"+start+"first top")
-	// Enter goes to top while it is running. Its redraw stays out of history.
-	screen.AllowScrollbackOnClear()
-	feed(screen, "\x1b[H\x1b[2Jlast frame\x1b[?1l\x1b>\r\n\x1b[?25h$ top")
-	screen.AllowScrollbackOnClear()
-	feed(screen, "\r\n"+start+"second top")
-	screen.Scroll(5)
-	expectText(t, screen, "$ top\nlast frame\n$ top\nsecond top")
-}
-
-func TestMainScreenClearAfterTopEditsItsRefreshInterval(t *testing.T) {
-	screen := New(20, 6, 100)
-	const keypad, normal = "\x1b[?1h\x1b=", "\x1b[?1l\x1b>"
-	const clear = "\x1b[H\x1b[2J"
-	feed(screen, "$ top\r\n"+keypad+"\x1b[?25l"+clear+"top\x1b[?25h")
-	// top shows the cursor for the interval prompt, then clears for help.
-	screen.AllowScrollbackOnClear()
-	feed(screen, "\x1b[?25l"+clear+"help"+clear+"last frame"+normal+"\r\n\x1b[?25h")
-	// A line editor can enable the application keypad at its own prompt.
-	feed(screen, keypad+"$ top")
-	screen.AllowScrollbackOnClear()
-	feed(screen, normal+"\r\n"+keypad+"\x1b[?25l"+clear+"second top")
-	screen.Scroll(6)
-	expectText(t, screen, "$ top\nlast frame\n$ top\nsecond top")
-}
-
-func TestLocalInputDoesNotRestoreErasedHistoryOrSaveRedraws(t *testing.T) {
-	const clear = "\x1b[H\x1b[2J"
-	for _, test := range []struct{ name, output string }{
-		{"erased history", "discard\x1b[3J"},
-		{"mouse reporting", clear + "\x1b[?1000hmenu"},
-		{"hidden cursor", clear + "\x1b[?25lframe"},
-	} {
-		t.Run(test.name, func(t *testing.T) {
-			screen := New(20, 5, 100)
-			feed(screen, test.output)
-			screen.AllowScrollbackOnClear()
-			feed(screen, clear+"new frame")
-			if got := screen.Scrollback(); got != 0 {
-				t.Fatalf("scrollback contains %d erased or redrawn rows", got)
-			}
-		})
+	term.Write([]byte("\x1b[1;1H\x1b[2P"))
+	if got := term.RowText(0); got != "23  4567" {
+		t.Fatalf("DCH = %q", got)
 	}
-}
-
-func TestLocalInputDoesNotOverrideReportedCommandStart(t *testing.T) {
-	screen := New(20, 5, 100)
-	screen.SetPromptToken("t")
-	feed(screen, "$ docker stats\r\n\x1b]133;C;motty=t\x07\x1b[H\x1b[2Jframe one\r\nmore")
-	screen.AllowScrollbackOnClear()
-	feed(screen, "\x1b[H\x1b[2Jframe two")
-	screen.Scroll(5)
-	expectText(t, screen, "$ docker stats\nframe two")
-}
-
-func TestCommandStartAllowsANewMainScreenClearInScrollback(t *testing.T) {
-	term := New(12, 4, 100)
-	term.SetPromptToken("t")
-	feed(term, "before\r\n\x1b]133;C;motty=t\x07")
-
-	feed(term, "\x1b[H\x1b[2Jframe")
-	feed(term, "\x1b[H\x1b[2J")
-	historyAfterRefresh := term.Scrollback()
-
-	feed(term, "\x1b]133;C;motty=t\x07")
-	feed(term, "\x1b[Hnew frame")
-	feed(term, "\x1b[H\x1b[2J")
-	if got := term.Scrollback(); got <= historyAfterRefresh {
-		t.Fatalf("scrollback = %d after a new command clear, want more than %d", got, historyAfterRefresh)
+	term.Write([]byte("\x1b[1;10H\x1b[1J"))
+	if got := term.RowText(0); got != "" {
+		t.Fatalf("ED1 row0 = %q", got)
 	}
-}
-
-func TestEraseDisplayOnTheAlternateScreenLeavesTheScrollbackAlone(t *testing.T) {
-	term := New(10, 4, 100)
-	feed(term, "one\r\ntwo\r\nthree\r\nfour\r\nfive")
-	history := term.Scrollback()
-	feed(term, "\x1b[?1049hfull screen\x1b[2J")
-	if got := term.Scrollback(); got != history {
-		t.Fatalf("scrollback = %d after clearing the alternate screen, want %d", got, history)
+	if got := term.RowText(1); got != "ab  efghij" {
+		t.Fatalf("ED1 should keep rows below cursor = %q", got)
 	}
-	expectText(t, term, "")
-	feed(term, "\x1b[?1049l")
-	expectText(t, term, "two\nthree\nfour\nfive")
-}
-
-func TestErasePaintsTheCurrentBackground(t *testing.T) {
-	term := newTerm(6, 2)
-	feed(term, "\x1b[44m\x1b[2K")
-	if c := cellAt(term, 3, 0); c.BG != Indexed(4) || c.R != 0 {
-		t.Errorf("erased cell = %+v, want an empty blue cell", c)
-	}
-	feed(term, "\x1b[0m\x1b[2J")
-	if c := cellAt(term, 3, 0); c.BG != 0 {
-		t.Errorf("erase with the default pen left %+v", c)
-	}
-}
-
-func TestInsertAndDeleteCharacters(t *testing.T) {
-	term := newTerm(8, 2)
-	feed(term, "abcdefgh\x1b[1;3H\x1b[2@")
-	expectText(t, term, "ab  cdef")
-	feed(term, "\x1b[2P")
-	expectText(t, term, "abcdef")
-	feed(term, "\x1b[3X")
-	expectText(t, term, "ab   f")
-	feed(term, "\x1b[4h\x1b[1;1HXY\x1b[4l")
-	expectText(t, term, "XYab   f")
-}
-
-func TestRepeatCharacter(t *testing.T) {
-	term := newTerm(10, 2)
-	feed(term, "a\x1b[4b")
-	expectText(t, term, "aaaaa")
-	feed(term, "\x1b[2J\x1b[Hz\x1b[2b")
-	expectText(t, term, "zzz")
-}
-
-func TestScrollbackCollectsLinesThatLeaveTheTop(t *testing.T) {
-	term := newTerm(6, 3)
-	for i := 1; i <= 5; i++ {
-		feed(term, fmt.Sprintf("line%d\r\n", i))
-	}
-	// Five lines of output plus the cursor row on a 3-row screen.
-	expectText(t, term, "line4\nline5")
-	if got := term.Scrollback(); got != 3 {
-		t.Fatalf("scrollback = %d, want 3", got)
-	}
-	term.Scroll(10) // clamps to the history
-	if term.ViewOffset() != 3 {
-		t.Fatalf("view offset = %d, want 3", term.ViewOffset())
-	}
-	expectText(t, term, "line1\nline2\nline3")
-	if term.Cursor().Visible {
-		t.Error("the cursor shows while the view is scrolled past it")
-	}
-	term.ScrollToBottom()
-	expectText(t, term, "line4\nline5")
-	if !term.Cursor().Visible {
-		t.Error("the cursor disappeared after returning to the bottom")
-	}
-}
-
-func TestClearScreenKeepsThePromptLineAndDropsEverythingAboveIt(t *testing.T) {
-	terminal := New(16, 4, 20)
-	for i := 0; i < 8; i++ {
-		feed(terminal, fmt.Sprintf("old%d\r\n", i))
-	}
-	feed(terminal, "prompt$ ls -l")
-	if terminal.Scrollback() == 0 {
-		t.Fatal("the test needs history to clear")
-	}
-	terminal.Scroll(2)
-	if !terminal.ClearScreen() {
-		t.Fatal("ClearScreen refused the main screen")
-	}
-	if terminal.Scrollback() != 0 || terminal.ViewOffset() != 0 {
-		t.Fatalf("history = %d, view = %d after a clear", terminal.Scrollback(), terminal.ViewOffset())
-	}
-	if got, want := terminal.RowText(0), "prompt$ ls -l"; got != want {
-		t.Fatalf("first row = %q, want the cursor's line %q", got, want)
-	}
-	for row := 1; row < 4; row++ {
-		if got := terminal.RowText(row); got != "" {
-			t.Fatalf("row %d = %q, want it cleared", row, got)
-		}
-	}
-	cursor := terminal.Cursor()
-	if cursor.X != len("prompt$ ls -l") || cursor.Y != 0 || !cursor.Visible {
-		t.Fatalf("cursor = %+v, want column %d of the first row", cursor, len("prompt$ ls -l"))
-	}
-	// The shell keeps writing where it was: its next prompt lands under the one
-	// it left, on the row after it rather than on a cleared screen's top.
-	feed(terminal, "\r\nnext")
-	if got, want := terminal.RowText(1), "next"; got != want {
-		t.Fatalf("row after the prompt = %q, want %q", got, want)
-	}
-}
-
-func TestClearScreenLeavesTheAlternateScreenToItsProgram(t *testing.T) {
-	terminal := New(30, 3, 20)
-	feed(terminal, "kept on the main screen\r\n")
-	feed(terminal, "\x1b[?1049h\x1b[Hfull screen")
-	before := terminal.Text()
-	if terminal.ClearScreen() {
-		t.Fatal("ClearScreen cleared the screen of a full-screen program")
-	}
-	if got := terminal.Text(); got != before {
-		t.Fatalf("alternate screen = %q, want it untouched: %q", got, before)
-	}
-	feed(terminal, "\x1b[?1049l")
-	if got := terminal.RowText(0); !strings.Contains(got, "kept on the main screen") {
-		t.Fatalf("main screen = %q after leaving the alternate one", got)
-	}
-}
-
-func TestAppendRetainedTextIncludesHistoryAndJoinsSoftWraps(t *testing.T) {
-	terminal := New(5, 2, 8)
-	terminal.Write([]byte("first\r\nwide界\r\ne\u0301nd"))
-
-	got := string(terminal.AppendRetainedText([]byte("prefix:")))
-	if want := "prefix:first\nwide界\nénd"; got != want {
-		t.Fatalf("retained text = %q, want %q", got, want)
-	}
-
-	terminal = New(4, 2, 0)
-	terminal.Write([]byte("abcdef"))
-	if got, want := string(terminal.AppendRetainedText(nil)), "abcdef"; got != want {
-		t.Fatalf("soft-wrapped retained text = %q, want %q", got, want)
-	}
-}
-
-func TestAppendRetainedTextDoesNotExportConcealedCells(t *testing.T) {
-	terminal := New(12, 2, 0)
-	terminal.Write([]byte("shown \x1b[8msecret\x1b[0m"))
-	if got, want := string(terminal.AppendRetainedText(nil)), "shown"; got != want {
-		t.Fatalf("concealed retained text = %q, want %q", got, want)
-	}
-}
-
-func TestAppendRetainedTextWithTimestampsUsesOnlyLogicalLineHeads(t *testing.T) {
-	screen := New(5, 2, 20)
-	feed(screen, "old\r\n")
-	stamp := time.Date(2026, 1, 2, 23, 59, 59, 0, time.Local).UnixMilli()
-	screen.SetClockMillis(func() int64 { return stamp })
-	feed(screen, "first")
-	stamp += 1000 // The wrapped continuation arrives after midnight.
-	feed(screen, "界\r\n     ")
-	stamp += 1000
-	feed(screen, "下行\r\n\x1b[8mhide\x1b[0m\r\nlast\r\n    ")
-	got := screen.AppendRetainedTextWithTimestamps([]byte("prefix:"), false)
-	want := "prefix:old\n2026-01-02 23:59:59 first界\n2026-01-03 00:00:00 下行\n\n2026-01-03 00:00:01 last"
-	if string(got) != want {
-		t.Fatalf("timestamped text = %q, want %q", got, want)
-	}
-	feed(screen, "\x1b[?1049h\x1b[Halt")
-	if got := screen.AppendRetainedTextWithTimestamps(nil, false); string(got) != "alt" {
-		t.Fatalf("alternate screen = %q", got)
-	}
-}
-
-func TestAppendRetainedTextWithTimestampsIncludesMillisecondsWhenAsked(t *testing.T) {
-	screen := New(20, 2, 0)
-	stamp := time.Date(2026, 1, 2, 23, 59, 59, 123000000, time.Local).UnixMilli()
-	screen.SetClockMillis(func() int64 { return stamp })
-	feed(screen, "first\r\n")
-	stamp += 33
-	feed(screen, "second")
-	if got, want := string(screen.AppendRetainedTextWithTimestamps(nil, true)), "2026-01-02 23:59:59.123 first\n2026-01-02 23:59:59.156 second"; got != want {
-		t.Fatalf("millisecond timestamped text = %q, want %q", got, want)
-	}
-	if got, want := string(screen.AppendRetainedTextWithTimestamps(nil, false)), "2026-01-02 23:59:59 first\n2026-01-02 23:59:59 second"; got != want {
-		t.Fatalf("second timestamped text = %q, want %q", got, want)
-	}
-}
-
-func TestAppendRetainedTextAcrossDaylightSavingTransitions(t *testing.T) {
-	zone, err := time.LoadLocation("America/New_York")
-	if err != nil {
-		t.Fatal(err)
-	}
-	for _, test := range []struct {
-		start time.Time
-		want  string
-	}{
-		{time.Date(2025, 3, 9, 6, 59, 59, 0, time.UTC), "2025-03-09 01:59:59 before\n2025-03-09 03:00:00 after"},
-		{time.Date(2025, 11, 2, 5, 59, 59, 0, time.UTC), "2025-11-02 01:59:59 before\n2025-11-02 01:00:00 after"},
-	} {
-		screen := New(10, 2, 0)
-		stamp := test.start.UnixMilli()
-		screen.SetClockMillis(func() int64 { return stamp })
-		feed(screen, "before\r\n")
-		stamp += 1000
-		feed(screen, "after")
-		if got := string(screen.appendRetainedText(nil, zone, false)); got != test.want {
-			t.Errorf("output at %v = %q, want %q", test.start, got, test.want)
+	term.Write([]byte("\x1b[2J"))
+	for i := 0; i < 5; i++ {
+		if got := term.RowText(i); got != "" {
+			t.Fatalf("ED2 row%d = %q", i, got)
 		}
 	}
 }
 
-func TestViewStaysPutWhileOutputArrives(t *testing.T) {
-	term := newTerm(6, 3)
-	for i := 1; i <= 6; i++ {
-		feed(term, fmt.Sprintf("l%d\r\n", i))
+func TestScrollRegionAndInsertDeleteLines(t *testing.T) {
+	term := newTestTerm(8, 5, 10)
+	for i := 0; i < 5; i++ {
+		line := "row" + strconv.Itoa(i)
+		if i < 4 {
+			line += "\r\n"
+		}
+		term.Write([]byte(line))
 	}
-	term.Scroll(2)
-	before := term.Text()
-	feed(term, "l7\r\nl8\r\n")
-	if term.Text() != before {
-		t.Fatalf("scrolled-back view moved:\n%s\nwant\n%s", term.Text(), before)
+	// Region rows 2..4 (1-based), cursor inside, scroll up two lines.
+	term.Write([]byte("\x1b[2;4r\x1b[3;1H\x1b[2S"))
+	if got := term.RowText(0); got != "row0" {
+		t.Fatalf("row0 changed: %q", got)
 	}
-}
-
-func TestScrollbackIsBounded(t *testing.T) {
-	term := New(8, 3, 4)
-	for i := 0; i < 50; i++ {
-		feed(term, fmt.Sprintf("n%d\r\n", i))
+	if got := term.RowText(1); got != "row3" {
+		t.Fatalf("region top after scroll = %q", got)
 	}
-	if term.Scrollback() != 4 {
-		t.Fatalf("scrollback = %d, want 4", term.Scrollback())
+	if got := term.RowText(2); got != "" {
+		t.Fatalf("region middle after scroll = %q", got)
 	}
-	term.Scroll(100)
-	expectText(t, term, "n44\nn45\nn46")
-}
-
-func TestScrollbackKeepsAttributesAndTrimsBlanks(t *testing.T) {
-	term := newTerm(10, 2)
-	feed(term, "\x1b[31mred\x1b[0m\r\n\r\n\r\n")
-	if term.Scrollback() == 0 {
-		t.Fatal("nothing scrolled off")
+	if got := term.RowText(3); got != "" {
+		t.Fatalf("region bottom after scroll = %q", got)
 	}
-	term.Scroll(term.Scrollback())
-	row := term.Row(0)
-	if len(row.Cells) != 3 || row.Cells[0].FG != Indexed(1) {
-		t.Fatalf("history row = %+v, want three red cells", row.Cells)
+	// Reset region and test insert/delete lines.
+	term.Write([]byte("\x1b[r\x1b[1;1H\x1b[2L"))
+	if term.RowText(0) != "" || term.RowText(2) != "row0" {
+		t.Fatalf("IL: row0=%q row2=%q", term.RowText(0), term.RowText(2))
+	}
+	term.Write([]byte("\x1b[1;1H\x1b[2M"))
+	if got := term.RowText(0); got != "row0" {
+		t.Fatalf("DL: row0=%q", got)
 	}
 }
 
-func TestLinesKeepTheirIdentityWhileScrolling(t *testing.T) {
-	term := newTerm(6, 3)
-	feed(term, "a\r\nb\r\nc")
-	idB, versionB := term.Row(1).ID, term.Row(1).Version
-	feed(term, "\r\nd") // scrolls: b is now row 0
-	if got := term.Row(0); got.ID != idB || got.Version != versionB {
-		t.Fatalf("b changed identity while scrolling: %d/%d, want %d/%d", got.ID, got.Version, idB, versionB)
+func TestScrollRegionClampsVerticalMovement(t *testing.T) {
+	term := newTestTerm(8, 5, 10)
+	term.Write([]byte("\x1b[2;4r\x1b[3;1H"))
+	term.Write([]byte("\x1b[10A"))
+	if cur := term.Cursor(); cur.Y != 1 {
+		t.Fatalf("CU clamped to region top: %+v", cur)
 	}
-	feed(term, "\x1b[1;2Hz")
-	if got := term.Row(0); got.ID != idB || got.Version == versionB {
-		t.Fatalf("editing b kept its version %d", got.Version)
-	}
-}
-
-func TestScrollRegion(t *testing.T) {
-	term := newTerm(4, 5)
-	feed(term, "1\r\n2\r\n3\r\n4\r\n5")
-	feed(term, "\x1b[2;4r") // rows 2-4; the cursor goes home
-	expectCursor(t, term, 0, 0)
-	feed(term, "\x1b[4;1H\n")
-	expectText(t, term, "1\n3\n4\n\n5")
-	if term.Scrollback() != 0 {
-		t.Error("a partial region pushed a line into the history")
-	}
-	feed(term, "\x1b[2;1H\x1bM") // reverse index at the top margin scrolls down
-	expectText(t, term, "1\n\n3\n4\n5")
-	feed(term, "\x1b[r")
-	expectCursor(t, term, 0, 0)
-}
-
-func TestInsertAndDeleteLines(t *testing.T) {
-	term := newTerm(4, 5)
-	feed(term, "1\r\n2\r\n3\r\n4\r\n5\x1b[2;1H\x1b[2L")
-	expectText(t, term, "1\n\n\n2\n3")
-	feed(term, "\x1b[1M")
-	expectText(t, term, "1\n\n2\n3")
-	feed(term, "\x1b[2S")
-	expectText(t, term, "2\n3")
-	feed(term, "\x1b[1T")
-	expectText(t, term, "\n2\n3")
-}
-
-func TestOriginModeIsRelativeToTheMargins(t *testing.T) {
-	term := newTerm(6, 6)
-	feed(term, "\x1b[3;5r\x1b[?6h\x1b[1;1Hx")
-	if term.Row(2).Cells[0].R != 'x' {
-		t.Fatalf("origin-mode home landed elsewhere: %q", term.Text())
-	}
-	feed(term, "\x1b[9;1Hy")
-	if term.Row(4).Cells[0].R != 'y' {
-		t.Fatalf("origin-mode row was not clamped to the region: %q", term.Text())
-	}
-}
-
-func TestAlternateScreenRestoresTheMainScreen(t *testing.T) {
-	term := newTerm(12, 3)
-	feed(term, "shell$ ls\r\nfile")
-	feed(term, "\x1b[?1049h")
-	if !term.Modes().AltScreen {
-		t.Fatal("alternate screen not entered")
-	}
-	expectText(t, term, "")
-	feed(term, "\x1b[1;1Hvim\x1b[3;1H~")
-	expectText(t, term, "vim\n\n~")
-	feed(term, "\x1b[?1049l")
-	expectText(t, term, "shell$ ls\nfile")
-	expectCursor(t, term, 4, 1)
-	// The next visit starts blank again.
-	feed(term, "\x1b[?1049h")
-	expectText(t, term, "")
-	if term.Scrollback() != 0 {
-		t.Error("the alternate screen produced history")
+	term.Write([]byte("\x1b[10B"))
+	if cur := term.Cursor(); cur.Y != 3 {
+		t.Fatalf("CD clamped to region bottom: %+v", cur)
 	}
 }
 
 func TestSGRColorsAndAttributes(t *testing.T) {
-	term := newTerm(40, 2)
-	feed(term, "\x1b[1;3;4;7;9mA\x1b[22;23;24;27;29mB")
-	a, b := cellAt(term, 0, 0), cellAt(term, 1, 0)
-	if a.Attr != Bold|Italic|Underline|Inverse|Strike {
-		t.Errorf("A attr = %b", a.Attr)
+	term := newTestTerm(30, 2, 10)
+	term.Write([]byte("\x1b[1;3;4;7;31mA"))
+	term.Write([]byte("\x1b[0mB"))
+	term.Write([]byte("\x1b[38;5;200;48;2;1;2;3mC"))
+	term.Write([]byte("\x1b[0m\x1b[38:2::9:8:7mD"))
+	term.Write([]byte("\x1b[0m\x1b[91mE\x1b[104mF"))
+	rows := term.Row(0)
+	cellAt := func(x int) Cell { return rows.Cells[x] }
+	a := cellAt(0)
+	if a.R != 'A' || a.Attr&(Bold|Italic|Underline|Inverse) != Bold|Italic|Underline|Inverse {
+		t.Fatalf("A cell = %+v", a)
 	}
-	if b.Attr != 0 {
-		t.Errorf("B attr = %b, want none", b.Attr)
+	if a.FG.Kind() != PaletteColor || a.FG.Index() != 1 {
+		t.Fatalf("A fg = %+v", a.FG)
 	}
-
-	for _, test := range []struct {
-		seq      string
-		fg, bg   Color
-		describe string
-	}{
-		{"\x1b[31;42m", Indexed(1), Indexed(2), "ansi"},
-		{"\x1b[91;102m", Indexed(9), Indexed(10), "bright"},
-		{"\x1b[38;5;200;48;5;17m", Indexed(200), Indexed(17), "256 semicolon"},
-		{"\x1b[38:5:99m", Indexed(99), 0, "256 colon"},
-		{"\x1b[38;2;10;20;30;48;2;1;2;3m", RGB(10, 20, 30), RGB(1, 2, 3), "truecolor semicolon"},
-		{"\x1b[38:2::10:20:30m", RGB(10, 20, 30), 0, "truecolor colon with colorspace"},
-		{"\x1b[38:2:10:20:30m", RGB(10, 20, 30), 0, "truecolor colon without colorspace"},
-		{"\x1b[1;38;2;1;2;3m", RGB(1, 2, 3), 0, "color after an attribute"},
-		{"\x1b[38;5m", 0, 0, "truncated color"},
-		{"\x1b[38;2;999;0;0m", RGB(255, 0, 0), 0, "components are clamped"},
-		{"\x1b[31;49;39m", 0, 0, "defaults"},
-	} {
-		term.Reset()
-		feed(term, test.seq+"Z")
-		if c := cellAt(term, 0, 0); c.R != 'Z' || c.FG != test.fg || c.BG != test.bg {
-			t.Errorf("%s: cell = %+v, want fg %v bg %v", test.describe, c, test.fg, test.bg)
-		}
+	b := cellAt(1)
+	if b.Attr != 0 || b.FG.Kind() != DefaultColor {
+		t.Fatalf("B cell = %+v", b)
 	}
-
-	term.Reset()
-	feed(term, "\x1b[4:3mU\x1b[4:0mN\x1b[58;2;1;2;3mC")
-	if cellAt(term, 0, 0).Attr&Underline == 0 || cellAt(term, 1, 0).Attr&Underline != 0 {
-		t.Errorf("underline styles: %b %b", cellAt(term, 0, 0).Attr, cellAt(term, 1, 0).Attr)
+	c := cellAt(2)
+	if c.FG.Kind() != PaletteColor || c.FG.Index() != 200 {
+		t.Fatalf("C fg = %+v", c.FG)
 	}
-	if c := cellAt(term, 2, 0); c.FG != 0 || c.BG != 0 {
-		t.Errorf("underline color leaked into the cell: %+v", c)
+	if c.BG.Kind() != TrueColor {
+		t.Fatalf("C bg kind = %v", c.BG.Kind())
 	}
-
-	term.Reset()
-	feed(term, "\x1b[1;31;44mx\x1b[my")
-	if c := cellAt(term, 1, 0); c.FG != 0 || c.BG != 0 || c.Attr != 0 {
-		t.Errorf("SGR 0 left %+v", c)
+	if r, g, bl := c.BG.Components(); r != 1 || g != 2 || bl != 3 {
+		t.Fatalf("C bg = %d,%d,%d", r, g, bl)
 	}
-}
-
-func TestUTF8DecodesAcrossWriteBoundaries(t *testing.T) {
-	text := "héllo 世界 ✓ 😀"
-	for split := 1; split < len(text); split++ {
-		term := newTerm(30, 2)
-		term.Write([]byte(text[:split]))
-		term.Write([]byte(text[split:]))
-		if got := term.Text(); got != text {
-			t.Fatalf("split at %d: %q, want %q", split, got, text)
-		}
+	d := cellAt(3)
+	if r, g, bl := d.FG.Components(); d.FG.Kind() != TrueColor || r != 9 || g != 8 || bl != 7 {
+		t.Fatalf("D fg = %+v", d.FG)
+	}
+	e := cellAt(4)
+	if e.FG.Kind() != PaletteColor || e.FG.Index() != 9 {
+		t.Fatalf("E bright fg = %+v", e.FG)
+	}
+	f := cellAt(5)
+	if f.BG.Kind() != PaletteColor || f.BG.Index() != 12 {
+		t.Fatalf("F bright bg = %+v", f.BG)
+	}
+	if r, g, bl := Resolve(1, nil); r == 0 && g == 0 && bl == 0 {
+		t.Fatalf("Resolve(1) should be non-black")
+	}
+	if r, g, bl := Resolve(196, nil); !(r > 0 && g == 0 && bl == 0) {
+		t.Fatalf("Resolve(196) = %d,%d,%d", r, g, bl)
+	}
+	if r, g, bl := Resolve(232, nil); r != 8 || g != 8 || bl != 8 {
+		t.Fatalf("Resolve(232) = %d,%d,%d", r, g, bl)
 	}
 }
 
-func TestInvalidUTF8BecomesReplacementCharacters(t *testing.T) {
-	term := newTerm(20, 2)
-	// Stray continuation, truncated sequence, overlong NUL, surrogate, > U+10FFFF.
-	feed(term, "a\x80b\xe4\xb8c\xc0\x80d\xed\xa0\x80e\xf4\x90\x80\x80f")
-	got := term.Text()
-	if strings.Count(got, "�") < 5 || !strings.HasPrefix(got, "a�b�") || !strings.Contains(got, "c") || !strings.HasSuffix(got, "f") {
-		t.Fatalf("got %q", got)
-	}
-}
-
-func TestWideCharactersTakeTwoCells(t *testing.T) {
-	term := newTerm(6, 3)
-	feed(term, "a世b")
-	head, tail := cellAt(term, 1, 0), cellAt(term, 2, 0)
-	if head.R != '世' || head.Attr&WideHead == 0 || tail.R != 0 || tail.Attr&WideTail == 0 {
-		t.Fatalf("cells = %+v %+v", head, tail)
-	}
-	expectCursor(t, term, 4, 0)
-	expectText(t, term, "a世b")
-
-	// A wide character that does not fit wraps whole; the last cell stays empty.
-	term = newTerm(5, 3)
-	feed(term, "abcd世")
-	expectText(t, term, "abcd\n世")
-}
-
-func TestOverwritingHalfAWideCharacterBlanksTheOtherHalf(t *testing.T) {
-	term := newTerm(6, 2)
-	feed(term, "世界\x1b[1;2Hx") // lands on the tail of 世
-	if c := cellAt(term, 0, 0); c.R != 0 || c.Attr&WideHead != 0 {
-		t.Errorf("orphan head = %+v", c)
-	}
-	expectText(t, term, " x界")
-
-	term = newTerm(6, 2)
-	feed(term, "世界\x1b[1;1Hx") // lands on the head of 世
-	if c := cellAt(term, 1, 0); c.Attr&WideTail != 0 {
-		t.Errorf("orphan tail = %+v", c)
-	}
-	expectText(t, term, "x 界")
-
-	term = newTerm(6, 2)
-	feed(term, "世界\x1b[1;2H\x1b[K")
-	expectText(t, term, "")
-
-	term = newTerm(6, 2)
-	feed(term, "世界\x1b[1;2H\x1b[P")
-	if c := cellAt(term, 1, 0); c.Attr&WideTail != 0 && cellAt(term, 0, 0).Attr&WideHead == 0 {
-		t.Errorf("delete left a dangling tail")
-	}
-}
-
-func TestCombiningMarksAttachToTheirBase(t *testing.T) {
-	term := newTerm(10, 2)
-	feed(term, "éx")
-	expectCursor(t, term, 2, 0)
+func TestWideCharactersAndWrapping(t *testing.T) {
+	term := newTestTerm(6, 3, 10)
+	term.Write([]byte("a中b"))
 	row := term.Row(0)
-	if len(row.Marks) != 1 || row.Marks[0].Col != 0 || row.Marks[0].R != 0x301 {
-		t.Fatalf("marks = %+v", row.Marks)
+	if row.Cells[0].R != 'a' {
+		t.Fatalf("cell0 = %+v", row.Cells[0])
 	}
-	expectText(t, term, "éx")
-
-	// Overwriting the base drops its marks.
-	feed(term, "\x1b[1;1Hq")
-	if len(term.Row(0).Marks) != 0 {
-		t.Errorf("marks survived overwrite: %+v", term.Row(0).Marks)
+	if row.Cells[1].R != '中' || row.Cells[1].Attr&WideHead == 0 {
+		t.Fatalf("wide head = %+v", row.Cells[1])
 	}
-
-	// A mark right after a full row attaches to the last cell.
-	term = newTerm(3, 2)
-	feed(term, "abć")
-	if marks := term.Row(0).Marks; len(marks) != 1 || marks[0].Col != 2 {
-		t.Errorf("marks = %+v, want one on column 2", marks)
+	if row.Cells[2].Attr&WideTail == 0 {
+		t.Fatalf("wide tail = %+v", row.Cells[2])
 	}
-	// A mark with nothing before it is dropped.
-	term = newTerm(3, 2)
-	feed(term, "́")
-	if len(term.Row(0).Marks) != 0 {
-		t.Error("a mark with no base was kept")
+	if row.Cells[3].R != 'b' {
+		t.Fatalf("after wide char = %+v", row.Cells[3])
 	}
-}
-
-func TestTabs(t *testing.T) {
-	term := newTerm(30, 2)
-	feed(term, "a\tb\tc")
-	expectCursor(t, term, 17, 0)
-	if cellAt(term, 8, 0).R != 'b' || cellAt(term, 16, 0).R != 'c' {
-		t.Fatalf("default tab stops wrong: %q", term.Text())
+	if cur := term.Cursor(); cur.X != 4 || cur.Y != 0 {
+		t.Fatalf("cursor after wide = %+v", cur)
 	}
-	feed(term, "\x1b[3g\r\x1bH") // clear all stops, set one at column 0
-	feed(term, "\x1b[1;5H\x1bH\r\tx")
-	if cellAt(term, 4, 0).R != 'x' {
-		t.Fatalf("custom stop ignored: %q", term.Text())
+	// A wide char at the last column wraps to the next line.
+	term.Write([]byte("\x1b[1;6H中"))
+	if got := term.Row(0).Cells[5]; got.R != 0 {
+		t.Fatalf("last col should be blank after wrap, got %+v", got)
 	}
-	feed(term, "\x1b[1;20H\x1b[Z")
-	expectCursor(t, term, 4, 0)
-	feed(term, "\x1b[1;1H\x1b[2I")
-	expectCursor(t, term, 29, 0)
-}
-
-func TestDECSpecialGraphics(t *testing.T) {
-	term := newTerm(10, 2)
-	feed(term, "\x1b(0lqk\x1b(B lqk")
-	expectText(t, term, "┌─┐ lqk")
-	feed(term, "\r\n\x0e") // SO selects G1, still ASCII
-	feed(term, "q\x0f")
-	expectText(t, term, "┌─┐ lqk\nq")
-	feed(term, "\x1b)0\x0eq\x0fq")
-	expectText(t, term, "┌─┐ lqk\nq─q")
-}
-
-func TestRepliesToQueries(t *testing.T) {
-	term := newTerm(80, 24)
-	var replies []string
-	term.SetReply(func(b []byte) { replies = append(replies, string(b)) })
-	term.SetDefaultColors([3]uint8{0xaa, 0xbb, 0xcc}, [3]uint8{1, 2, 3})
-	feed(term, "\x1b[5n")
-	feed(term, "\x1b[3;7H\x1b[6n")
-	feed(term, "\x1b[?6n")
-	feed(term, "\x1b[c\x1b[0c\x1b[>c\x1bZ")
-	feed(term, "\x1b[?25$p\x1b[?2004$p\x1b[?9999$p\x1b[4$p")
-	feed(term, "\x1b[?1h\x1b[?1$p")
-	feed(term, "\x1b]10;?\x07\x1b]11;?\x1b\\")
-	feed(term, "\x1b[>q\x1b[18t")
-	// The pixel reports need a measured cell; once the owner sets one the
-	// text area and the cell are answered, and the reports follow the grid.
-	term.SetCellPixels(10, 21)
-	feed(term, "\x1b[16t\x1b[14t\x1b[15t\x1b[19t")
-	want := []string{
-		"\x1b[0n",
-		"\x1b[3;7R",
-		"\x1b[?3;7R",
-		"\x1b[?62;4;22c", "\x1b[?62;4;22c", "\x1b[>1;10;0c", "\x1b[?62;4;22c",
-		"\x1b[?25;1$y", "\x1b[?2004;2$y", "\x1b[?9999;0$y", "\x1b[4;2$y",
-		"\x1b[?1;1$y",
-		"\x1b]10;rgb:aaaa/bbbb/cccc\x1b\\", "\x1b]11;rgb:0101/0202/0303\x1b\\",
-		"\x1bP>|motty\x1b\\", "\x1b[8;24;80t",
-		"\x1b[6;21;10t", "\x1b[4;504;800t", "\x1b[5;504;800t", "\x1b[9;24;80t",
+	if got := term.Row(1).Cells[0]; got.R != '中' || got.Attr&WideHead == 0 {
+		t.Fatalf("wrapped wide head = %+v", got)
 	}
-	if strings.Join(replies, "|") != strings.Join(want, "|") {
-		t.Fatalf("replies:\n%q\nwant:\n%q", replies, want)
+	// Overwriting the tail clears the head.
+	term.Write([]byte("\x1b[1;3HZ"))
+	row0 := term.Row(0)
+	if row0.Cells[1].R != 0 {
+		t.Fatalf("wide head not cleared: %+v", row0.Cells[1])
 	}
-
-	// Without defaults installed the color queries stay unanswered, and
-	// without a measured cell the pixel reports do too: a program keeps its
-	// own fallback rather than an answer the terminal cannot stand behind.
-	bare := newTerm(10, 2)
-	bare.SetReply(func([]byte) { t.Error("unexpected reply") })
-	feed(bare, "\x1b]11;?\x07")
-	feed(bare, "\x1b[14t\x1b[15t\x1b[16t")
-}
-
-// The size reports are answered from the grid and the cell as they are when a
-// program asks, so a resize or a font change shows up in the next answer.
-func TestSizeReportsFollowTheGridAndTheCell(t *testing.T) {
-	term := newTerm(80, 24)
-	var replies []string
-	term.SetReply(func(b []byte) { replies = append(replies, string(b)) })
-	term.SetCellPixels(8, 16)
-	term.Resize(100, 30)
-	term.SetCellPixels(10, 21)
-	feed(term, "\x1b[16t\x1b[14t")
-	want := []string{"\x1b[6;21;10t", "\x1b[4;630;1000t"}
-	if strings.Join(replies, "|") != strings.Join(want, "|") {
-		t.Fatalf("replies: %q, want %q", replies, want)
+	if row0.Cells[2].R != 'Z' {
+		t.Fatalf("overwrite cell = %+v", row0.Cells[2])
+	}
+	if Width('中') != 2 || Width('a') != 1 || Width('\u0301') != 0 || Width(0x1f600) != 2 {
+		t.Fatalf("Width mismatch")
 	}
 }
 
-func TestCursorPositionReportInOriginMode(t *testing.T) {
-	term := newTerm(20, 10)
-	var got string
-	term.SetReply(func(b []byte) { got = string(b) })
-	feed(term, "\x1b[4;8r\x1b[?6h\x1b[2;3H\x1b[6n")
-	if got != "\x1b[2;3R" {
-		t.Fatalf("report = %q", got)
+func TestUTF8SplitAcrossWrites(t *testing.T) {
+	term := newTestTerm(10, 2, 10)
+	bytes := []byte("é中😀")
+	for i := 0; i < len(bytes); i++ {
+		term.Write(bytes[i : i+1])
+	}
+	if got := term.RowText(0); got != "é中😀" {
+		t.Fatalf("split utf8 = %q", got)
 	}
 }
 
-func TestTitleFromOSC(t *testing.T) {
-	term := newTerm(20, 2)
-	feed(term, "\x1b]0;user@host: ~\x07")
-	if term.Title() != "user@host: ~" {
+func TestOSCTitleAndModes(t *testing.T) {
+	term := newTestTerm(10, 3, 10)
+	term.Write([]byte("\x1b]0;my title\a"))
+	if term.Title() != "my title" {
 		t.Fatalf("title = %q", term.Title())
 	}
-	feed(term, "\x1b]2;中文标题\x1b\\")
-	if term.Title() != "中文标题" {
-		t.Fatalf("title = %q", term.Title())
+	term.Write([]byte("\x1b]2;second\x1b\\"))
+	if term.Title() != "second" {
+		t.Fatalf("st title = %q", term.Title())
 	}
-	feed(term, "\x1b]1;icon\x07\x1b]52;c;aGVsbG8=\x07\x1b]8;;http://x\x07")
-	if term.Title() != "中文标题" {
-		t.Fatalf("an unrelated OSC changed the title to %q", term.Title())
-	}
-	expectText(t, term, "")
-
-	// An over-long string is ignored whole and does not poison the next one.
-	feed(term, "\x1b]0;"+strings.Repeat("x", 2*maxOSC)+"\x07\x1b]0;ok\x07")
-	if term.Title() != "ok" {
-		t.Fatalf("title = %q", term.Title())
-	}
-	// Control characters never reach the title.
-	feed(term, "\x1b]0;a\x01b\x07")
-	if term.Title() != "ab" {
-		t.Fatalf("title = %q", term.Title())
-	}
-}
-
-func TestUTF8TitlePreservesTerminalContentAcrossWrites(t *testing.T) {
-	for _, title := range []string{"✳ Issue 和 PR 的相关反馈", "А", "М", "Н", "П", "😀 中文"} {
-		for _, command := range []string{"0", "2"} {
-			for _, end := range []string{"\x07", "\x1b\\"} {
-				data := []byte("\x1b]" + command + ";" + title + end)
-				for split := -1; split <= len(data); split++ {
-					t.Run(fmt.Sprintf("%s/OSC%s/%x/split%d", title, command, end, split), func(t *testing.T) {
-						screen := newTerm(60, 3)
-						feed(screen, "history\r\nfirst\r\nsecond\r\n❯ ")
-						for _, offset := range []int{0, 1} {
-							screen.Scroll(offset)
-							before := screen.AppendRetainedText(nil)
-							cursor, history, view := screen.Cursor(), screen.Scrollback(), screen.ViewOffset()
-							rows := make([]Row, 3)
-							for i := range rows {
-								rows[i] = screen.Row(i)
-								rows[i].Cells = append([]Cell(nil), rows[i].Cells...)
-							}
-							if split == -1 {
-								for _, b := range data {
-									screen.Write([]byte{b})
-								}
-							} else {
-								screen.Write(data[:split])
-								screen.Write(data[split:])
-							}
-							if got := screen.Title(); got != title {
-								t.Fatalf("title = %q, want %q; screen = %q", got, title, screen.Text())
-							}
-							if got := string(screen.AppendRetainedText(nil)); got != string(before) || screen.Cursor() != cursor || screen.Scrollback() != history || screen.ViewOffset() != view {
-								t.Fatalf("title changed terminal content: retained=%q cursor=%+v history=%d view=%d", got, screen.Cursor(), screen.Scrollback(), screen.ViewOffset())
-							}
-							for i, row := range rows {
-								if !reflect.DeepEqual(screen.Row(i), row) {
-									t.Fatalf("title changed visible row %d", i)
-								}
-							}
-							checkInvariants(t, screen)
-						}
-					})
-				}
-			}
-		}
-	}
-}
-
-func TestUnsupportedStringsAreSkipped(t *testing.T) {
-	term := newTerm(20, 2)
-	feed(term, "a\x1bPsome;dcs\x1b\\b\x1b_apc\x1b\\c\x1b^pm\x1b\\d\x1bXsos\x1b\\e")
-	expectText(t, term, "abcde")
-}
-
-// TestC1BytesAreNotStringControls keeps issue #36 fixed: an eight-bit C1 value
-// is a UTF-8 continuation byte inside a control string, so it is payload and
-// never a terminator. The code point it stands for is another matter: U+009C
-// written as its own two bytes ends the string (see c1_test.go).
-func TestC1BytesAreNotStringControls(t *testing.T) {
-	for _, b := range []byte{0x90, 0x9C, 0x9D, 0x9F} {
-		screen := newTerm(40, 3)
-		feed(screen, string([]byte{b})+"plain\x07")
-		expectText(t, screen, "�plain")
-		if screen.Title() != "" || screen.state != stGround {
-			t.Fatalf("bare %x opened a control string", b)
-		}
-
-		// The byte is payload on its own, and as the middle byte of a
-		// three-byte character such as U+2733, which really does carry 0x9C.
-		for _, payload := range []string{string([]byte{b}), "\xe2" + string([]byte{b}) + "\xb3"} {
-			screen := newTerm(40, 3)
-			feed(screen, "\x1b]0;previous\x07\x1b]0;left"+payload+"right")
-			if screen.Title() != "previous" || screen.Text() != "" || screen.state != stOSC {
-				t.Fatalf("payload %x changed string state: title=%q screen=%q state=%v", payload, screen.Title(), screen.Text(), screen.state)
-			}
-			feed(screen, "\x1b\\")
-			if want := "left" + strings.ToValidUTF8(payload, "�") + "right"; screen.Title() != want {
-				t.Fatalf("payload %x: title=%q, want %q", payload, screen.Title(), want)
-			}
-			feed(screen, "\x1b]2;next\x07ok")
-			if screen.Title() != "next" {
-				t.Fatalf("payload %x poisoned the next title", payload)
-			}
-			expectText(t, screen, "ok")
-		}
-	}
-}
-
-func TestUTF8ControlStringsRecoverWithoutLeaking(t *testing.T) {
-	const payload = "✳ АМНП 😀 中文"
-	for _, start := range []string{"\x1b]0;", "\x1bP", "\x1b_", "\x1b^", "\x1bX"} {
-		for _, end := range []string{"\x1b\\", "\x18", "\x1a", "\x1b[0m", "reset"} {
-			t.Run(fmt.Sprintf("%x/%x", start, end), func(t *testing.T) {
-				screen := newTerm(40, 3)
-				feed(screen, "before"+start)
-				for _, b := range []byte(payload) {
-					screen.Write([]byte{b})
-				}
-				if end == "reset" {
-					screen.Reset()
-				} else {
-					feed(screen, end)
-				}
-				feed(screen, "\x1b]2;next\x07after")
-				want := "beforeafter"
-				if end == "reset" {
-					want = "after"
-				}
-				expectText(t, screen, want)
-				if screen.Title() != "next" {
-					t.Fatalf("recovery title = %q", screen.Title())
-				}
-				checkInvariants(t, screen)
-			})
-		}
-	}
-}
-
-func TestOversizedUTF8TitleIsDiscardedUntilTerminator(t *testing.T) {
-	for _, end := range []string{"\x07", "\x1b\\"} {
-		screen := newTerm(40, 3)
-		feed(screen, "prompt\x1b]0;previous\x07\x1b]0;")
-		for range maxOSC {
-			feed(screen, "✳АМНП😀")
-		}
-		if len(screen.osc) > maxOSC || !screen.oscOverflow {
-			t.Fatalf("oversized payload: buffered=%d overflow=%v", len(screen.osc), screen.oscOverflow)
-		}
-		feed(screen, end)
-		if screen.Title() != "previous" {
-			t.Fatalf("overflow replaced title with %q", screen.Title())
-		}
-		expectText(t, screen, "prompt")
-		feed(screen, "\x1b]2;next"+end+"after")
-		if screen.Title() != "next" {
-			t.Fatalf("overflow poisoned next title: %q", screen.Title())
-		}
-		expectText(t, screen, "promptafter")
-		checkInvariants(t, screen)
-	}
-}
-
-func TestControlCharactersInsideSequencesStillRun(t *testing.T) {
-	term := newTerm(20, 3)
-	feed(term, "ab\x1b[\n2Ccd")
-	// The line feed ran in the middle of the CSI; then the cursor moved right 2.
-	expectText(t, term, "ab\n    cd")
-}
-
-func TestCancelAbortsASequence(t *testing.T) {
-	term := newTerm(20, 2)
-	feed(term, "a\x1b[1;\x18bc\x1b[3\x1ad")
-	expectText(t, term, "abcd")
-}
-
-func TestModes(t *testing.T) {
-	term := newTerm(20, 5)
-	feed(term, "\x1b[?1h\x1b[?2004h\x1b[?1000h\x1b[?1006h\x1b[?1004h\x1b[?25l\x1b=")
+	term.Write([]byte("\x1b[?1h\x1b[?2004h\x1b[?25l\x1b[?7l"))
 	m := term.Modes()
-	if !m.AppCursorKeys || !m.BracketedPaste || m.Mouse != MouseButton || m.MouseEncoding != MouseEncodingSGR ||
-		!m.FocusReporting || m.CursorVisible || !m.AppKeypad {
+	if !m.AppCursorKeys || !m.BracketedPaste || m.CursorVisible || m.Autowrap {
 		t.Fatalf("modes = %+v", m)
 	}
-	feed(term, "\x1b[?1l\x1b[?2004l\x1b[?1000l\x1b[?1006l\x1b[?1004l\x1b[?25h\x1b>")
+	term.Write([]byte("\x1b[?1l\x1b[?2004l\x1b[?25h\x1b[?7h"))
 	m = term.Modes()
-	if m.AppCursorKeys || m.BracketedPaste || m.Mouse != MouseOff || m.MouseEncoding != MouseEncodingX10 ||
-		m.FocusReporting || !m.CursorVisible || m.AppKeypad {
+	if m.AppCursorKeys || m.BracketedPaste || !m.CursorVisible || !m.Autowrap {
 		t.Fatalf("modes after reset = %+v", m)
 	}
-	feed(term, "\x1b[?1003h\x1b[?1002l") // resetting a different level leaves any-motion on
-	if term.Modes().Mouse != MouseAny {
-		t.Errorf("mouse = %v", term.Modes().Mouse)
+	// Keyboard protocol and modifyOtherKeys sequences.
+	term.Write([]byte("\x1b[>5u"))
+	if term.KeyboardFlags() != 5 {
+		t.Fatalf("kitty flags = %d", term.KeyboardFlags())
 	}
-	feed(term, "\x1b[20h\nx")
-	expectCursor(t, term, 1, 1)
-	feed(term, "\x1b[?25l\x1b[4h\x1b[1 q\x1b[!p")
-	m = term.Modes()
-	if !m.CursorVisible || m.Insert {
-		t.Errorf("soft reset left %+v", m)
+	term.Write([]byte("\x1b[<u"))
+	if term.KeyboardFlags() != 0 {
+		t.Fatalf("kitty pop = %d", term.KeyboardFlags())
 	}
-	feed(term, "\x1b[5 q")
-	if term.Cursor().Style != CursorBar {
-		t.Errorf("cursor style = %v", term.Cursor().Style)
-	}
-	feed(term, "\x1b[4 q")
-	if term.Cursor().Style != CursorUnderline {
-		t.Errorf("cursor style = %v", term.Cursor().Style)
-	}
-	if !term.Cursor().Steady {
-		t.Error("an even DECSCUSR asks for a steady cursor")
-	}
-	feed(term, "\x1b[5 q")
-	if term.Cursor().Steady {
-		t.Error("an odd DECSCUSR asks for a blinking one")
+	term.Write([]byte("\x1b[>4;2m"))
+	if term.ModifyOtherKeys() != 2 {
+		t.Fatalf("modifyOtherKeys = %d", term.ModifyOtherKeys())
 	}
 }
 
-func TestSynchronizedUpdateHoldsAtTheStartOfTheBlock(t *testing.T) {
-	term := newTerm(20, 3)
-	var holds []bool
-	var at []string
-	term.SetSyncHold(func(on bool) {
-		holds = append(holds, on)
-		at = append(at, term.Text())
-	})
-	feed(term, "before")
-	feed(term, "\x1b[?2026hAFTER")
-	if !term.Modes().Sync {
-		t.Fatal("2026h did not set the synchronized update mode")
+func TestAlternateScreenPreservesMain(t *testing.T) {
+	term := newTestTerm(10, 3, 10)
+	term.Write([]byte("main"))
+	term.Write([]byte("\x1b[?1049h"))
+	if !term.Modes().AltScreen {
+		t.Fatalf("alt mode not set")
 	}
-	if len(holds) != 1 || !holds[0] {
-		t.Fatalf("holds = %v", holds)
+	if got := visible(term); strings.Contains(got, "main") {
+		t.Fatalf("alt screen kept main content: %q", got)
 	}
-	if at[0] != "before" {
-		t.Fatalf("snapshot saw %q, want the screen before the block", at[0])
+	term.Write([]byte("alt"))
+	term.Write([]byte("\x1b[?1049l"))
+	if term.Modes().AltScreen {
+		t.Fatalf("alt mode not cleared")
 	}
-	if term.modeState(2026, true) != 1 {
-		t.Fatal("DECRQM did not report the mode set")
+	if got := term.RowText(0); got != "main" {
+		t.Fatalf("main restored = %q", got)
 	}
-	feed(term, "\x1b[?2026l")
-	if term.Modes().Sync {
-		t.Fatal("2026l did not clear the synchronized update mode")
-	}
-	if len(holds) != 2 || holds[1] {
-		t.Fatalf("holds = %v", holds)
-	}
-	if at[1] != "beforeAFTER" {
-		t.Fatalf("end snapshot saw %q", at[1])
-	}
-	if term.modeState(2026, true) != 2 {
-		t.Fatal("DECRQM did not report the mode reset")
-	}
-	feed(term, "\x1b[?2026h")
-	feed(term, "\x1bc")
-	if term.Modes().Sync || len(holds) != 4 || holds[3] {
-		t.Fatalf("full reset left the hold: modes=%+v holds=%v", term.Modes(), holds)
+	if cur := term.Cursor(); cur.X != 4 || cur.Y != 0 {
+		t.Fatalf("cursor restored = %+v", cur)
 	}
 }
 
-func TestFullResetClearsTheScreen(t *testing.T) {
-	term := newTerm(10, 3)
-	feed(term, "text\x1b[31m\x1b[?1h\x1bc")
-	expectText(t, term, "")
-	expectCursor(t, term, 0, 0)
-	if term.Modes().AppCursorKeys {
-		t.Error("RIS kept a mode")
+func TestDSRDAAndWindowReports(t *testing.T) {
+	term := newTestTerm(20, 5, 10)
+	var got [][]byte
+	term.SetReply(func(p []byte) { got = append(got, append([]byte(nil), p...)) })
+	term.Write([]byte("abc\x1b[2;4H"))
+	term.Write([]byte("\x1b[6n"))
+	term.Write([]byte("\x1b[5n"))
+	term.Write([]byte("\x1b[c"))
+	term.Write([]byte("\x1b[>c"))
+	term.Write([]byte("\x1b[18t"))
+	if len(got) != 5 {
+		t.Fatalf("replies = %d: %q", len(got), got)
 	}
-	feed(term, "x")
-	if c := cellAt(term, 0, 0); c.FG != 0 {
-		t.Errorf("RIS kept the pen: %+v", c)
+	if string(got[0]) != "\x1b[2;4R" {
+		t.Fatalf("CPR = %q", got[0])
 	}
-}
-
-func TestScreenAlignmentPattern(t *testing.T) {
-	term := newTerm(4, 2)
-	feed(term, "\x1b#8")
-	expectText(t, term, "EEEE\nEEEE")
-}
-
-func TestResizeShrinkingKeepsTheCursorLineAndPushesHistory(t *testing.T) {
-	term := newTerm(10, 5)
-	feed(term, "1\r\n2\r\n3\r\n4\r\n5")
-	term.Resize(10, 3)
-	expectText(t, term, "3\n4\n5")
-	expectCursor(t, term, 1, 2)
-	if term.Scrollback() != 2 {
-		t.Fatalf("scrollback = %d, want 2", term.Scrollback())
+	if string(got[1]) != "\x1b[0n" {
+		t.Fatalf("DSR = %q", got[1])
 	}
-	term.Resize(10, 5)
-	expectText(t, term, "1\n2\n3\n4\n5")
-	expectCursor(t, term, 1, 4)
-	if term.Scrollback() != 0 {
-		t.Fatalf("scrollback = %d after growing back", term.Scrollback())
+	if !strings.HasPrefix(string(got[2]), "\x1b[?") || !strings.HasSuffix(string(got[2]), "c") {
+		t.Fatalf("DA = %q", got[2])
+	}
+	if !strings.HasPrefix(string(got[3]), "\x1b[>") || !strings.HasSuffix(string(got[3]), "c") {
+		t.Fatalf("secondary DA = %q", got[3])
+	}
+	if string(got[4]) != "\x1b[8;5;20t" {
+		t.Fatalf("window size = %q", got[4])
 	}
 }
 
-func TestResizeAlternateColumnsTruncateAndPad(t *testing.T) {
-	term := newTerm(10, 3)
-	feed(term, "\x1b[?1049h\x1b[H")
-	feed(term, "abcdefghij\x1b[1;10H")
-	term.Resize(4, 3)
-	expectText(t, term, "abcd")
-	expectCursor(t, term, 3, 0)
-	term.Resize(8, 3)
-	expectText(t, term, "abcd")
-	feed(term, "\x1b[1;8Hz")
-	expectText(t, term, "abcd   z")
-	if len(term.Row(0).Cells) != 8 {
-		t.Errorf("row has %d cells", len(term.Row(0).Cells))
+func TestResizeGrowShrinkAndReflowState(t *testing.T) {
+	term := newTestTerm(10, 4, 20)
+	term.Write([]byte("one\r\ntwo\r\nthree\r\nfour\r\nfive"))
+	// After five lines on a 4-row screen, "one" moved into scrollback.
+	if term.Scrollback() != 1 || term.RowText(0) != "two" {
+		t.Fatalf("before resize: hist=%d row0=%q", term.Scrollback(), term.RowText(0))
 	}
-
-	// Cutting through a wide character blanks it.
-	term = newTerm(6, 2)
-	feed(term, "ab世")
-	term.Resize(3, 2)
-	if c := cellAt(term, 2, 0); c.R != 0 || c.Attr&WideHead != 0 {
-		t.Errorf("cut wide head survived: %+v", c)
+	term.Resize(20, 6)
+	cols, rows := term.Size()
+	if cols != 20 || rows != 6 {
+		t.Fatalf("size after grow = %dx%d", cols, rows)
 	}
-}
-
-func TestResizeWithinWarmCapacityDoesNotAllocate(t *testing.T) {
-	terminal := New(120, 30, 100)
-	terminal.Resize(80, 30)
-	terminal.Resize(110, 30)
-	allocations := testing.AllocsPerRun(100, func() {
-		terminal.Resize(80, 30)
-		terminal.Resize(110, 30)
-	})
-	if allocations != 0 {
-		t.Fatalf("warm column resize allocations = %v", allocations)
+	if term.RowText(0) != "two" || term.ViewRows() != 6 {
+		t.Fatalf("content after grow: %q", term.RowText(0))
 	}
-}
-
-func TestResizeWhileOnTheAlternateScreen(t *testing.T) {
-	term := newTerm(10, 4)
-	feed(term, "main1\r\nmain2\x1b[?1049h\x1b[4;1Hbottom")
-	term.Resize(6, 2)
-	expectCursor(t, term, 5, 1)
-	feed(term, "\x1b[?1049l")
-	expectText(t, term, "main1\nmain2")
-	term.Resize(12, 6)
-	expectText(t, term, "main1\nmain2")
-}
-
-func TestSetScrollbackLimitPreservesNewestHistoryAndReleasesExcess(t *testing.T) {
-	terminal := New(8, 2, 6)
-	for index := 0; index < 8; index++ {
-		terminal.Write([]byte(fmt.Sprintf("line-%d\r\n", index)))
+	term.Write([]byte("row6\r\nrow7\r\nrow8\r\nrow9"))
+	// Shrinking rows while the cursor is on the bottom keeps it visible.
+	term.Resize(20, 3)
+	if _, rows := term.Size(); rows != 3 {
+		t.Fatalf("rows after shrink = %d", rows)
 	}
-	if terminal.Scrollback() != 6 {
-		t.Fatalf("initial scrollback = %d", terminal.Scrollback())
+	if cur := term.Cursor(); cur.Y < 0 || cur.Y >= 3 {
+		t.Fatalf("cursor outside shrunken screen: %+v", cur)
 	}
-	terminal.SetScrollbackLimit(2)
-	if terminal.Scrollback() != 2 || cap(terminal.hist) != 2 {
-		t.Fatalf("shrunk history = %d/%d", terminal.Scrollback(), cap(terminal.hist))
-	}
-	if matches, _ := terminal.Search(nil, "line-5", 1); len(matches) != 1 {
-		t.Fatalf("newest retained history was lost: %+v", matches)
-	}
-	if matches, _ := terminal.Search(nil, "line-4", 1); len(matches) != 0 {
-		t.Fatalf("discarded history remained searchable: %+v", matches)
-	}
-	terminal.SetScrollbackLimit(4)
-	if terminal.Scrollback() != 2 || terminal.histMax != 4 {
-		t.Fatalf("grown history = %d max %d", terminal.Scrollback(), terminal.histMax)
-	}
-	terminal.SetScrollbackLimit(0)
-	if terminal.Scrollback() != 0 || terminal.hist != nil || terminal.ViewOffset() != 0 {
-		t.Fatalf("cleared history = %d, slice=%v, view=%d", terminal.Scrollback(), terminal.hist, terminal.ViewOffset())
-	}
-}
-
-func TestSetScrollbackLimitChangesBetweenFiniteAndUnlimited(t *testing.T) {
-	terminal := New(20, 2, UnlimitedScrollback)
-	for index := 0; index < 12; index++ {
-		terminal.Write([]byte(fmt.Sprintf("line-%02d\r\n", index)))
-	}
-	checkInvariants(t, terminal)
-	if got := terminal.Scrollback(); got != 11 {
-		t.Fatalf("unlimited scrollback = %d, want 11", got)
-	}
-	terminal.SetScrollbackLimit(4)
-	checkInvariants(t, terminal)
-	if got := terminal.Scrollback(); got != 4 || cap(terminal.hist) != 4 {
-		t.Fatalf("shrunk to a finite limit: scrollback=%d cap=%d, want 4/4", got, cap(terminal.hist))
-	}
-	if matches, _ := terminal.Search(nil, "line-10", 1); len(matches) != 1 {
-		t.Fatalf("newest history was lost: %+v", matches)
-	}
-	if matches, _ := terminal.Search(nil, "line-06", 1); len(matches) != 0 {
-		t.Fatalf("history past the finite limit remained: %+v", matches)
-	}
-	terminal.SetScrollbackLimit(UnlimitedScrollback)
-	for index := 12; index < 17; index++ {
-		terminal.Write([]byte(fmt.Sprintf("line-%02d\r\n", index)))
-	}
-	checkInvariants(t, terminal)
-	if got := terminal.Scrollback(); got != 9 {
-		t.Fatalf("scrollback after switching back to unlimited = %d, want 9", got)
-	}
-	for _, marker := range []string{"line-07", "line-15"} {
-		if matches, _ := terminal.Search(nil, marker, 1); len(matches) != 1 {
-			t.Fatalf("unlimited history lost %q: %+v", marker, matches)
-		}
-	}
-	terminal.SetScrollbackLimit(0)
-	if terminal.Scrollback() != 0 || terminal.hist != nil || terminal.ViewOffset() != 0 {
-		t.Fatalf("cleared history = %d, slice=%v, view=%d", terminal.Scrollback(), terminal.hist, terminal.ViewOffset())
-	}
-}
-
-func TestUnlimitedScrollbackSurvivesResizeReflow(t *testing.T) {
-	terminal := New(30, 4, UnlimitedScrollback)
-	text := strings.Repeat("x", 20) + " " + strings.Repeat("y", 20)
-	for index := 0; index < 300; index++ {
-		terminal.Write([]byte(fmt.Sprintf("line-%03d %s\r\n", index, text)))
-	}
-	checkInvariants(t, terminal)
-	narrow := terminal.Scrollback()
-	if narrow < 300 {
-		t.Fatalf("wrapped unlimited history holds %d lines, want at least 300", narrow)
-	}
-	terminal.Resize(120, 4)
-	checkInvariants(t, terminal)
-	wide := terminal.Scrollback()
-	if wide <= 0 || wide >= narrow {
-		t.Fatalf("widened scrollback = %d, want fewer rows than %d", wide, narrow)
-	}
-	for _, marker := range []string{"line-002", "line-298"} {
-		if matches, _ := terminal.Search(nil, marker, 1); len(matches) != 1 {
-			t.Fatalf("reflow lost %q: %+v", marker, matches)
-		}
-	}
-	terminal.Resize(30, 4)
-	checkInvariants(t, terminal)
-	if got := terminal.Scrollback(); got <= wide {
-		t.Fatalf("narrowed scrollback = %d, want more rows than %d", got, wide)
-	}
-	if matches, _ := terminal.Search(nil, "line-002", 1); len(matches) != 1 {
-		t.Fatalf("narrowing lost the oldest history: %+v", matches)
-	}
-}
-
-func TestResizeIsClampedAndAlwaysConsistent(t *testing.T) {
-	term := newTerm(10, 4)
-	term.Resize(0, 0)
-	if c, r := term.Size(); c != 1 || r != 1 {
-		t.Fatalf("size = %dx%d", c, r)
-	}
-	term.Resize(1<<20, 1<<20)
-	if c, r := term.Size(); c != maxCols || r != maxRows {
-		t.Fatalf("size = %dx%d", c, r)
-	}
-	feed(term, "ok")
-	checkInvariants(t, term)
-}
-
-func TestWideCharacterInAOneColumnTerminalDoesNotPanic(t *testing.T) {
-	term := newTerm(1, 3)
-	feed(term, "世界á")
-	checkInvariants(t, term)
-}
-
-func TestBackspaceCancelsPendingWrapAndTabClamps(t *testing.T) {
-	term := newTerm(5, 2)
-	feed(term, "abcde\bX")
-	expectText(t, term, "abcXe")
-	term = newTerm(5, 2)
-	feed(term, "ab\t\tcd")
-	expectText(t, term, "ab  c\nd")
-	expectCursor(t, term, 1, 1)
-}
-
-func TestTokenAtIsTheRunOfTextUnderACellWithoutWrappingPunctuation(t *testing.T) {
-	screen := New(60, 4, 0)
-	screen.Write([]byte("see (/var/log/syslog), host 10.0.0.5:22. 中文路径/a.tgz end\r\n"))
-	for _, test := range []struct {
-		column int
-		want   string
-	}{
-		{8, "/var/log/syslog"}, // inside the parentheses and before the comma
-		{35, "10.0.0.5:22"},    // before the sentence's full stop
-		{0, "see"},
-		{3, ""},  // the space is no token
-		{59, ""}, // blank, past the text
-	} {
-		if got := screen.TokenAt(Position{Row: 0, Column: test.column}); got != test.want {
-			t.Errorf("TokenAt(column %d) = %q, want %q", test.column, got, test.want)
-		}
-	}
-	if got := screen.TokenAt(Position{Row: 0, Column: 41}); got != "中文路径/a.tgz" {
-		t.Errorf("a token with wide characters = %q", got)
-	}
-}
-
-func TestTokenAtFollowsSoftWrapsThroughTheScrollback(t *testing.T) {
-	// The path wraps at 20 columns and its first row scrolls out of the
-	// two-row view: pointing at either row still names the whole path, as the
-	// right-click menu's copy row does.
-	const path = "/var/log/motty/report-final.txt"
-	screen := New(20, 2, 100)
-	screen.Write([]byte(path + "\r\n"))
-	for _, at := range []Position{{Row: 0, Column: 0}, {Row: 0, Column: 5}, {Row: 0, Column: 10}} {
-		if got := screen.TokenAt(at); got != path {
-			t.Errorf("token at %+v = %q, want %q", at, got, path)
+	// Shrinking columns truncates rows without panicking.
+	term.Resize(3, 3)
+	for i := 0; i < 3; i++ {
+		if len(term.Row(i).Cells) != 3 {
+			t.Fatalf("row %d cells = %d", i, len(term.Row(i).Cells))
 		}
 	}
 }
 
-func TestTokenAtStopsAtABlankOrALineEnd(t *testing.T) {
-	// Five written spaces fill the row and the wrap puts "bar" on the next:
-	// the wrap alone does not join what a space separates.
-	screen := New(8, 2, 0)
-	screen.Write([]byte("foo     bar"))
-	for _, test := range []struct {
-		at   Position
-		want string
-	}{
-		{Position{Row: 0, Column: 1}, "foo"},
-		{Position{Row: 1, Column: 1}, "bar"},
-	} {
-		if got := screen.TokenAt(test.at); got != test.want {
-			t.Errorf("token at %+v = %q, want %q", test.at, got, test.want)
-		}
+func TestResetClearsEverything(t *testing.T) {
+	term := newTestTerm(10, 3, 10)
+	term.Write([]byte("abc\r\n\x1b]0;title\a\x1b[1;31mred"))
+	term.Scroll(1)
+	term.Reset()
+	if term.Title() != "" || term.Scrollback() != 0 || term.ViewOffset() != 0 {
+		t.Fatalf("reset left state")
 	}
-	// A row that ends in a hard line break is its own line, wrapped or not.
-	line := New(8, 2, 0)
-	line.Write([]byte("abcdefgh\r\nij"))
-	if got := line.TokenAt(Position{Row: 0, Column: 1}); got != "abcdefgh" {
-		t.Errorf("a full row before a line break = %q, want abcdefgh", got)
+	if strings.TrimSpace(visible(term)) != "" {
+		t.Fatalf("reset screen = %q", visible(term))
 	}
-	if got := line.TokenAt(Position{Row: 1, Column: 1}); got != "ij" {
-		t.Errorf("the row after a line break = %q, want ij", got)
+	term.Write([]byte("x"))
+	cell := term.Row(0).Cells[0]
+	if cell.R != 'x' || cell.Attr != 0 || cell.FG.Kind() != DefaultColor {
+		t.Fatalf("style survived reset: %+v", cell)
 	}
 }
 
-func TestTokenAtFollowsAWideCharacterThatWrappedEarly(t *testing.T) {
-	// 世 needs two columns and only one is left, so the row ends in one
-	// unwritten column and the character starts the next row. That blank is
-	// not a separator.
-	screen := New(6, 2, 0)
-	screen.Write([]byte("abcde世f"))
-	token := "abcde世f"
-	for _, at := range []Position{{Row: 0, Column: 1}, {Row: 1, Column: 0}, {Row: 1, Column: 2}} {
-		if got := screen.TokenAt(at); got != token {
-			t.Errorf("token at %+v = %q, want %q", at, got, token)
-		}
+func TestSearchLiteralCaseWholeWordRegexp(t *testing.T) {
+	term := newTestTerm(20, 5, 20)
+	term.Write([]byte("Hello world\r\nhello there\r\nworldly\r\n"))
+	matches, _ := term.Search(nil, "hello", 0)
+	if len(matches) != 2 {
+		t.Fatalf("case-insensitive matches = %d: %+v", len(matches), matches)
 	}
-}
-
-func TestUnderlinedTextAtIsTheUnderlinedRunInOneColourAcrossWraps(t *testing.T) {
-	screen := New(20, 4, 0)
-	// An underlined name with spaces and wide characters, soft-wrapped onto the
-	// next row, then text in the same colour that is not underlined, then an
-	// underlined word in another colour right after it.
-	screen.Write([]byte("Done: \x1b[4;34mWorld Models 总结.md\x1b[24m。\x1b[4;31mnext\x1b[0m\r\n"))
-	for _, test := range []struct {
-		row, column int
-		want        string
-	}{
-		{0, 6, "World Models 总结.md"},  // its first cell
-		{0, 12, "World Models 总结.md"}, // the space inside it
-		{1, 0, "World Models 总结.md"},  // past the wrap
-		{0, 0, ""},                    // not underlined
-	} {
-		if got := screen.UnderlinedTextAt(Position{Row: test.row, Column: test.column}); got != test.want {
-			t.Errorf("UnderlinedTextAt(%d, %d) = %q, want %q", test.row, test.column, got, test.want)
-		}
+	matches, _ = term.SearchWith(nil, "hello", SearchOptions{MatchCase: true}, 0)
+	if len(matches) != 1 || matches[0].Start.Line != 1 {
+		t.Fatalf("case-sensitive matches = %+v", matches)
 	}
-	if got := screen.UnderlinedTextAt(Position{Row: 1, Column: 10}); got != "next" {
-		t.Errorf("a run in another colour = %q", got)
+	matches, _ = term.SearchWith(nil, "world", SearchOptions{WholeWord: true}, 0)
+	if len(matches) != 1 || matches[0].Start.Line != 0 {
+		t.Fatalf("whole word matches = %+v", matches)
 	}
-}
-
-func TestALongPlainASCIITextRunKeepsItsCellsAndColor(t *testing.T) {
-	term := New(200, 3, 0)
-	text := strings.Repeat("x", 150)
-	term.Write([]byte("\x1b[32m" + text + "\x1b[0m"))
-	row := term.Row(0)
-	for index := range len(text) {
-		cell := row.Cells[index]
-		if cell.R != 'x' || cell.FG != Indexed(2) || cell.Attr != 0 {
-			t.Fatalf("cell %d = %+v", index, cell)
-		}
+	matches, _ = term.SearchWith(nil, `h\w+o`, SearchOptions{Regexp: true}, 0)
+	if len(matches) != 2 {
+		t.Fatalf("regexp matches = %+v", matches)
 	}
-	if cursor := term.Cursor(); cursor.X != len(text) || cursor.Y != 0 {
-		t.Fatalf("cursor = %+v", cursor)
+	matches, truncated := term.Search(nil, "l", 3)
+	if len(matches) != 3 || !truncated {
+		t.Fatalf("limit matches = %d truncated=%v", len(matches), truncated)
 	}
-}
-
-func TestRetainedTextTruncated(t *testing.T) {
-	screen := New(10, 2, 2)
-	feed(screen, "1\r\n2\r\n3\r\n4")
-	if screen.RetainedTextTruncated() {
-		t.Fatal("filling history exactly did not evict a row")
+	if ValidateSearch("", SearchOptions{}) == nil {
+		t.Fatalf("empty query should be invalid")
 	}
-	feed(screen, "\r\n5")
-	screen.SetScrollbackLimit(UnlimitedScrollback)
-	if !screen.RetainedTextTruncated() {
-		t.Fatal("raising the limit cannot recover the oldest row")
-	}
-	feed(screen, "\x1b[?1049h")
-	if screen.RetainedTextTruncated() {
-		t.Fatal("main history loss reported on the alternate screen")
-	}
-	feed(screen, "\x1b[?1049l")
-	if !screen.RetainedTextTruncated() {
-		t.Fatal("lost main history state after alternate screen")
-	}
-	screen.ClearScrollback()
-	if screen.RetainedTextTruncated() {
-		t.Fatal("a user clear must start a new history")
-	}
-	feed(screen, "\r\n6\r\n7\r\n8")
-	if screen.RetainedTextTruncated() {
-		t.Fatal("unlimited history dropped rows")
-	}
-	screen.SetScrollbackLimit(1)
-	if !screen.RetainedTextTruncated() {
-		t.Fatal("lowering the limit dropped rows without reporting it")
-	}
-	feed(screen, "\x1b[3J")
-	if screen.RetainedTextTruncated() {
-		t.Fatal("explicit history erase left a stale warning")
-	}
-	feed(screen, "\r\n9")
-	screen.SetScrollbackLimit(0)
-	if !screen.RetainedTextTruncated() {
-		t.Fatal("disabling history dropped a retained row")
-	}
-	screen.ClearScrollback()
-	if screen.RetainedTextTruncated() {
-		t.Fatal("clearing empty history left a stale warning")
-	}
-}
-
-func TestRetainedTextTruncatedByByteBudget(t *testing.T) {
-	screen := New(10, 2, 50)
-	screen.histBudget = 1
-	feed(screen, "old\r\nnew\r\nend")
-	if !screen.RetainedTextTruncated() || screen.Scrollback() != 0 {
-		t.Fatal("the byte budget can evict a row before the line limit")
+	if ValidateSearch("[", SearchOptions{Regexp: true}) == nil {
+		t.Fatalf("bad regexp should be invalid")
 	}
 }

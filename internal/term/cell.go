@@ -1,48 +1,13 @@
-// Package term is a VT/xterm terminal emulator: it consumes the bytes a shell
-// writes and maintains the character grid, cursor and scrollback they describe.
+// Package term is gax's VT/xterm terminal emulator core: it consumes the
+// byte stream a shell writes and maintains the character grid, cursor and
+// scrollback that stream describes. It is implemented in pure Go with only
+// the standard library and has no GUI or Kite dependencies.
 //
 // A Terminal is not safe for concurrent use. The owner feeds it from one
-// goroutine (in motty, the window thread, after the network reader has handed
-// the bytes over), which keeps the emulator free of locks and its behavior a
-// pure function of the byte stream.
+// goroutine and reads its state from that same goroutine.
 package term
 
-// ColorKind says how a Color is specified.
-type ColorKind uint8
-
-const (
-	// DefaultColor is the terminal's own foreground or background.
-	DefaultColor ColorKind = iota
-	// PaletteColor is an index into the 256-color palette.
-	PaletteColor
-	// TrueColor is a 24-bit RGB value.
-	TrueColor
-)
-
-// Color is a cell color: the default, a palette index, or true color. The zero
-// value is the default color, so a cleared cell needs no initialization.
-type Color uint32
-
-// Indexed returns palette color index (0-15 are the ANSI colors).
-func Indexed(index uint8) Color { return Color(PaletteColor)<<24 | Color(index) }
-
-// RGB returns a 24-bit color.
-func RGB(red, green, blue uint8) Color {
-	return Color(TrueColor)<<24 | Color(red)<<16 | Color(green)<<8 | Color(blue)
-}
-
-// Kind reports how the color is specified.
-func (color Color) Kind() ColorKind { return ColorKind(color >> 24) }
-
-// Index is the palette index of a PaletteColor.
-func (color Color) Index() uint8 { return uint8(color) }
-
-// Components are the red, green and blue of a TrueColor.
-func (color Color) Components() (red, green, blue uint8) {
-	return uint8(color >> 16), uint8(color >> 8), uint8(color)
-}
-
-// Attr is a set of text attributes.
+// Attr is a bitmask of character attributes for a cell.
 type Attr uint16
 
 const (
@@ -53,12 +18,96 @@ const (
 	Blink
 	Inverse
 	Hidden
-	Strike
-	// WideHead marks the first cell of a double-width character; the cell
-	// after it is its WideTail and holds no character of its own.
+	Strikethrough
+
+	// WideHead marks the first cell of a double-width character.
 	WideHead
+	// WideTail marks the second cell occupied by a double-width character.
 	WideTail
 )
+
+// ColorKind distinguishes the three color representations.
+type ColorKind uint8
+
+const (
+	DefaultColor ColorKind = iota
+	PaletteColor
+	TrueColor
+)
+
+const (
+	colorKindShift = 30
+	colorKindMask  = 3 << colorKindShift
+)
+
+// Color is a cell color: the default, a palette index, or true color. The
+// zero value is the default color.
+type Color uint32
+
+// Indexed returns a color from the 256-entry palette.
+func Indexed(index uint8) Color {
+	return Color(uint32(PaletteColor)<<colorKindShift) | Color(index)
+}
+
+// RGB returns a 24-bit true color.
+func RGB(red, green, blue uint8) Color {
+	return Color(uint32(TrueColor)<<colorKindShift) | Color(uint32(red)<<16|uint32(green)<<8|uint32(blue))
+}
+
+// Kind reports how the color is encoded.
+func (color Color) Kind() ColorKind {
+	return ColorKind((uint32(color) & colorKindMask) >> colorKindShift)
+}
+
+// Index returns the palette index for a PaletteColor. Other kinds return 0.
+func (color Color) Index() uint8 {
+	if color.Kind() != PaletteColor {
+		return 0
+	}
+	return uint8(color)
+}
+
+// Components returns the red, green and blue components of a TrueColor.
+func (color Color) Components() (red, green, blue uint8) {
+	if color.Kind() != TrueColor {
+		return 0, 0, 0
+	}
+	return uint8(color >> 16), uint8(color >> 8), uint8(color)
+}
+
+// Resolve maps a palette index onto an ANSI 16-color table, falling back to
+// the standard xterm values when ansi is nil.
+func Resolve(index uint8, ansi *[16][3]uint8) (red, green, blue uint8) {
+	if index < 16 {
+		if ansi != nil {
+			c := ansi[index]
+			return c[0], c[1], c[2]
+		}
+		return defaultANSI[index][0], defaultANSI[index][1], defaultANSI[index][2]
+	}
+	if index < 232 {
+		i := index - 16
+		r := i / 36
+		g := (i / 6) % 6
+		b := i % 6
+		level := func(v uint8) uint8 {
+			if v == 0 {
+				return 0
+			}
+			return 55 + v*40
+		}
+		return level(r), level(g), level(b)
+	}
+	v := uint8(8 + (index-232)*10)
+	return v, v, v
+}
+
+var defaultANSI = [16][3]uint8{
+	{0, 0, 0}, {205, 0, 0}, {0, 205, 0}, {205, 205, 0},
+	{0, 0, 238}, {205, 0, 205}, {0, 205, 205}, {229, 229, 229},
+	{127, 127, 127}, {255, 0, 0}, {0, 255, 0}, {255, 255, 0},
+	{92, 92, 255}, {255, 0, 255}, {0, 255, 255}, {255, 255, 255},
+}
 
 // Cell is one grid position. R is 0 for an empty cell.
 type Cell struct {
@@ -66,55 +115,31 @@ type Cell struct {
 	FG   Color
 	BG   Color
 	Attr Attr
-	// The first blank crossed by HT records its width; each following blank
-	// records its negative offset from the first. Copy can verify the whole
-	// tab still exists after cells are edited, scrolled or reflowed.
-	tab int16
 }
 
-// Mark is a combining character attached to the cell at Col.
-type Mark struct {
-	Col uint16
-	R   rune
+// CursorStyle selects the glyph drawn for the cursor.
+type CursorStyle uint8
+
+const (
+	CursorBlock CursorStyle = iota
+	CursorUnderline
+	CursorBar
+)
+
+// Cursor is where the cursor is drawn, in view rows and columns.
+type Cursor struct {
+	X, Y    int
+	Visible bool
+	Style   CursorStyle
+	Steady  bool
 }
 
-// line is one row of the grid or of the scrollback.
-type line struct {
-	cells      []Cell
-	packed     *packedLine // only for immutable scrollback
-	marks      []Mark
-	kitty      *[]kittyCell
-	hyperlinks *[]uint32 // nil until this line receives OSC 8 text
-	id         uint64
-	logical    uint64 // the logical line this row belongs to; see line_identity.go
-	at         int64  // unix seconds of the first write; 0 when unrecorded
-	version    uint32
-	used       int // one past the last column written since the line was recycled
-	wrapped    bool
-	// reflowed marks a wrapped row whose link to the row below was rebuilt by a
-	// reflow rather than observed as live output. Its program may still be about
-	// to redraw from that link's continuation row; see startHardLine.
-	reflowed bool
-	// packedPairs is valid only for immutable packed history. A resize
-	// that split verified pairs at safe boundaries need not scan them again.
-	packedPairs bool
-}
-
-// Row is a read-only view of one visible row. Its slices are valid until the
-// next Write or Resize. Cells may be shorter than the terminal is wide for
-// lines that came from the scrollback; the missing cells are empty. (ID,
-// Version) changes whenever the row's content does, so a renderer can cache
-// what it built from it.
+// Row is a snapshot of one terminal row. Cells is a live view into the
+// terminal's storage and is only valid until the next Write or Resize.
 type Row struct {
-	kitty   *[]kittyCell
 	Cells   []Cell
-	Marks   []Mark
 	ID      uint64
 	Version uint32
 	Used    int
 	Wrapped bool
-	// WrittenMillis is when the line was last written, in unix milliseconds,
-	// or 0 when stamping is off (see SetClockMillis) or nothing was written to
-	// it. Rewriting or erasing the line moves it forward.
-	WrittenMillis int64
 }

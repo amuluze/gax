@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1858" width="1080" height="1858" role="img" aria-labelledby="gax-dd-title gax-dd-desc" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif">
   <title id="gax-dd-title">gax 深度架构图：分层装配、C/L/W 三执行者内核与证据边界</title>
-  <desc id="gax-dd-desc">展示宿主和 sdk 装配、单会话执行内核、文件与网络端口、双 Shell 隔离。主 Loop L 认领输入，协调者 C 裁决停止，写者 W 同步工具证据。下方按授权、数据、进程、事务列出撤权、发布、放行和取消的先后顺序。设计基线尚无实现。</desc>
+  <desc id="gax-dd-desc">展示宿主和 sdk 装配、单会话执行内核、文件与网络端口、双 Shell 隔离。主 Loop 在 internal/coding 的 run goroutine 认领输入，协调者 C 裁决停止，写者 W 同步工具证据。下方按授权、数据、进程、事务列出撤权、发布、放行和取消的先后顺序。实现与验收状态见批次 §2–3。</desc>
   <defs>
     <marker id="gax-dd-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#315570"/>
@@ -16,7 +16,7 @@
 
   <!-- 标题 -->
   <text x="24" y="38" font-size="26" font-weight="700" fill="#232A2B">gax 深度架构图：分层装配、C/L/W 三执行者内核与证据边界</text>
-  <text x="24" y="66" font-size="15" fill="#535957">依据架构设计 v4.9 · Go 内核 v2.9 · 实现批次 v2.9 ｜ Kite v1.5.2 基线（尚无实现代码，验收均未执行）</text>
+  <text x="24" y="66" font-size="15" fill="#535957">依据架构设计 v4.10 · Go 内核 v2.10 · 实现批次 v2.10 ｜ Kite 模块钉版 v1.5.3-0.20261230152923-4b631661e9a8（基线 API v1.5.2）</text>
 
   <!-- ① 宿主与公开 SDK -->
   <rect x="24" y="84" width="1032" height="256" rx="10" fill="#F2F3EF" stroke="#D8D9D1" data-node="false"/>
@@ -69,13 +69,13 @@
   <!-- L 直接驱动 tools 的导入边，走顶部通道避开 C -->
   <path d="M 195 436 L 195 408 L 885 408 L 885 436" fill="none" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-dd-arrow)" data-from="loop" data-to="tools"/>
   <rect x="320" y="394" width="440" height="28" rx="4" fill="#F2F3EF" data-node="false"/>
-  <text x="540" y="413" font-size="14.5" font-weight="600" text-anchor="middle" fill="#315570">③ L 直接驱动注入的 tools（Go 导入 agent → tools）</text>
+  <text x="540" y="413" font-size="14.5" font-weight="600" text-anchor="middle" fill="#315570">③ Loop 在 internal/coding 内驱动 tools（coding → tools；tools 不导入 shell）</text>
 
   <rect id="loop" data-node="true" x="40" y="436" width="310" height="184" rx="6" fill="#FFFEFA" stroke="#5B7FA6" stroke-width="1.4"/>
-  <text x="56" y="463" font-size="19" font-weight="700" fill="#232A2B">主 Loop L · internal/agent</text>
+  <text x="56" y="463" font-size="19" font-weight="700" fill="#232A2B">主 Loop（run goroutine）· internal/coding</text>
   <text x="56" y="486" font-size="14.5" font-weight="600" fill="#315570">同一 Run 重启 L 时换 loopGen</text>
   <text x="56" y="510" font-size="16" fill="#232A2B">Turn/Attempt · 组装请求快照</text>
-  <text x="56" y="533" font-size="16" fill="#232A2B">prompt 纯函数 + 请求前 Hook</text>
+  <text x="56" y="533" font-size="16" fill="#232A2B">请求快照 + Skill 系统块 + 请求前 Hook</text>
   <text x="56" y="556" font-size="16" fill="#232A2B">发送前复核可见尾、作业与目标</text>
   <text x="56" y="579" font-size="16" fill="#232A2B">让出 waiting / 终结即退出</text>
   <text x="56" y="608" font-size="19" font-weight="700" fill="#2E6B4E" data-text-role="key">waiting 仍可取消 Run</text>
@@ -90,7 +90,7 @@
   <text x="401" y="608" font-size="19" font-weight="700" fill="#A44732" data-text-role="key">不等盘 · 不跑模型与工具</text>
 
   <rect id="tools" data-node="true" x="730" y="436" width="310" height="184" rx="6" fill="#FFFEFA" stroke="#8FA6BF" stroke-width="1.4"/>
-  <text x="746" y="463" font-size="19" font-weight="700" fill="#232A2B">工具批次 · internal/tools</text>
+  <text x="746" y="463" font-size="19" font-weight="700" fill="#232A2B">工具批次与审批 · internal/coding（工具定义在 internal/tools）</text>
   <text x="746" y="486" font-size="14.5" font-weight="600" fill="#315570">槽调度 · 审批 · 有界并发</text>
   <text x="746" y="510" font-size="16" fill="#232A2B">6 内置 + Registration</text>
   <text x="746" y="533" font-size="16" fill="#232A2B">工作区授权 · 审批下限 · 硬拒绝</text>
@@ -210,7 +210,7 @@
   <rect id="user-shell-box" data-node="true" x="556" y="1324" width="484" height="132" rx="6" fill="#FFFEFA" stroke="#8FA6BF" stroke-width="1.2"/>
   <text x="570" y="1349" font-size="18" font-weight="700" fill="#232A2B">用户终端 rail（人侧 · 批次 2）</text>
   <text x="570" y="1374" font-size="15" fill="#232A2B">每工作区独立 login shell + creack/pty</text>
-  <text x="570" y="1397" font-size="15" fill="#232A2B">internal/term：移植 motty VT（纯 Go，零 Kite）</text>
+  <text x="570" y="1397" font-size="15" fill="#232A2B">internal/term：自研 VT 仿真（纯 Go，零 Kite）</text>
   <text x="570" y="1420" font-size="15" fill="#232A2B">网格独立版本 · 收起 rail 后继续读取 PTY</text>
   <text x="570" y="1445" font-size="15" font-weight="700" fill="#2E6B4E">Agent Abort/Close 不杀用户终端 · 互不读写屏幕</text>
 
@@ -238,7 +238,7 @@
 
   <!-- 页脚 -->
   <text x="24" y="1790" font-size="14.5" fill="#3E4C59">0 冻结契约 ｜ 1A 内存闭环 → 1B 控制与观察 → 1C 文件恢复 → 1D 工具与作业 → 1E 模型与目录 → 1F 扩展与 CLI ｜ 2 桌面 → 3 插件</text>
-  <text x="24" y="1814" font-size="14.5" font-weight="600" fill="#92580A">G01–G91 是设计裁决；K01–K63 / S1–S12 与 Kite 协同项验收均未执行。</text>
+  <text x="24" y="1814" font-size="14.5" font-weight="600" fill="#92580A">G01–G93 是设计裁决；K01–K63 / S1–S12 已验子集见批次 §2–3，未覆盖项与真机验收仍为未执行。</text>
 
   <g data-text-role="aux" data-connector="false">
     <line x1="24" y1="1840" x2="58" y2="1840" stroke="#315570" stroke-width="1.8" marker-end="url(#gax-dd-arrow)"/>

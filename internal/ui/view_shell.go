@@ -8,6 +8,19 @@ import (
 	kui "github.com/amuluze/kite/ui"
 )
 
+// TitleBarHeight is the custom hidden-titlebar header height in points.
+const TitleBarHeight = 44.0
+
+// Pane resize bounds; resizeHandleWidth is the draggable divider between panes.
+const (
+	resizeHandleWidth = 8.0
+	sidebarMinWidth   = 200.0
+	sidebarMaxWidth   = 420.0
+	railMinWidth      = 260.0
+	railMaxWidth      = 640.0
+	paneMinMainWidth  = 320.0
+)
+
 func viewportBandForWidth(w float64) int {
 	switch {
 	case w >= 1180:
@@ -21,21 +34,19 @@ func viewportBandForWidth(w float64) int {
 	}
 }
 
-// ApplyViewportOnUI applies DESIGN.md §7.2 responsive rail widths and automatic
+// ApplyViewportOnUI applies .docs/design/desktop.md §7.2 responsive rail widths and automatic
 // sidebar bands without overriding manual user toggles inside the same band.
 func (a *DesktopApp) ApplyViewportOnUI(width, height float64) {
 	a.ViewportWSig.Set(width)
 	if height > 0 {
 		a.ViewportHSig.Set(height)
 	}
+	railBand := 1
 	railW := 300.0
 	if width >= 1180 {
-		railW = 400
+		railBand, railW = 3, 400
 	} else if width >= 960 {
-		railW = 360
-	}
-	if a.RailWidthSig.Peek() != railW {
-		a.RailWidthSig.Set(railW)
+		railBand, railW = 2, 360
 	}
 	newBand := viewportBandForWidth(width)
 	if a.viewportBand == 0 && width >= 960 {
@@ -65,6 +76,66 @@ func (a *DesktopApp) ApplyViewportOnUI(width, height float64) {
 			a.sidebarAutoCollapsed = false
 		}
 	}
+	// Apply the band default only when the width band changes; keep manual drag
+	// widths while resizing inside the same band.
+	if a.railSizeBand == 0 || a.railSizeBand != railBand {
+		a.railSizeBand = railBand
+		if w := a.clampRailWidth(railW); a.RailWidthSig.Peek() != w {
+			a.RailWidthSig.Set(w)
+		}
+	}
+}
+
+// clampSidebarWidth keeps the sidebar within bounds and leaves room for the
+// main card and open terminal rail.
+func (a *DesktopApp) clampSidebarWidth(w float64) float64 {
+	vw := a.ViewportWSig.Peek()
+	maxW := sidebarMaxWidth
+	if vw > 0 {
+		reserve := 8.0 + resizeHandleWidth + paneMinMainWidth
+		if a.RailOpenSig.Peek() {
+			reserve += a.RailWidthSig.Peek() + resizeHandleWidth
+		}
+		if m := vw - reserve; m < maxW {
+			maxW = m
+		}
+	}
+	if maxW < sidebarMinWidth {
+		maxW = sidebarMinWidth
+	}
+	if w < sidebarMinWidth {
+		w = sidebarMinWidth
+	}
+	if w > maxW {
+		w = maxW
+	}
+	return w
+}
+
+// clampRailWidth keeps the terminal rail within bounds and leaves room for the
+// main card and sidebar.
+func (a *DesktopApp) clampRailWidth(w float64) float64 {
+	vw := a.ViewportWSig.Peek()
+	maxW := railMaxWidth
+	if vw > 0 {
+		reserve := 8.0 + resizeHandleWidth + paneMinMainWidth
+		if a.SidebarOpenSig.Peek() {
+			reserve += a.SidebarWidthSig.Peek() + resizeHandleWidth
+		}
+		if m := vw - reserve; m < maxW {
+			maxW = m
+		}
+	}
+	if maxW < railMinWidth {
+		maxW = railMinWidth
+	}
+	if w < railMinWidth {
+		w = railMinWidth
+	}
+	if w > maxW {
+		w = maxW
+	}
+	return w
 }
 
 func (a *DesktopApp) toggleSidebarOnUI() {
@@ -87,7 +158,7 @@ func (a *DesktopApp) BuildRootView() *kui.Node {
 		base := kui.Column().Fill().Background(func() kui.Color { return a.activePaletteOnUI().BgSidebar })
 		base.Children(func() {
 			a.buildTitleBar()
-			body := kui.Row().FillWidth().Grow(1).Gap(8)
+			body := kui.Row().FillWidth().Grow(1).Gap(0)
 			body.Style(kui.PaddingLTRB(func() float64 {
 				if a.SidebarOpenSig.Get() {
 					return 0
@@ -95,10 +166,14 @@ func (a *DesktopApp) BuildRootView() *kui.Node {
 				return 8
 			}, 4, 8, 8))
 			body.Children(func() {
-				kui.Show(a.SidebarOpenSig, func() { a.buildSidebar() })
+				kui.Show(a.SidebarOpenSig, func() {
+					a.buildSidebar()
+					a.buildPaneResizeHandle("sidebar-resize", a.SidebarWidthSig, a.clampSidebarWidth, 1)
+				})
 				mainCard := kui.Column().Fill().Grow(1).Background(func() kui.Color { return a.activePaletteOnUI().BgMain }).Radius(RadiusSurface)
 				mainCard.Children(func() { a.buildMainCard() })
 				kui.Show(func() bool { return a.RailOpenSig.Get() && a.ActiveIDSig.Get() != "" }, func() {
+					a.buildPaneResizeHandle("rail-resize", a.RailWidthSig, a.clampRailWidth, -1)
 					kui.Each(func() []string {
 						if !a.RailOpenSig.Get() || a.ActiveCtrl() == nil {
 							return nil
@@ -309,7 +384,7 @@ func (a *DesktopApp) iconBtnBox(icon string, size float64, fg func() kui.Color, 
 }
 
 func (a *DesktopApp) buildTitleBar() {
-	bar := kui.Row().Height(44).FillWidth().NoShrink().Background(func() kui.Color { return a.activePaletteOnUI().BgSidebar }).PadXY(16, 0).Gap(10).Align(kui.AlignCenter).WindowDrag()
+	bar := kui.Row().Height(TitleBarHeight).FillWidth().NoShrink().Background(func() kui.Color { return a.activePaletteOnUI().BgSidebar }).PadXY(16, 0).Gap(10).Align(kui.AlignCenter).WindowDrag()
 	bar.Children(func() {
 		// Native traffic lights (TitleBarHidden) occupy x≈10..61pt; keep controls clear.
 		kui.Column().Width(52).Height(1).NoShrink()
@@ -424,28 +499,78 @@ func (a *DesktopApp) buildTabPill(t TabItem) {
 	})
 }
 
+// buildPaneResizeHandle renders a draggable vertical divider that resizes the
+// target signal pane by pointer dx (sign +1 grows with rightward drag, -1 with
+// leftward drag).
+func (a *DesktopApp) buildPaneResizeHandle(key string, widthSig *kui.Signal[float64], clampFn func(float64) float64, sign float64) *kui.Node {
+	hover := kui.NewSignal(false)
+	dragging := kui.NewSignal(false)
+	h := kui.Column().Width(resizeHandleWidth).FillHeight().NoShrink().Key(key).Align(kui.AlignCenter)
+	var startX, startW float64
+	h.OnHover(func(on bool) {
+		hover.Set(on)
+		if !on && (a.eng == nil || a.eng.PointerCapture() != h) {
+			dragging.Set(false)
+		}
+	})
+	h.OnPointerDown(func(pe kui.PointerEvent) bool {
+		startX = pe.X
+		startW = widthSig.Peek()
+		dragging.Set(true)
+		return true
+	})
+	h.OnPointerMove(func(pe kui.PointerEvent) bool {
+		if a.eng == nil || a.eng.PointerCapture() != h {
+			return false
+		}
+		dx := pe.X - startX
+		widthSig.Set(clampFn(startW + sign*dx))
+		return true
+	})
+	h.OnPointerUp(func(pe kui.PointerEvent) bool {
+		dragging.Set(false)
+		return false
+	})
+	h.Children(func() {
+		bar := kui.Column().Width(2).FillHeight().NoShrink().Radius(1).Background(func() kui.Color {
+			p := a.activePaletteOnUI()
+			if dragging.Get() {
+				return p.Accent
+			}
+			if hover.Get() {
+				return p.BorderSubtle
+			}
+			return kui.ColorClear
+		})
+		_ = bar
+	})
+	return h
+}
+
 func (a *DesktopApp) buildSidebar() {
-	sb := kui.Column().Width(264).NoShrink().FillHeight().Background(func() kui.Color { return a.activePaletteOnUI().BgSidebar }).Gap(4)
+	sb := kui.Column().Width(func() float64 { return a.SidebarWidthSig.Get() }).NoShrink().FillHeight().Background(func() kui.Color { return a.activePaletteOnUI().BgSidebar }).Gap(4)
 	sb.Style(kui.PaddingLTRB(12, 0, 12, 12))
 	sb.Children(func() {
-		// BrandRow symbol: 18 accent square + gax 20/700 (brand is the sole 700 use).
-		brand := kui.Row().FillWidth().Gap(8).Align(kui.AlignCenter)
-		brand.Style(kui.PaddingLTRB(4, 8, 4, 4))
-		brand.Children(func() {
-			kui.Column().Width(18).Height(18).NoShrink().Background(func() kui.Color { return a.activePaletteOnUI().Accent }).Radius(RadiusControl)
-			bt := kui.Text("gax").FontSize(a.fs(Font2XL)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
-			weight(bt, kui.WeightBold)
+		// Top navigation: new task / workspace docs.
+		nav := kui.Column().FillWidth().Gap(2)
+		nav.Style(kui.PaddingLTRB(0, 8, 0, 4))
+		nav.Children(func() {
+			a.buildSidebarNavRow("circle-plus", "新任务", "⌘⇧N", "sb-new-task", func() bool { return false }, func() {
+				a.NewSession("")
+			})
+			a.buildSidebarNavRow("file-text", "文档", "", "sb-docs", func() bool { return a.DocsOpenSig.Get() }, func() {
+				a.OpenDocs()
+			})
 		})
 
 		// WorkspaceLabel symbol.
-		gl := kui.Row().FillWidth().Height(32).Align(kui.AlignCenter).Gap(8).PadXY(10, 2)
+		gl := kui.Row().FillWidth().Height(30).Align(kui.AlignCenter).Gap(8).PadXY(10, 2)
 		gl.Children(func() {
-			gt := kui.Text("工作区").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+			gt := kui.Text("工作区").FontSize(a.fs(FontSM)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
 			semibold(gt)
 			kui.Spacer()
 			a.iconBtn("square-plus", 15, func() kui.Color { return a.activePaletteOnUI().TextSecondary }, "btn-add-workspace", func() {
-				a.AddWDPathSig.Set("")
-				a.AddWDSig.Set(true)
+				a.openAddWorkspaceDialog()
 			}).Tooltip("添加工作区")
 		})
 
@@ -453,21 +578,124 @@ func (a *DesktopApp) buildSidebar() {
 		list.Children(func() {
 			inner := kui.Column().FillWidth().Gap(6)
 			inner.Children(func() {
-				kui.Each(a.WorkspacesSig, func(w WorkspaceEntry) string { return w.Path }, func(w WorkspaceEntry) {
-					a.buildWorkspaceGroup(w)
+				// Key rows by path only so toggling collapsed/renaming fields in
+				// WorkspacesSig does not rebuild the group (which would reset
+				// in-place list state like "显示更早会话" and remount rows).
+				kui.Each(func() []string {
+					ws := a.WorkspacesSig.Get()
+					paths := make([]string, 0, len(ws))
+					for _, w := range ws {
+						paths = append(paths, w.Path)
+					}
+					return paths
+				}, func(p string) string { return p }, func(p string) {
+					for _, w := range a.WorkspacesSig.Peek() {
+						if w.Path == p {
+							a.buildWorkspaceGroup(w)
+							return
+						}
+					}
 				})
 			})
 		})
 	})
 }
 
+// buildSidebarNavRow renders one top navigation entry (icon + label + optional shortcut).
+func (a *DesktopApp) buildSidebarNavRow(icon, label, shortcut, key string, selected func() bool, onClick func()) {
+	hover := kui.NewSignal(false)
+	row := kui.Row().FillWidth().Height(30).Radius(RadiusItem).Gap(8).Align(kui.AlignCenter).PadXY(8, 0)
+	row.Key(key).Focusable(true)
+	row.OnHover(func(h bool) { hover.Set(h) })
+	row.OnClick(onClick)
+	row.OnKey(func(ev kui.KeyEvent) bool {
+		if ev.Repeat {
+			return false
+		}
+		if ev.Key == "Enter" || (ev.Key == "" && ev.Text == " ") {
+			onClick()
+			return true
+		}
+		return false
+	})
+	row.Background(func() kui.Color {
+		p := a.activePaletteOnUI()
+		if selected() {
+			return p.BgCard
+		}
+		if hover.Get() {
+			return p.BgHover
+		}
+		return kui.ColorClear
+	})
+	row.Children(func() {
+		lucideIcon(icon, 15, func() kui.Color {
+			if selected() {
+				return a.activePaletteOnUI().TextSecondary
+			}
+			return a.activePaletteOnUI().TextTertiary
+		})
+		kui.Show(selected, func() {
+			t := kui.Text(label).FontSize(a.fs(FontMD)).Grow(1).Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
+			medium(t)
+		}, func() {
+			t := kui.Text(label).FontSize(a.fs(FontMD)).Grow(1).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+			regular(t)
+		})
+		if shortcut != "" {
+			st := kui.Text(shortcut).FontSize(a.fs(FontXS)).NoShrink().Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+			_ = st
+		}
+	})
+}
+
 func (a *DesktopApp) buildWorkspaceGroup(w WorkspaceEntry) {
 	grp := kui.Column().FillWidth().Gap(2)
 	showAll := kui.NewSignal(false)
+	whover := kui.NewSignal(false)
+	isActive := func() bool { return a.activeWorkspacePath() == w.Path }
 	grp.Children(func() {
-		wr := kui.Row().FillWidth().Background(func() kui.Color { return a.activePaletteOnUI().BgCard }).Radius(RadiusItem).PadXY(8, 2).Gap(8).Align(kui.AlignCenter)
+		wr := kui.Row().FillWidth().MinHeight(32).Radius(RadiusItem).PadXY(8, 2).Gap(8).Align(kui.AlignCenter)
+		wr.Background(func() kui.Color {
+			p := a.activePaletteOnUI()
+			if isActive() {
+				return p.AccentSoft
+			}
+			if whover.Get() {
+				return p.BgHover
+			}
+			return kui.ColorClear
+		})
+		wr.OnHover(func(h bool) { whover.Set(h) })
+		wr.Focusable(true).Key("ws-row-" + w.Path)
+		wr.OnClick(func() { a.ToggleWorkspaceCollapsed(w.Path) })
+		wr.OnKey(func(ev kui.KeyEvent) bool {
+			if ev.Repeat {
+				return false
+			}
+			if ev.Key == "Enter" || (ev.Key == "" && ev.Text == " ") {
+				a.ToggleWorkspaceCollapsed(w.Path)
+				return true
+			}
+			return false
+		})
 		wr.Children(func() {
-			lucideIcon("folder", 15, func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+			// Collapsed shows chevron-down + closed folder; expanded shows chevron-up + open folder.
+			// Active workspace uses an accent folder icon on an accent-soft row.
+			chevronColor := func() kui.Color { return a.activePaletteOnUI().TextTertiary }
+			folderColor := func() kui.Color {
+				if isActive() {
+					return a.activePaletteOnUI().Accent
+				}
+				return a.activePaletteOnUI().TextSecondary
+			}
+			kui.Show(func() bool { return a.workspaceCollapsed(w.Path) }, func() {
+				lucideIcon("chevron-down", 12, chevronColor)
+				lucideIcon("folder", 15, folderColor)
+			}, func() {
+				lucideIcon("chevron-up", 12, chevronColor)
+				lucideIcon("folder-open", 15, folderColor)
+			})
 			nm := kui.Text(w.Name).FontSize(a.fs(FontMD)).MaxLines(1, true).Ellipsis("…").Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
 			medium(nm)
 			// Missing-directory indicator when active session for this CWD is read-only.
@@ -478,7 +706,7 @@ func (a *DesktopApp) buildWorkspaceGroup(w WorkspaceEntry) {
 			})
 			kui.Show(func() bool { return !a.isWorkspaceUnavailable(w.Path) }, func() {
 				kui.Show(func() bool { return a.branchForCWD(w.Path) != "" }, func() {
-					bp := kui.Row().PadXY(8, 2).Radius(RadiusPill).Background(func() kui.Color { return a.activePaletteOnUI().BgSidebar }).NoShrink()
+					bp := kui.Row().PadXY(8, 2).Radius(RadiusPill).Background(func() kui.Color { return a.activePaletteOnUI().BgCard }).NoShrink()
 					bp.Children(func() {
 						bpt := kui.Text(func() string { return a.branchForCWD(w.Path) }).FontSize(a.fs(FontXS)).Monospace()
 						medium(bpt)
@@ -487,70 +715,76 @@ func (a *DesktopApp) buildWorkspaceGroup(w WorkspaceEntry) {
 				})
 			})
 			kui.Spacer()
-			a.iconBtn("message-square-plus", 13, func() kui.Color { return a.activePaletteOnUI().TextTertiary }, "ws-new-"+w.Path, func() {
-				a.NewSession(w.Path)
-			}).Tooltip("新会话 ⌘⇧N")
-			a.iconBtn("trash", 13, func() kui.Color { return a.activePaletteOnUI().TextTertiary }, "ws-remove-"+w.Path, func() {
-				a.RequestRemoveWorkspace(w.Path)
-			}).Tooltip("移除工作区")
+			// Row actions appear only while the workspace row is hovered.
+			kui.Show(whover.Get, func() {
+				a.iconBtn("message-square-plus", 13, func() kui.Color { return a.activePaletteOnUI().TextTertiary }, "ws-new-"+w.Path, func() {
+					a.NewSession(w.Path)
+				}).Tooltip("新会话 ⌘⇧N")
+				a.iconBtn("trash", 13, func() kui.Color { return a.activePaletteOnUI().TextTertiary }, "ws-remove-"+w.Path, func() {
+					a.RequestRemoveWorkspace(w.Path)
+				}).Tooltip("移除工作区")
+			})
 		})
 		wr.Tooltip(w.Path)
 
 		// Indented session list (left 20, top 4, gap 2 per §5.2 / fr-sb-list).
-		slist := kui.Column().FillWidth().Gap(2)
-		slist.Style(kui.PaddingLTRB(20, 4, 0, 0))
-		slist.Children(func() {
-			// Empty session list copy inside list flow (pg-first-run fr-empty).
-			kui.Show(func() bool { return a.totalNonArchivedCount() == 0 && w.Path == a.firstWorkspacePath() }, func() {
-				box := kui.Column().FillWidth().Gap(6)
-				box.Style(kui.PaddingLTRB(10, 10, 10, 0))
-				box.Children(func() {
-					col := kui.Column().FillWidth().Gap(2)
-					col.Children(func() {
-						et := kui.Text("还没有会话").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
-						medium(et)
-						ed := kui.Text("发送第一条任务后会出现在这里。").FontSize(a.fs(FontXS)).Width(200).LineHeight(15).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
-						_ = ed
+		// Hidden entirely while the workspace is collapsed.
+		kui.Show(func() bool { return !a.workspaceCollapsed(w.Path) }, func() {
+			slist := kui.Column().FillWidth().Gap(2)
+			slist.Style(kui.PaddingLTRB(20, 4, 0, 0))
+			slist.Children(func() {
+				// Empty session list copy inside list flow (pg-first-run fr-empty).
+				kui.Show(func() bool { return a.totalNonArchivedCount() == 0 && w.Path == a.firstWorkspacePath() }, func() {
+					box := kui.Column().FillWidth().Gap(6)
+					box.Style(kui.PaddingLTRB(10, 10, 10, 0))
+					box.Children(func() {
+						col := kui.Column().FillWidth().Gap(2)
+						col.Children(func() {
+							et := kui.Text("还没有会话").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+							medium(et)
+							ed := kui.Text("发送第一条任务后会出现在这里。").FontSize(a.fs(FontXS)).Width(200).LineHeight(15).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+							_ = ed
+						})
+					})
+				})
+
+				// New-chat placeholder row on current workspace when no tab selected (pg-new n-sb-newchat).
+				kui.Show(func() bool {
+					return a.ActiveIDSig.Get() == "" && w.Path == a.firstWorkspacePath() && a.totalNonArchivedCount() > 0
+				}, func() {
+					nr := kui.Row().FillWidth().Background(func() kui.Color { return a.activePaletteOnUI().BgCard }).Radius(RadiusItem).Gap(8).Align(kui.AlignCenter)
+					nr.Style(kui.PaddingLTRB(12, 7, 8, 7))
+					nr.Children(func() {
+						nt := kui.Text("新会话").FontSize(a.fs(FontMD)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
+						medium(nt)
+						kui.Spacer()
+						kt := kui.Text("⌘⇧N").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+						_ = kt
+					})
+				})
+
+				visible := func() []sdk.SessionSummary {
+					list := a.sessionsForWorkspace(w.Path)
+					if !showAll.Get() && len(list) > 5 {
+						return list[:5]
+					}
+					return list
+				}
+				kui.Each(visible, func(s sdk.SessionSummary) string { return string(s.ID) }, func(s sdk.SessionSummary) {
+					a.buildSessionRow(s)
+				})
+				kui.Show(func() bool { return !showAll.Get() && len(a.sessionsForWorkspace(w.Path)) > 5 }, func() {
+					more := kui.Row().FillWidth().Radius(RadiusItem).PadXY(12, 7)
+					more.OnClick(func() { showAll.Set(true) }).Focusable(true).Key("ws-more-" + w.Path)
+					more.Children(func() {
+						mt := kui.Text(func() string {
+							return "显示更早会话（" + itoa(len(a.sessionsForWorkspace(w.Path))-5) + "）"
+						}).FontSize(a.fs(FontSM)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+						_ = mt
 					})
 				})
 			})
-
-			// New-chat placeholder row on current workspace when no tab selected (pg-new n-sb-newchat).
-			kui.Show(func() bool {
-				return a.ActiveIDSig.Get() == "" && w.Path == a.firstWorkspacePath() && a.totalNonArchivedCount() > 0
-			}, func() {
-				nr := kui.Row().FillWidth().Background(func() kui.Color { return a.activePaletteOnUI().BgCard }).Radius(RadiusItem).Gap(8).Align(kui.AlignCenter)
-				nr.Style(kui.PaddingLTRB(12, 7, 8, 7))
-				nr.Children(func() {
-					nt := kui.Text("新会话").FontSize(a.fs(FontMD)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
-					medium(nt)
-					kui.Spacer()
-					kt := kui.Text("⌘⇧N").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
-					_ = kt
-				})
-			})
-
-			visible := func() []sdk.SessionSummary {
-				list := a.sessionsForWorkspace(w.Path)
-				if !showAll.Get() && len(list) > 5 {
-					return list[:5]
-				}
-				return list
-			}
-			kui.Each(visible, func(s sdk.SessionSummary) string { return string(s.ID) }, func(s sdk.SessionSummary) {
-				a.buildSessionRow(s)
-			})
-			kui.Show(func() bool { return !showAll.Get() && len(a.sessionsForWorkspace(w.Path)) > 5 }, func() {
-				more := kui.Row().FillWidth().Radius(RadiusItem).PadXY(12, 7)
-				more.OnClick(func() { showAll.Set(true) }).Focusable(true).Key("ws-more-" + w.Path)
-				more.Children(func() {
-					mt := kui.Text(func() string {
-						return "显示更早会话（" + itoa(len(a.sessionsForWorkspace(w.Path))-5) + "）"
-					}).FontSize(a.fs(FontSM)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
-					_ = mt
-				})
-			})
-		})
+		}, func() {})
 	})
 }
 
@@ -574,6 +808,24 @@ func (a *DesktopApp) firstWorkspacePath() string {
 		return ""
 	}
 	return ws[0].Path
+}
+
+// activeWorkspacePath returns the workspace containing the active session, or
+// the first workspace when no session is active (new-chat page targets it).
+func (a *DesktopApp) activeWorkspacePath() string {
+	if id := a.ActiveIDSig.Get(); id != "" {
+		if ctrl, ok := a.sessions[id]; ok {
+			if cwd := ctrl.SnapSig.Get().CWD; cwd != "" {
+				return cwd
+			}
+		}
+		for _, s := range a.SummariesSig.Get() {
+			if string(s.ID) == id {
+				return s.CWD
+			}
+		}
+	}
+	return a.firstWorkspacePath()
 }
 
 func (a *DesktopApp) sessionsForWorkspace(wPath string) []sdk.SessionSummary {
@@ -619,21 +871,28 @@ func (a *DesktopApp) sidebarChipForSession(s sdk.SessionSummary) (string, string
 func (a *DesktopApp) buildSessionRow(s sdk.SessionSummary) {
 	sid := string(s.ID)
 	sel := func() bool { return a.ActiveIDSig.Get() == sid }
+	hover := kui.NewSignal(false)
+	showActions := func() bool { return hover.Get() || sel() }
 	row := kui.Row().FillWidth().Radius(RadiusItem).Gap(6).Align(kui.AlignCenter)
+	row.Key("session-row-" + sid)
+	row.OnHover(func(h bool) { hover.Set(h) })
 	row.Background(func() kui.Color {
 		if sel() {
 			return a.activePaletteOnUI().BgCard
 		}
+		if hover.Get() {
+			return a.activePaletteOnUI().BgHover
+		}
 		return kui.ColorClear
 	})
 	padY := func() float64 {
-		if sel() {
+		if showActions() {
 			return 2
 		}
 		return 7
 	}
 	row.Style(kui.PaddingLTRB(12, padY, 8, padY))
-	// Selected rows with archive button use tighter vertical padding per §5.2.
+	// Hover/selected rows show action icons with tighter vertical padding per §5.2.
 	row.OnClick(func() {
 		if _, open := a.sessions[sid]; open {
 			a.activateTabOnUI(sid)
@@ -664,49 +923,107 @@ func (a *DesktopApp) buildSessionRow(s sdk.SessionSummary) {
 		kui.Show(func() bool { lbl, _ := a.sidebarChipForSession(s); return lbl != "" }, func() {
 			a.chip(func() string { lbl, _ := a.sidebarChipForSession(s); return lbl }, func() string { _, tone := a.sidebarChipForSession(s); return tone })
 		})
-		kui.Show(sel, func() {
-			a.iconBtn("archive", 13, func() kui.Color { return a.activePaletteOnUI().TextTertiary }, "archive-"+sid, func() {
+		kui.Show(showActions, func() {
+			a.iconBtn("archive", 13, func() kui.Color { return a.activePaletteOnUI().TextSecondary }, "archive-"+sid, func() {
 				a.ArchiveSession(s.ID, true)
 			}).Tooltip("归档会话")
+			a.iconBtn("trash", 13, func() kui.Color { return a.activePaletteOnUI().TextSecondary }, "delete-session-"+sid, func() {
+				a.DeleteConfirmIDSig.Set(sid)
+				a.DeleteConfirmTitleSig.Set(title)
+			}).Tooltip("删除会话")
 		})
 	})
 }
 
 func (a *DesktopApp) buildMainCard() {
-	// Global app notices/errors that previously wrote to unread signals are surfaced here.
-	kui.Show(func() bool {
-		return a.AppNoticeSig.Get() != "" && a.AppNoticeSig.Get() != "正在载入会话…" && a.AppNoticeSig.Get() != "正在新建会话…"
-	}, func() {
-		r := kui.Row().MarginXY(12, 4).PadXY(10, 6).Radius(RadiusItem).Background(func() kui.Color { return a.activePaletteOnUI().BgInput }).Align(kui.AlignCenter)
-		r.Children(func() {
-			t := kui.Text(func() string { return a.AppNoticeSig.Get() }).FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
-			_ = t
-		})
-	})
-	kui.Show(func() bool { return a.AppErrSig.Get() != "" }, func() {
-		r := kui.Row().MarginXY(12, 4).PadXY(10, 6).Radius(RadiusItem).Background(func() kui.Color { return a.activePaletteOnUI().BgCard }).Align(kui.AlignCenter)
-		r.Children(func() {
-			t := kui.Text(func() string { return a.AppErrSig.Get() }).FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().DiffRed })
-			_ = t
-		})
-	})
+	root := kui.Stack().Fill()
+	root.Children(func() {
+		base := kui.Column().Fill()
+		base.Children(func() {
+			// Global app notices/errors that previously wrote to unread signals are surfaced here.
+			kui.Show(func() bool {
+				return a.AppNoticeSig.Get() != "" && a.AppNoticeSig.Get() != "正在载入会话…" && a.AppNoticeSig.Get() != "正在新建会话…"
+			}, func() {
+				r := kui.Row().MarginXY(12, 4).PadXY(10, 6).Radius(RadiusItem).Background(func() kui.Color { return a.activePaletteOnUI().BgInput }).Align(kui.AlignCenter)
+				r.Children(func() {
+					t := kui.Text(func() string { return a.AppNoticeSig.Get() }).FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+					_ = t
+				})
+			})
+			kui.Show(func() bool { return a.AppErrSig.Get() != "" }, func() {
+				r := kui.Row().MarginXY(12, 4).PadXY(10, 6).Radius(RadiusItem).Background(func() kui.Color { return a.activePaletteOnUI().BgCard }).Align(kui.AlignCenter)
+				r.Children(func() {
+					t := kui.Text(func() string { return a.AppErrSig.Get() }).FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().DiffRed })
+					_ = t
+				})
+			})
 
-	kui.Show(func() bool { return a.ActiveIDSig.Get() == "" }, func() {
-		kui.Show(func() bool { return a.WorkspacesLoadedSig.Get() && len(a.WorkspacesSig.Get()) == 0 },
-			a.buildNoWorkspaceState, a.buildNewChatState)
+			kui.Show(func() bool { return a.ActiveIDSig.Get() == "" }, func() {
+				kui.Show(func() bool { return a.WorkspacesLoadedSig.Get() && len(a.WorkspacesSig.Get()) == 0 },
+					a.buildNoWorkspaceState, a.buildNewChatState)
+			})
+			kui.Each(func() []string {
+				id := a.ActiveIDSig.Get()
+				if id == "" {
+					return nil
+				}
+				return []string{id}
+			}, func(id string) string { return id }, func(id string) {
+				ctrl := a.sessions[id]
+				if ctrl == nil {
+					return
+				}
+				buildSessionView(a, ctrl)
+			})
+		})
+		// Docs page overlays the main card while keeping the chat view mounted.
+		kui.Show(func() bool { return a.DocsOpenSig.Get() }, a.buildDocsView)
 	})
-	kui.Each(func() []string {
-		id := a.ActiveIDSig.Get()
-		if id == "" {
-			return nil
-		}
-		return []string{id}
-	}, func(id string) string { return id }, func(id string) {
-		ctrl := a.sessions[id]
-		if ctrl == nil {
-			return
-		}
-		buildSessionView(a, ctrl)
+}
+
+// buildDocsView renders the workspace documentation page (README.md / docs).
+func (a *DesktopApp) buildDocsView() {
+	layer := kui.Column().Fill().Key("docs-page").Background(func() kui.Color { return a.activePaletteOnUI().BgMain })
+	layer.Children(func() {
+		wrap := kui.Column().Fill().Align(kui.AlignCenter)
+		wrap.Style(kui.PaddingLTRB(24, 16, 24, 24))
+		wrap.Children(func() {
+			col := kui.Column().Width(func() float64 { return a.newChatInputWidth() }).FillHeight().Gap(12)
+			col.Children(func() {
+				hdr := kui.Row().FillWidth().Height(30).Align(kui.AlignCenter).Gap(8)
+				hdr.Children(func() {
+					lucideIcon("file-text", 15, func() kui.Color { return a.activePaletteOnUI().Accent })
+					title := kui.Text("文档").FontSize(a.fs(FontLG)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
+					semibold(title)
+					kui.Spacer()
+					kui.Show(func() bool { return a.DocsPathSig.Get() != "" }, func() {
+						p := kui.Text(func() string { return a.DocsPathSig.Get() }).FontSize(a.fs(FontXS)).Monospace().MaxLines(1, true).Ellipsis("…").
+							Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+						_ = p
+					}, func() {})
+					a.iconBtn("x", 16, func() kui.Color { return a.activePaletteOnUI().TextSecondary }, "btn-close-docs", func() { a.CloseDocs() }).Tooltip("关闭文档")
+				})
+				kui.Show(func() bool { return a.DocsErrSig.Get() != "" }, func() {
+					box := kui.Column().FillWidth().PadXY(12, 10).Radius(RadiusItem).Background(func() kui.Color { return a.activePaletteOnUI().BgCard })
+					box.Children(func() {
+						kui.Wrap(func() string { return a.DocsErrSig.Get() }).FontSize(a.fs(FontSM)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+					})
+				}, func() {
+					kui.Show(func() bool { return a.DocsLoadedSig.Get() }, func() {
+						sc := kui.Scroll().FillWidth().Grow(1)
+						sc.Children(func() {
+							body := kui.Column().FillWidth().Gap(10)
+							body.Children(func() {
+								a.markdownNode(a.DocsContentSig.Get())
+							})
+						})
+					}, func() {
+						t := kui.Text("正在读取文档…").FontSize(a.fs(FontSM)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+						_ = t
+					})
+				})
+			})
+		})
 	})
 }
 
@@ -724,8 +1041,7 @@ func (a *DesktopApp) buildNoWorkspaceState() {
 				regular(h)
 			})
 			add := a.priBtn(func() string { return "添加工作区" }, "btn-no-workspace-add", func() {
-				a.AddWDPathSig.Set("")
-				a.AddWDSig.Set(true)
+				a.openAddWorkspaceDialog()
 			})
 			_ = add
 		})
@@ -736,7 +1052,7 @@ func (a *DesktopApp) newChatInputWidth() float64 {
 	vw := a.ViewportWSig.Get()
 	sb := 0.0
 	if a.SidebarOpenSig.Get() {
-		sb = 264 + 8
+		sb = a.SidebarWidthSig.Get() + resizeHandleWidth
 	}
 	bodyLeft := 8.0
 	if a.SidebarOpenSig.Get() {

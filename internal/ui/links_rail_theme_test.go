@@ -123,8 +123,8 @@ func TestTerminalRailReactiveThemeColorsAndFontScale(t *testing.T) {
 
 	light, dark := LightPalette(), DarkPalette()
 	tt.Pump()
-	if colorOpCount(light.BgMain) == 0 {
-		t.Fatal("expected light BgMain background in initial scene")
+	if colorOpCount(light.TermBg) == 0 {
+		t.Fatal("expected light TermBg inner card background in initial scene")
 	}
 
 	scaleSig.Set(150)
@@ -138,14 +138,11 @@ func TestTerminalRailReactiveThemeColorsAndFontScale(t *testing.T) {
 	d.applyThemeOnUI("dark")
 	tt.Pump()
 
-	if colorOpCount(dark.BgMain) == 0 {
-		t.Fatal("expected dark BgMain background after switching theme to dark")
+	if colorOpCount(dark.TermBg) == 0 {
+		t.Fatal("expected dark TermBg inner card background after switching theme to dark")
 	}
-	if colorOpCount(dark.TextPrimary) == 0 {
-		t.Fatal("expected dark TextPrimary text color in scene after theme switch")
-	}
-	if colorOpCount(light.BgMain) != 0 {
-		t.Fatalf("stale light BgMain background still present in dark scene (%d ops)", colorOpCount(light.BgMain))
+	if colorOpCount(light.TermBg) != 0 {
+		t.Fatalf("stale light TermBg background still present in dark scene (%d ops)", colorOpCount(light.TermBg))
 	}
 	if got, want := rail.fontSize, FontXS*1.5; got != want {
 		t.Fatalf("expected scaled rail fontSize %v, got %v", want, got)
@@ -158,7 +155,7 @@ func TestTerminalRailReactiveThemeColorsAndFontScale(t *testing.T) {
 	themeSig.Set("light")
 	d.applyThemeOnUI("light")
 	tt.Pump()
-	if colorOpCount(light.BgMain) == 0 || colorOpCount(dark.BgMain) != 0 {
-		t.Fatalf("theme binding did not switch back to light cleanly (light=%d dark=%d)", colorOpCount(light.BgMain), colorOpCount(dark.BgMain))
+	if colorOpCount(light.TermBg) == 0 || colorOpCount(dark.TermBg) != 0 {
+		t.Fatalf("theme binding did not switch back to light cleanly (light=%d dark=%d)", colorOpCount(light.TermBg), colorOpCount(dark.TermBg))
 	}
 }

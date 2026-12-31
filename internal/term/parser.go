@@ -6,813 +6,651 @@ import (
 	"unicode/utf8"
 )
 
+// Modes are the terminal modes an application can switch. The owner reads
+// them to decide how to encode keys and how to present the screen.
+type Modes struct {
+	AppCursorKeys   bool // DECCKM: arrows send SS3 instead of CSI
+	AppKeypad       bool // DECKPAM
+	BracketedPaste  bool // 2004
+	FocusReporting  bool // 1004
+	AlternateScroll bool // 1007
+	ReverseVideo    bool // DECSCNM
+	CursorVisible   bool // DECTCEM
+	AltScreen       bool
+	Origin          bool // DECOM
+	Autowrap        bool // DECAWM
+	Insert          bool // IRM
+	Newline         bool // LNM
+	Sync            bool // DECSET 2026 synchronized update
+	Win32Input      bool // DECSET 9001
+}
+
 type parseState uint8
 
 const (
 	stGround parseState = iota
 	stEscape
-	stEscapeInter // ESC followed by intermediate bytes (charset designation, #)
-	stCSIEntry
-	stCSIParam
-	stCSIInter
-	stCSIIgnore
+	stEscOne
+	stCSI
 	stOSC
-	stDCS
-	stAPC
-	stString // SOS and PM: skipped up to the string terminator
+	stOSCEsc
+	stIgnore
+	stIgnoreEsc
 )
 
-const maxParams = 32
-
-// parser is the escape-sequence state machine. It is a Paul Williams style
-// VT500 parser with UTF-8 decoding in the ground state; any sequence may be
-// split across Write calls at any byte.
-type parser struct {
-	state parseState
-
-	utf8r   rune // code point being assembled
-	utf8n   int  // continuation bytes still expected
-	utf8min rune // smallest value a sequence of this length may encode
-
-	params   [maxParams]int32 // -1 when the parameter was left empty
-	colon    [maxParams]bool  // parameter was introduced by ':' (subparameter)
-	np       int
-	cur      int32
-	hasCur   bool
-	curColon bool
-	priv     byte    // '<', '=', '>' or '?' leading the parameters
-	inter    [2]byte // intermediate bytes
-	ninter   int
-	escInter byte
-
-	osc         []byte
-	oscOverflow bool
-	itermFile   []byte // unfinished OSC 1337 multipart image
-	dcs         []byte
-	dcsOverflow bool
-	apc         []byte
-	apcOverflow bool
-	// stringLead is a 0xC2 read inside a control string that may begin a string
-	// terminator written as the UTF-8 encoding of U+009C. It joins the payload
-	// only once the byte after it shows it is not one.
-	stringLead byte
-
-	scratch []byte // buffer answers are formatted in
+func (t *Terminal) consume(b byte) {
+	if b == 0x18 || b == 0x1a { // CAN / SUB abort any sequence
+		t.pstate = stGround
+		t.csiBuf = t.csiBuf[:0]
+		t.oscBuf = t.oscBuf[:0]
+		t.u8n = 0
+		return
+	}
+	switch t.pstate {
+	case stGround:
+		t.groundByte(b)
+	case stEscape:
+		t.escapeByte(b)
+	case stEscOne:
+		if t.escByte == '#' && b == '8' {
+			t.decaln()
+		}
+		t.pstate = stGround
+	case stCSI:
+		t.csiByte(b)
+	case stOSC:
+		switch b {
+		case '\a':
+			t.handleOSC(t.oscBuf)
+			t.pstate = stGround
+		case 0x1b:
+			t.pstate = stOSCEsc
+		default:
+			if len(t.oscBuf) < 4096 {
+				t.oscBuf = append(t.oscBuf, b)
+			}
+		}
+	case stOSCEsc:
+		if b == '\\' {
+			t.handleOSC(t.oscBuf)
+			t.pstate = stGround
+		} else {
+			t.pstate = stGround
+			t.consume(b)
+		}
+	case stIgnore:
+		if b == 0x1b {
+			t.pstate = stIgnoreEsc
+		}
+	case stIgnoreEsc:
+		if b == '\\' {
+			t.pstate = stGround
+		} else {
+			t.pstate = stIgnore
+		}
+	}
 }
 
-// Write feeds output from the host into the terminal. It always consumes all
-// of p.
-func (t *Terminal) Write(p []byte) (int, error) {
-	if len(p) == 0 {
-		return 0, nil
-	}
-	// Everything written from this buffer arrived together, so it shares one
-	// stamped time; see clockNow.
-	t.clockValid = false
-	redrawTail := t.promptRedrawTail
-	t.promptRedrawTail = false
-	t.promptRedrawn, t.promptRedrawWrite, t.promptRedrawPrinted = false, false, false
-	t.promptRedrawReady, t.promptRedrawCommand = false, false
-	t.promptRedrawTracking = t.promptRedraw || redrawTail
-	for i := 0; i < len(p); {
-		if t.state == stGround && t.utf8n == 0 && t.charsets[t.gl] == charsetASCII {
-			// The run check stays ahead of the scan: behind it, the scan's
-			// hot path cost 7% more on a redraw of short runs.
-			if p[i] >= 0x80 {
-				if n := t.textRun(p[i:]); n > 0 {
-					i += n
-					continue
-				}
-			}
-			j := i
-			for j < len(p) && p[j] >= 0x20 && p[j] < 0x7F {
-				j++
-			}
-			if j > i {
-				t.printASCII(p[i:j])
-				i = j
-				continue
-			}
+func (t *Terminal) groundByte(b byte) {
+	switch b {
+	case 0x1b:
+		t.pstate = stEscape
+		t.escByte = 0
+		t.csiBuf = t.csiBuf[:0]
+		t.csiPref = 0
+		t.u8n = 0
+	case '\a':
+		if t.bell != nil {
+			t.bell()
 		}
-		if t.inString() {
-			if run := t.stringRun(p[i:]); run > 0 {
-				i += run
-				continue
-			}
+	case '\b':
+		t.cursor.pending = false
+		if t.cursor.x > 0 {
+			t.cursor.x--
 		}
-		t.feed(p[i])
-		i++
+	case '\t':
+		t.tab()
+	case '\n', '\v', '\f':
+		t.lineFeed()
+		if t.modes.Newline {
+			t.cursor.x = 0
+		}
+	case '\r':
+		t.cursor.x = 0
+		t.cursor.pending = false
+	case 0x0e, 0x0f: // SO / SI charset shifts: ignored
+	case 0x7f:
+		// DEL is ignored.
+	default:
+		if b < 0x20 {
+			return
+		}
+		if b < 0x80 {
+			t.putRune(rune(b))
+			return
+		}
+		t.feedUTF8(b)
 	}
-	t.finishPromptRedraw(redrawTail)
-	// Track the rows of a multiline edit buffer, including one the line editor
-	// repainted after recalling a history entry.
-	t.noteEditedRow()
+}
+
+func (t *Terminal) feedUTF8(b byte) {
+	if t.u8n == 0 {
+		if b >= 0xc2 && b <= 0xf4 {
+			t.u8Buf[0] = b
+			t.u8n = 1
+		}
+		return
+	}
+	if b < 0x80 || b > 0xbf {
+		t.u8n = 0
+		t.groundByte(b)
+		return
+	}
+	t.u8Buf[t.u8n] = b
+	t.u8n++
+	if t.u8n >= 2 && utf8.FullRune(t.u8Buf[:t.u8n]) {
+		r, _ := utf8.DecodeRune(t.u8Buf[:t.u8n])
+		t.u8n = 0
+		if r != utf8.RuneError {
+			t.putRune(r)
+		}
+	} else if t.u8n == len(t.u8Buf) {
+		t.u8n = 0
+	}
+}
+
+func (t *Terminal) escapeByte(b byte) {
+	switch b {
+	case '[':
+		t.pstate = stCSI
+		t.csiBuf = t.csiBuf[:0]
+		t.csiPref = 0
+	case ']':
+		t.pstate = stOSC
+		t.oscBuf = t.oscBuf[:0]
+	case 'P', 'X', '^', '_':
+		t.pstate = stIgnore
+	case '(', ')', '*', '+', '#', '%':
+		t.escByte = b
+		t.pstate = stEscOne
+	case '7':
+		t.saveCursor()
+		t.pstate = stGround
+	case '8':
+		t.restoreCursor()
+		t.pstate = stGround
+	case 'D':
+		t.lineFeed()
+		t.pstate = stGround
+	case 'E':
+		t.cursor.x = 0
+		t.lineFeed()
+		t.pstate = stGround
+	case 'M':
+		t.reverseIndex()
+		t.pstate = stGround
+	case 'c':
+		t.Reset()
+	case '=':
+		t.modes.AppKeypad = true
+		t.pstate = stGround
+	case '>':
+		t.modes.AppKeypad = false
+		t.pstate = stGround
+	case 'H':
+		if t.cursor.x >= 0 && t.cursor.x < len(t.tabs) {
+			t.tabs[t.cursor.x] = true
+		}
+		t.pstate = stGround
+	case '\\':
+		t.pstate = stGround
+	default:
+		t.pstate = stGround
+	}
+}
+
+func (t *Terminal) csiByte(b byte) {
+	switch {
+	case b >= 0x30 && b <= 0x3f:
+		if len(t.csiBuf) == 0 && (b == '?' || b == '>' || b == '<' || b == '=' || b == '!') {
+			t.csiPref = b
+			return
+		}
+		if len(t.csiBuf) < 256 {
+			t.csiBuf = append(t.csiBuf, b)
+		}
+	case b >= 0x20 && b <= 0x2f:
+		// Intermediate bytes (for example DECSCUSR's space) do not change
+		// the parameter list we act on.
+	case b >= 0x40 && b <= 0x7e:
+		t.dispatchCSI(t.csiPref, t.csiBuf, b)
+		t.pstate = stGround
+		t.csiBuf = t.csiBuf[:0]
+		t.csiPref = 0
+	case b == 0x1b:
+		t.pstate = stEscape
+		t.escByte = 0
+		t.csiBuf = t.csiBuf[:0]
+		t.csiPref = 0
+	default:
+		t.pstate = stGround
+	}
+}
+
+func (t *Terminal) decaln() {
+	for y := range t.screen {
+		row := &t.screen[y]
+		for x := range row.Cells {
+			row.Cells[x] = Cell{R: 'E', FG: t.style.fg, BG: t.style.bg, Attr: t.style.attr &^ (WideHead | WideTail)}
+		}
+		row.Wrapped = false
+		row.Version++
+	}
+	t.cursor.x = 0
+	t.cursor.y = 0
+	t.cursor.pending = false
+	t.scrollTop = 0
+	t.scrollBottom = t.rows - 1
 	t.version++
-	return len(p), nil
 }
 
-// textRun writes the non-ASCII text at the start of p and returns how many
-// bytes it took, or zero when the sequence cannot be completed from p. A run
-// ends at a control character and at the end of p; the rest is the state
-// machine's, so a character split across writes still carries over.
-func (t *Terminal) textRun(p []byte) int {
-	t.runBuf = t.runBuf[:0]
-	n := 0
-	for n < len(p) && len(t.runBuf) < maxTextRun {
-		b := p[n]
-		if b >= 0x20 && b < 0x7F {
-			t.runBuf = append(t.runBuf, rune(b))
-			n++
+func parseCSISegments(raw []byte) [][]int {
+	if len(raw) == 0 {
+		return nil
+	}
+	parts := strings.Split(string(raw), ";")
+	out := make([][]int, 0, len(parts))
+	for _, part := range parts {
+		if part == "" {
+			out = append(out, []int{0})
 			continue
 		}
-		if b < 0x20 || b == 0x7F {
-			break
+		subs := strings.Split(part, ":")
+		vals := make([]int, 0, len(subs))
+		for _, sub := range subs {
+			if sub == "" {
+				vals = append(vals, 0)
+				continue
+			}
+			n, err := strconv.Atoi(sub)
+			if err != nil || n < 0 {
+				n = 0
+			}
+			vals = append(vals, n)
 		}
-		r, size := utf8.DecodeRune(p[n:])
-		if r == utf8.RuneError && size <= 1 {
-			break
-		}
-		if r >= 0x80 && r <= 0x9F {
-			break // a C1 control: the state machine runs it
-		}
-		t.runBuf = append(t.runBuf, r)
-		n += size
+		out = append(out, vals)
 	}
-	if n == 0 {
-		return 0
-	}
-	t.printRunes(t.runBuf)
-	return n
+	return out
 }
 
-// inString reports whether the parser is inside a control string, whose payload
-// is copied in runs rather than fed a byte at a time.
-func (t *Terminal) inString() bool {
-	switch t.state {
-	case stOSC, stDCS, stAPC:
-		return true
+func paramDefault(segs [][]int, i, def int) int {
+	if i >= len(segs) || len(segs[i]) == 0 {
+		return def
 	}
-	return false
+	v := segs[i][0]
+	if v == 0 {
+		return def
+	}
+	return v
 }
 
-// stringRun appends a printable run of a control string in one copy and
-// returns how many bytes it took, or zero when the byte needs the per-byte
-// state machine (a terminator, a C0 control, a 0xC2 that may begin a UTF-8
-// string terminator, or an OSC whose limit still depends on its first bytes).
-// An inline picture's payload is megabytes, and copying it one byte at a time
-// cost more than decoding it.
-func (t *Terminal) stringRun(p []byte) int {
-	if len(p) == 0 || p[0] < 0x20 || t.stringLead != 0 {
-		return 0
+func paramValue(segs [][]int, i, def int) int {
+	if i >= len(segs) || len(segs[i]) == 0 {
+		return def
 	}
-	var dst *[]byte
-	limit, overflow := maxOSC, false
-	switch t.state {
-	case stOSC:
-		// A longer limit applies only when the string starts with its prefix,
-		// so the first bytes still go through the per-byte path.
-		var decided bool
-		if limit, decided = oscLimit(t.osc); !decided {
-			return 0
-		}
-		dst, overflow = &t.osc, t.oscOverflow
-	case stDCS:
-		dst, overflow, limit = &t.dcs, t.dcsOverflow, maxSixelSequence
-	case stAPC:
-		dst, overflow, limit = &t.apc, t.apcOverflow, maxImageSequence
-	default:
-		return 0
-	}
-	run := 0
-	for run < len(p) && p[run] >= 0x20 && p[run] != 0xC2 {
-		run++
-	}
-	if overflow {
-		return run
-	}
-	take := min(run, max(limit-len(*dst), 0))
-	*dst = append(*dst, p[:take]...)
-	if take < run {
-		switch t.state {
-		case stOSC:
-			t.oscOverflow = true
-		case stDCS:
-			t.dcsOverflow = true
-		case stAPC:
-			t.apcOverflow = true
-		}
-	}
-	return run
+	return segs[i][0]
 }
 
-func (t *Terminal) feed(b byte) {
-	// Input is UTF-8: C1 byte values can be continuation bytes inside a
-	// control-string payload, where ground's UTF-8 decoder is not running.
-	// Recognize string controls through their seven-bit ESC forms instead; in
-	// ground a C1 control is the code point the decoder produces (see c1), never
-	// a raw byte.
-	switch b {
-	case 0x18, 0x1A: // CAN, SUB cancel any sequence
-		t.stringLead = 0
-		t.itermFile = nil
-		if t.utf8n > 0 {
-			t.utf8n = 0
+func (t *Terminal) dispatchCSI(prefix byte, raw []byte, final byte) {
+	segs := parseCSISegments(raw)
+	switch prefix {
+	case '?':
+		switch final {
+		case 'h':
+			t.setPrivateModes(segs, true)
+		case 'l':
+			t.setPrivateModes(segs, false)
+		case 'n':
+			if paramValue(segs, 0, 0) == 6 {
+				t.sendReply([]byte("\x1b[?" + strconv.Itoa(t.cursor.y+1) + ";" + strconv.Itoa(t.cursor.x+1) + "R"))
+			}
+		case 'J':
+			t.eraseDisplay(paramValue(segs, 0, 0))
+		case 'K':
+			t.eraseLine(paramValue(segs, 0, 0))
 		}
-		t.state = stGround
 		return
-	case 0x1B:
-		t.stringLead = 0
-		t.endString()
-		if t.utf8n > 0 {
-			t.utf8n = 0
-			t.print(0xFFFD)
-		}
-		t.state = stEscape
-		t.escInter = 0
-		return
-	}
-	if t.inString() || t.state == stString {
-		// A control string is ended by ST, which a UTF-8 stream may write as
-		// U+009C. The 0xC2 that begins it is held until the byte after it shows
-		// whether it is one; any other pair is payload.
-		if t.stringLead != 0 {
-			lead := t.stringLead
-			t.stringLead = 0
-			if b == 0x9C {
-				t.endString()
-				return
-			}
-			t.stringByte(lead)
-		}
-		if b == 0xC2 {
-			t.stringLead = b
-			return
-		}
-	}
-	switch t.state {
-	case stGround:
-		t.ground(b)
-	case stEscape:
-		t.escape(b)
-	case stEscapeInter:
-		t.escapeInter(b)
-	case stCSIEntry, stCSIParam, stCSIInter, stCSIIgnore:
-		t.csi(b)
-	case stOSC:
-		t.oscByte(b)
-	case stDCS:
-		t.dcsByte(b)
-	case stAPC:
-		t.apcByte(b)
-	case stString:
-		// Skipped; ESC (handled above) or CAN/SUB ends it.
-	}
-}
-
-// stringByte appends one payload byte to the control string being read.
-func (t *Terminal) stringByte(b byte) {
-	switch t.state {
-	case stOSC:
-		limit, _ := oscLimit(t.osc)
-		if len(t.osc) < limit {
-			t.osc = append(t.osc, b)
-		} else {
-			t.oscOverflow = true
-		}
-	case stDCS:
-		if len(t.dcs) < maxSixelSequence {
-			t.dcs = append(t.dcs, b)
-		} else {
-			t.dcsOverflow = true
-		}
-	case stAPC:
-		if len(t.apc) < maxImageSequence {
-			t.apc = append(t.apc, b)
-		} else {
-			t.apcOverflow = true
-		}
-	}
-}
-
-// ground handles text and C0 controls, decoding UTF-8 as it goes.
-func (t *Terminal) ground(b byte) {
-	if t.utf8n > 0 {
-		if b&0xC0 == 0x80 {
-			t.utf8r = t.utf8r<<6 | rune(b&0x3F)
-			t.utf8n--
-			if t.utf8n == 0 {
-				r := t.utf8r
-				if r < t.utf8min || r > 0x10FFFF || (r >= 0xD800 && r <= 0xDFFF) {
-					r = 0xFFFD
-				}
-				if r >= 0x80 && r <= 0x9F {
-					t.c1(byte(r))
-				} else {
-					t.print(r)
-				}
-			}
-			return
-		}
-		// A truncated sequence: report it, then handle b afresh.
-		t.utf8n = 0
-		t.print(0xFFFD)
-	}
-	switch {
-	case b < 0x20:
-		t.control(b)
-	case b < 0x7F:
-		t.print(rune(b))
-	case b == 0x7F:
-	case b >= 0xC2 && b <= 0xDF:
-		t.utf8r, t.utf8n, t.utf8min = rune(b&0x1F), 1, 0x80
-	case b >= 0xE0 && b <= 0xEF:
-		t.utf8r, t.utf8n, t.utf8min = rune(b&0x0F), 2, 0x800
-	case b >= 0xF0 && b <= 0xF4:
-		t.utf8r, t.utf8n, t.utf8min = rune(b&0x07), 3, 0x10000
-	default:
-		t.print(0xFFFD)
-	}
-}
-
-// c1 runs a C1 control character that arrived as the UTF-8 encoding of
-// U+0080-U+009F. Every C1 control that has a seven-bit form is that form's byte
-// after ESC plus 0x40, so the character runs as the seven-bit sequence it stands
-// for; the ones with no form do nothing. gnome-terminal, konsole and iTerm2
-// read these code points the same way, and a shell prompt that carries one
-// inside a zero-width block counts it as no cells, so printing it would put the
-// cursor off the prompt.
-//
-// The raw byte of the same value is left to the UTF-8 decoder, which reports it
-// as the replacement character: it cannot begin a sequence, so it is a stray
-// continuation byte, and xterm does not read it as a control in UTF-8 mode
-// either. A control string opened this way is closed by the same code point,
-// U+009C (see feed).
-func (t *Terminal) c1(b byte) {
-	switch b {
-	case 0x84, 0x85, 0x88, 0x8D, 0x8E, 0x8F, 0x90, 0x98, 0x9B, 0x9C, 0x9D, 0x9E, 0x9F:
-		t.feed(0x1B)
-		t.feed(b - 0x40)
-	}
-}
-
-// control executes a C0 control character.
-func (t *Terminal) control(b byte) {
-	switch b {
-	case 0x07: // BEL
-		if t.bellFn != nil {
-			t.bellFn()
-		}
-	case 0x08: // BS
-		t.pend = false
-		t.crAtStart = false
-		if t.cx > 0 {
-			t.cx--
-			t.notePromptColumn()
-		}
-	case 0x09: // HT
-		start := t.cx
-		t.tabForward(1)
-		t.scr.lines[t.cy].recordTab(start, t.cx)
-	case 0x0A, 0x0B, 0x0C: // LF, VT, FF
-		t.emitOutputLine()
-		t.pend = false
-		t.index()
-		if t.modes.Newline {
-			t.cx = 0
-		}
-	case 0x0D: // CR
-		if !t.onAlt && !t.crAtStart {
-			// Follow the cell just printed if a resize splits a CRLF.
-			// At the right edge a pending wrap or disabled autowrap
-			// leaves the cursor on that cell instead of one past it.
-			t.crAnchor = max(t.cx-1, 0)
-			if t.pend || !t.modes.Autowrap && t.cx == t.cols-1 {
-				t.crAnchor = t.cx
-			}
-			t.crAtStart = true
-		}
-		t.pend = false
-		t.cx = 0
-		t.notePromptColumn()
-	case 0x0E: // SO
-		t.gl = 1
-	case 0x0F: // SI
-		t.gl = 0
-	}
-}
-
-// HT moves the cursor without overwriting existing text. Record a textual
-// tab only when the cells it crossed were empty.
-func (l *line) recordTab(start, end int) {
-	if start == end {
-		return
-	}
-	cells := l.cells[start:end]
-	for _, cell := range cells {
-		if cell.R != 0 || cell.Attr&WideTail != 0 {
-			return
-		}
-	}
-	l.touch(end)
-	cells[0].tab = int16(len(cells))
-	for i := 1; i < len(cells); i++ {
-		cells[i].tab = -int16(i)
-	}
-	l.version++
-}
-
-func (t *Terminal) tabForward(n int) {
-	t.pend = false
-	t.crAtStart = false
-	for ; n > 0; n-- {
-		x := t.cx + 1
-		for x < t.cols-1 && !t.tabs[x] {
-			x++
-		}
-		t.cx = min(x, t.cols-1)
-	}
-}
-
-func (t *Terminal) tabBackward(n int) {
-	t.pend = false
-	t.crAtStart = false
-	for ; n > 0; n-- {
-		x := t.cx - 1
-		for x > 0 && !t.tabs[x] {
-			x--
-		}
-		t.cx = max(x, 0)
-	}
-	t.notePromptColumn()
-}
-
-// escape handles the byte after ESC.
-func (t *Terminal) escape(b byte) {
-	switch {
-	case b < 0x20:
-		t.control(b)
-	case b <= 0x2F: // intermediate
-		t.escInter = b
-		t.state = stEscapeInter
-	case b == '[':
-		t.state = stCSIEntry
-		t.resetParams()
-	case b == ']':
-		t.state = stOSC
-		t.osc, t.oscOverflow = t.osc[:0], false
-	case b == 'P':
-		t.state, t.dcs, t.dcsOverflow = stDCS, t.dcs[:0], false
-	case b == '_':
-		t.state, t.apc, t.apcOverflow = stAPC, t.apc[:0], false
-	case b == 'X' || b == '^':
-		t.state = stString
-	case b >= 0x80:
-		t.state = stGround
-		t.ground(b)
-	default:
-		t.state = stGround
-		t.escDispatch(b)
-	}
-}
-
-func (t *Terminal) escapeInter(b byte) {
-	switch {
-	case b < 0x20:
-		t.control(b)
-	case b <= 0x2F:
-		t.escInter = b // later intermediates replace; only the last designates
-	case b >= 0x80:
-		t.state = stGround
-		t.ground(b)
-	default:
-		t.state = stGround
-		t.escDispatchInter(t.escInter, b)
-	}
-}
-
-func (t *Terminal) resetParams() {
-	t.np, t.cur, t.hasCur, t.curColon = 0, 0, false, false
-	t.priv, t.ninter = 0, 0
-}
-
-func (t *Terminal) pushParam() {
-	if t.np < maxParams {
-		value := int32(-1)
-		if t.hasCur {
-			value = t.cur
-		}
-		t.params[t.np] = value
-		t.colon[t.np] = t.curColon
-		t.np++
-	}
-	t.cur, t.hasCur = 0, false
-}
-
-// csi advances the CSI sub-machine by one byte.
-func (t *Terminal) csi(b byte) {
-	switch {
-	case b < 0x20:
-		t.control(b)
-	case b >= 0x80:
-		t.state = stGround
-		t.ground(b)
-	case b >= 0x40 && b <= 0x7E:
-		if t.state != stCSIIgnore {
-			if t.np > 0 || t.hasCur {
-				t.pushParam()
-			}
-			t.csiDispatch(b)
-		}
-		t.state = stGround
-	case b >= 0x30 && b <= 0x39:
-		if t.state == stCSIInter || t.state == stCSIIgnore {
-			t.state = stCSIIgnore
-			return
-		}
-		t.state = stCSIParam
-		t.cur = min(t.cur*10+int32(b-'0'), 65535)
-		t.hasCur = true
-	case b == ';' || b == ':':
-		if t.state == stCSIInter || t.state == stCSIIgnore {
-			t.state = stCSIIgnore
-			return
-		}
-		t.state = stCSIParam
-		t.pushParam()
-		t.curColon = b == ':'
-	case b >= 0x3C && b <= 0x3F: // private markers
-		if t.state == stCSIEntry {
-			t.priv = b
-			t.state = stCSIParam
-		} else {
-			t.state = stCSIIgnore
-		}
-	default: // 0x20-0x2F intermediates
-		if t.state == stCSIIgnore {
-			return
-		}
-		if t.ninter < len(t.inter) {
-			t.inter[t.ninter] = b
-		}
-		t.ninter++
-		t.state = stCSIInter
-	}
-}
-
-func (t *Terminal) oscByte(b byte) {
-	switch {
-	case b == 0x07:
-		t.endOSC()
-		t.state = stGround
-	case b < 0x20:
-	default:
-		t.stringByte(b)
-	}
-}
-
-func (t *Terminal) dcsByte(b byte) {
-	if b < 0x20 {
-		return
-	}
-	t.stringByte(b)
-}
-
-func (t *Terminal) apcByte(b byte) {
-	if b < 0x20 {
-		return
-	}
-	t.stringByte(b)
-}
-
-// oscPrefixLimits are the OSC strings that may run past maxOSC, by their first
-// bytes: an inline picture, and a clipboard write, which carries a whole
-// selection (a page of output, or a table whose box drawing is three bytes a
-// character).
-var oscPrefixLimits = [...]struct {
-	prefix string
-	limit  int
-}{
-	{"1337;File=", maxImageSequence},
-	{"1337;FilePart=", 1 << 20},
-	{"52;", maxClipboardSequence},
-}
-
-// oscLimit is the byte limit of an OSC string that begins with osc, and
-// whether those bytes decide it: false while osc could still grow into one of
-// the oscPrefixLimits prefixes.
-func oscLimit(osc []byte) (limit int, decided bool) {
-	decided = true
-	for _, rule := range oscPrefixLimits {
-		if len(osc) >= len(rule.prefix) {
-			if string(osc[:len(rule.prefix)]) == rule.prefix {
-				return rule.limit, true
-			}
-		} else if string(osc) == rule.prefix[:len(osc)] {
-			decided = false
-		}
-	}
-	return maxOSC, decided
-}
-
-// endOSC runs a completed operating-system command.
-func (t *Terminal) endOSC() {
-	t.state = stGround
-	data := t.osc
-	t.osc = t.osc[:0]
-	if t.oscOverflow {
-		t.itermFile = nil
-		return
-	}
-	n, i := 0, 0
-	for i < len(data) && data[i] >= '0' && data[i] <= '9' && i < 6 {
-		n = n*10 + int(data[i]-'0')
-		i++
-	}
-	if i == 0 || (i < len(data) && data[i] != ';') {
-		return
-	}
-	text := data[min(i+1, len(data)):]
-	switch n {
-	case 0, 2:
-		t.setTitle(text)
-	case 7:
-		t.osc7(text)
-	case 8:
-		t.setHyperlink(text)
-	case 9:
-		t.osc9(text)
-	case 99:
-		t.osc99(text)
-	case 133:
-		suffix := ""
-		if t.promptToken != "" {
-			suffix = ";motty=" + t.promptToken
-		}
-		// The owning shell's prompt is drawn after the command it just finished,
-		// so this is where a program that never restored its modes loses them.
-		// A token is required: without one, markers a program echoes are
-		// indistinguishable from the shell's own.
-		own := t.promptToken != ""
-		value := string(text)
-		// A shell prompt marker starts a new prompt even when it comes from a
-		// nested shell this session does not own: programs waiting on the
-		// previous prompt are gone. The status protocol's OSC 133 A carries no
-		// session token.
-		if strings.HasPrefix(value, "A") && (len(value) == 1 || value[1] == ';') {
-			t.DropTransientProgramStatus()
-		}
-		if value == "A"+suffix {
-			t.inputStartSet = false
-			t.markPromptStart(own)
-			if own {
-				t.ReclaimApplicationModes()
-			}
-			if t.promptStartFn != nil {
-				t.promptStartFn()
-			}
-			if own {
-				t.commandMarker(commandMarkerPrompt)
-			}
-		}
-		if value == "B"+suffix {
-			t.markInputStart(own)
-			if own {
-				t.promptRedrawReady = true
-			}
-			if t.promptReadyFn != nil {
-				t.promptReadyFn()
-			}
-		}
-		if value == "C"+suffix {
-			if own {
-				t.promptRedrawCommand = true
-				// Observe C while promptActive still identifies the input row.
-				// The recorder uses it to recover after a resize redraw that did
-				// not emit another A marker.
-				t.commandMarker(commandMarkerStart)
-			}
-			t.inputStartSet, t.inputSawText = false, false
-			t.mainScreenCleared = false
-			t.scrollbackErased = false
-			t.promptActive, t.promptDrawing, t.promptWrote, t.promptStale = false, false, false, false
-			t.dropPromptRows()
-			if own {
-				t.commandRunning = true
-			}
-			if t.commandStartFn != nil {
-				t.commandStartFn()
-			}
-		}
-		if strings.HasPrefix(value, "D;") && strings.HasSuffix(value, suffix) {
-			if own {
-				t.promptRedrawCommand = true
-			}
-			t.inputStartSet, t.inputSawText = false, false
-			t.promptActive, t.promptDrawing, t.promptWrote, t.promptStale = false, false, false, false
-			t.dropPromptRows()
-			status := strings.TrimSuffix(value[2:], suffix)
-			if code, err := strconv.Atoi(status); err == nil && code >= 0 && code <= 255 && strconv.Itoa(code) == status {
-				if own {
-					t.ReclaimApplicationModes()
-				}
-				if t.commandFinishedFn != nil {
-					t.commandFinishedFn(code)
-				}
-				if own {
-					// End an unterminated last row first: the prompt then starts
-					// below it, so the block can include that row as output.
-					if t.commandRunning {
-						t.commandRunning = false
-						t.finishCommandLine()
+	case '>':
+		switch final {
+		case 'c':
+			t.sendReply([]byte("\x1b[>0;100;0c"))
+		case 'm':
+			if len(segs) > 0 && segs[0][0] == 4 {
+				if len(segs) > 1 {
+					mode := segs[1][0]
+					if mode > 2 {
+						mode = 2
 					}
-					t.commandMarker(commandMarkerDone)
+					t.modifyOtherKeys = uint8(mode)
+				} else {
+					t.modifyOtherKeys = 1
 				}
 			}
-		}
-	case 777:
-		t.inputEnvironmentReport(text)
-		t.shellSuggestionColorReport(text)
-		t.homeDirectoryReport(text)
-		t.shellDirectoryReport(text)
-		t.osc777(text)
-	case 10, 11:
-		if len(text) == 1 && text[0] == '?' && t.haveDefaults {
-			color := t.defFG
-			if n == 11 {
-				color = t.defBG
-			}
-			t.answerColor(n, color)
-		}
-	case 52:
-		t.osc52(text)
-	case 7501:
-		t.osc7501(text)
-	case 1337:
-		if t.itermImage(text) {
-			// The decoder reads the payload in place; the next escape sequence
-			// must not overwrite the buffer under it.
-			t.osc = nil
-		}
-	}
-}
-
-func (t *Terminal) endString() {
-	switch t.state {
-	case stOSC:
-		t.endOSC()
-	case stDCS:
-		data, overflow := t.dcs, t.dcsOverflow
-		t.dcs, t.dcsOverflow, t.state = t.dcs[:0], false, stGround
-		if !overflow {
-			if t.sixel(data) {
-				// Decoding reads the sequence in place; detach it.
-				t.dcs = nil
+		case 'u':
+			t.kittyStack = append(t.kittyStack, t.kittyFlags)
+			if len(segs) > 0 {
+				t.kittyFlags = uint32(segs[0][0])
 			}
 		}
-	case stAPC:
-		data, overflow := t.apc, t.apcOverflow
-		t.apc, t.apcOverflow, t.state = t.apc[:0], false, stGround
-		if !overflow {
-			t.kittyGraphics(data)
+		return
+	case '<':
+		if final == 'u' && len(t.kittyStack) > 0 {
+			t.kittyFlags = t.kittyStack[len(t.kittyStack)-1]
+			t.kittyStack = t.kittyStack[:len(t.kittyStack)-1]
+		} else if final == 'u' {
+			t.kittyFlags = 0
 		}
-	case stString:
-		t.state = stGround
+		return
+	case '=':
+		if final == 'u' && len(segs) > 0 {
+			t.kittyFlags = uint32(segs[0][0])
+		}
+		return
+	case '!':
+		if final == 'p' {
+			t.softReset()
+		}
+		return
+	}
+
+	switch final {
+	case 'm':
+		t.applySGR(segs)
+	case 'A':
+		t.moveVertical(-paramDefault(segs, 0, 1))
+	case 'B':
+		t.moveVertical(paramDefault(segs, 0, 1))
+	case 'C':
+		t.cursor.pending = false
+		t.cursor.x = clampInt(t.cursor.x+paramDefault(segs, 0, 1), 0, t.cols-1)
+	case 'D':
+		t.cursor.pending = false
+		t.cursor.x = clampInt(t.cursor.x-paramDefault(segs, 0, 1), 0, t.cols-1)
+	case 'E':
+		t.cursor.x = 0
+		t.moveVertical(paramDefault(segs, 0, 1))
+	case 'F':
+		t.cursor.x = 0
+		t.moveVertical(-paramDefault(segs, 0, 1))
+	case 'G', '`':
+		t.cursor.pending = false
+		t.cursor.x = clampInt(paramDefault(segs, 0, 1)-1, 0, t.cols-1)
+	case 'd':
+		t.cursor.pending = false
+		t.cursor.y = clampInt(paramDefault(segs, 0, 1)-1, 0, t.rows-1)
+	case 'H', 'f':
+		row := paramDefault(segs, 0, 1)
+		col := paramDefault(segs, 1, 1)
+		y := row - 1
+		if t.modes.Origin {
+			y += t.scrollTop
+		}
+		t.cursor.y = clampInt(y, 0, t.rows-1)
+		t.cursor.x = clampInt(col-1, 0, t.cols-1)
+		t.cursor.pending = false
+	case 'J':
+		t.eraseDisplay(paramValue(segs, 0, 0))
+	case 'K':
+		t.eraseLine(paramValue(segs, 0, 0))
+	case 'X':
+		n := paramDefault(segs, 0, 1)
+		t.eraseRange(t.cursor.y, t.cursor.x, t.cursor.x+n)
+	case '@':
+		t.insertCells(paramDefault(segs, 0, 1))
+	case 'P':
+		t.deleteCells(paramDefault(segs, 0, 1))
+	case 'L':
+		t.insertLines(paramDefault(segs, 0, 1))
+	case 'M':
+		t.deleteLines(paramDefault(segs, 0, 1))
+	case 'S':
+		t.scrollUp(paramDefault(segs, 0, 1), t.scrollTop, t.scrollBottom)
+	case 'T':
+		t.scrollDown(paramDefault(segs, 0, 1), t.scrollTop, t.scrollBottom)
+	case 'r':
+		top := paramDefault(segs, 0, 1) - 1
+		bottom := paramDefault(segs, 1, t.rows) - 1
+		if top >= 0 && bottom < t.rows && top < bottom {
+			t.scrollTop = top
+			t.scrollBottom = bottom
+			t.cursor.x = 0
+			if t.modes.Origin {
+				t.cursor.y = t.scrollTop
+			} else {
+				t.cursor.y = 0
+			}
+			t.cursor.pending = false
+		}
+	case 's':
+		t.saveCursor()
+	case 'u':
+		t.restoreCursor()
+	case 'h':
+		t.setAnsiModes(segs, true)
+	case 'l':
+		t.setAnsiModes(segs, false)
+	case 'n':
+		switch paramValue(segs, 0, 0) {
+		case 5:
+			t.sendReply([]byte("\x1b[0n"))
+		case 6:
+			t.sendReply([]byte("\x1b[" + strconv.Itoa(t.cursor.y+1) + ";" + strconv.Itoa(t.cursor.x+1) + "R"))
+		}
+	case 'c':
+		t.sendReply([]byte("\x1b[?1;2c"))
+	case 'g':
+		switch paramValue(segs, 0, 0) {
+		case 0:
+			for i := range t.tabs {
+				t.tabs[i] = false
+			}
+		case 3:
+			if t.cursor.x >= 0 && t.cursor.x < len(t.tabs) {
+				t.tabs[t.cursor.x] = false
+			}
+		}
+	case 'b':
+		if t.hasLastRune {
+			n := paramDefault(segs, 0, 1)
+			for i := 0; i < n && i < t.cols*t.rows; i++ {
+				t.putRune(t.lastRune)
+			}
+		}
+	case 'q':
+		style := paramValue(segs, 0, 0)
+		switch style {
+		case 0, 1:
+			t.cursorStyle, t.cursorSteady = CursorBlock, false
+		case 2:
+			t.cursorStyle, t.cursorSteady = CursorBlock, true
+		case 3:
+			t.cursorStyle, t.cursorSteady = CursorUnderline, false
+		case 4:
+			t.cursorStyle, t.cursorSteady = CursorUnderline, true
+		case 5:
+			t.cursorStyle, t.cursorSteady = CursorBar, false
+		case 6:
+			t.cursorStyle, t.cursorSteady = CursorBar, true
+		}
+	case 't':
+		t.windowOp(segs)
 	}
 }
 
-func (t *Terminal) setTitle(text []byte) {
-	if len(text) > maxTitle {
-		text = text[:maxTitle]
+func (t *Terminal) moveVertical(delta int) {
+	minY, maxY := 0, t.rows-1
+	if t.cursor.y >= t.scrollTop && t.cursor.y <= t.scrollBottom {
+		minY, maxY = t.scrollTop, t.scrollBottom
 	}
-	out := make([]rune, 0, len(text))
-	for _, r := range string(text) {
-		if r >= 0x20 && r != 0x7F {
-			out = append(out, r)
-		}
-	}
-	t.title = string(out)
+	t.cursor.y = clampInt(t.cursor.y+delta, minY, maxY)
+	t.cursor.pending = false
 }
 
-func (t *Terminal) answerColor(n int, c [3]uint8) {
-	b := append(t.scratch[:0], "\x1b]"...)
-	b = strconv.AppendInt(b, int64(n), 10)
-	b = append(b, ";rgb:"...)
-	for i, v := range c {
-		if i > 0 {
-			b = append(b, '/')
+func (t *Terminal) windowOp(segs [][]int) {
+	switch paramValue(segs, 0, 0) {
+	case 18:
+		t.sendReply([]byte("\x1b[8;" + strconv.Itoa(t.rows) + ";" + strconv.Itoa(t.cols) + "t"))
+	case 21:
+		t.sendReply([]byte("\x1b]l" + t.title + "\x1b\\"))
+	case 22:
+		t.titleStack = append(t.titleStack, t.title)
+		if len(t.titleStack) > 32 {
+			t.titleStack = t.titleStack[1:]
 		}
-		b = append(b, hexDigits[v>>4], hexDigits[v&15], hexDigits[v>>4], hexDigits[v&15])
+	case 23:
+		if len(t.titleStack) > 0 {
+			t.title = t.titleStack[len(t.titleStack)-1]
+			t.titleStack = t.titleStack[:len(t.titleStack)-1]
+			t.version++
+		}
 	}
-	b = append(b, "\x1b\\"...)
-	t.send(b)
 }
 
-const hexDigits = "0123456789abcdef"
-
-// send hands an answer to the owner.
-func (t *Terminal) send(b []byte) {
-	t.scratch = b[:0]
-	if t.replyFn != nil {
-		t.replyFn(b)
+func (t *Terminal) applySGR(segs [][]int) {
+	if len(segs) == 0 {
+		segs = [][]int{{0}}
 	}
+	for i := 0; i < len(segs); i++ {
+		s := segs[i]
+		if len(s) == 0 {
+			continue
+		}
+		p := s[0]
+		switch {
+		case p == 0:
+			t.style = style{}
+		case p == 1:
+			t.style.attr |= Bold
+		case p == 2:
+			t.style.attr |= Dim
+		case p == 3:
+			t.style.attr |= Italic
+		case p == 4:
+			t.style.attr |= Underline
+		case p == 5, p == 6:
+			t.style.attr |= Blink
+		case p == 7:
+			t.style.attr |= Inverse
+		case p == 8:
+			t.style.attr |= Hidden
+		case p == 9:
+			t.style.attr |= Strikethrough
+		case p == 21:
+			t.style.attr |= Underline
+		case p == 22:
+			t.style.attr &^= Bold | Dim
+		case p == 23:
+			t.style.attr &^= Italic
+		case p == 24:
+			t.style.attr &^= Underline
+		case p == 25:
+			t.style.attr &^= Blink
+		case p == 27:
+			t.style.attr &^= Inverse
+		case p == 28:
+			t.style.attr &^= Hidden
+		case p == 29:
+			t.style.attr &^= Strikethrough
+		case p >= 30 && p <= 37:
+			t.style.fg = Indexed(uint8(p - 30))
+		case p == 39:
+			t.style.fg = 0
+		case p >= 40 && p <= 47:
+			t.style.bg = Indexed(uint8(p - 40))
+		case p == 49:
+			t.style.bg = 0
+		case p >= 90 && p <= 97:
+			t.style.fg = Indexed(uint8(p - 90 + 8))
+		case p >= 100 && p <= 107:
+			t.style.bg = Indexed(uint8(p - 100 + 8))
+		case p == 38 || p == 48:
+			if c, ok, consumed := extendedColor(s, segs, i); ok {
+				if p == 38 {
+					t.style.fg = c
+				} else {
+					t.style.bg = c
+				}
+				i += consumed
+			}
+		}
+	}
+}
+
+// extendedColor parses both the semicolon form (38;5;n, 38;2;r;g;b) and the
+// colon form (38:5:n, 38:2:r:g:b). consumed counts extra semicolon segments.
+func extendedColor(s []int, segs [][]int, i int) (Color, bool, int) {
+	if len(s) > 1 {
+		kind := s[1]
+		if kind == 5 && len(s) > 2 {
+			return Indexed(uint8(s[2])), true, 0
+		}
+		if kind == 2 {
+			var r, g, b int
+			if len(s) >= 6 {
+				r, g, b = s[3], s[4], s[5]
+			} else if len(s) >= 5 {
+				r, g, b = s[2], s[3], s[4]
+			} else {
+				return 0, false, 0
+			}
+			return RGB(uint8(r), uint8(g), uint8(b)), true, 0
+		}
+		return 0, false, 0
+	}
+	if i+1 >= len(segs) {
+		return 0, false, 0
+	}
+	kind := segs[i+1][0]
+	if kind == 5 && i+2 < len(segs) {
+		return Indexed(uint8(segs[i+2][0])), true, 2
+	}
+	if kind == 2 && i+4 < len(segs) {
+		r, g, b := segs[i+2][0], segs[i+3][0], segs[i+4][0]
+		return RGB(uint8(r), uint8(g), uint8(b)), true, 4
+	}
+	return 0, false, 0
+}
+
+func (t *Terminal) handleOSC(buf []byte) {
+	payload := string(buf)
+	idx := strings.IndexByte(payload, ';')
+	if idx < 0 {
+		return
+	}
+	code := payload[:idx]
+	rest := payload[idx+1:]
+	switch code {
+	case "0", "2":
+		clean := sanitizeTitle(rest)
+		if len(clean) > 1024 {
+			clean = clean[:1024]
+		}
+		if clean != t.title {
+			t.title = clean
+			t.version++
+		}
+	case "22":
+		// OSC 2 sets the window title even when preceded by other numbers.
+	}
+}
+
+func sanitizeTitle(s string) string {
+	var b strings.Builder
+	for _, r := range s {
+		if r < 0x20 || r == 0x7f {
+			continue
+		}
+		b.WriteRune(r)
+	}
+	return b.String()
 }

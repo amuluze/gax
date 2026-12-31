@@ -11,7 +11,7 @@ import (
 // KeyEventToTerm converts a Kite ui.KeyEvent into an internal/term KeyEvent.
 // Printable text (including Ctrl+letter chords where Key=="" and Text holds the
 // unmodified letter) maps to term.KeyUnknown with Text set and Typed set only
-// for unmodified/Shift-only input, matching motty's EncodeKeyEvent expectations.
+// for unmodified/Shift-only input, matching terminal EncodeKeyEvent expectations.
 func KeyEventToTerm(ev kui.KeyEvent) term.KeyEvent {
 	mods := term.Modifiers(0)
 	if ev.Mods&kui.ModShift != 0 {

@@ -345,8 +345,8 @@ func (c *Catalog) Presets() []model.ProviderPreset {
 func DefaultPresets() []model.ProviderPreset { return presets() }
 
 func presets() []model.ProviderPreset {
-	// Official / gateway presets follow DESIGN.md §5.4 preset table and
-	// pg-settings-model-presets grouping. Entries marked 未登记 in DESIGN.md leave
+	// Official / gateway presets follow .docs/design/desktop.md §5.4 preset table and
+	// pg-settings-model-presets grouping. Entries marked 未登记 in desktop.md leave
 	// DefaultEndpoint empty for the user to fill from provider docs. Keep anthropic
 	// first (non-empty Models) and custom last (PresetID "custom").
 	noPresetModels := func() []model.ModelSpec { return []model.ModelSpec{} }

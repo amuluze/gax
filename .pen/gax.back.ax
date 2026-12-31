@@ -163,13 +163,7 @@
         "dark": "#28C840"
       }
     },
-    "term-bg": {
-      "$type": "color",
-      "$value": {
-        "light": "#EEEDE8",
-        "dark": "#0A0A09"
-      }
-    },
+    "term-bg": {"$type": "color", "$value": {"light": "#F8F7F3", "dark": "#161514"}},
     "term-text": {
       "$type": "color",
       "$value": {
@@ -10321,7 +10315,7 @@
                     "children": [
                     {"id": "sa-r-term-l", "kind": "frame", "layout": "vertical", "gap": "$space-2", "width": "fill_container", "children": [
                       {"id": "sa-r-term-l-t", "kind": "text", "text": "终端引擎", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
-                      {"id": "sa-r-term-l-d", "kind": "text", "text": "internal/term 移植自 motty。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
+                      {"id": "sa-r-term-l-d", "kind": "text", "text": "internal/term 自研 VT 屏幕模型。", "fontSize": "$text-xs", "fontWeight": "normal", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
                     ]},
                     {
                       "id": "sa-r-term-in",
@@ -10334,7 +10328,7 @@
                       "fill": "$bg-input",
                       "cornerRadius": 6,
                       "children": [
-                      {"id": "sa-r-term-in-v", "kind": "text", "text": "motty · Apache-2.0", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-primary"}
+                      {"id": "sa-r-term-in-v", "kind": "text", "text": "VT100 / xterm", "fontSize": "$text-md", "fontWeight": "normal", "fontFamily": "$font-mono", "fill": "$text-primary"}
                     ]}
                   ]},
                   {"id": "sa-card-thanks-div1", "kind": "rect", "width": "fill_container", "height": 1, "fill": "$border-subtle"},

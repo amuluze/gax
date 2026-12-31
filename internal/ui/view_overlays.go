@@ -541,7 +541,7 @@ func (a *DesktopApp) buildCatalogOverlays() {
 								a.modalTextInput(c.NameSig, "我的服务商")
 							})
 
-							// Demo hides API type / Endpoint / env fields and shows offline hint (DESIGN.md §5.4).
+							// Demo hides API type / Endpoint / env fields and shows offline hint (.docs/design/desktop.md §5.4).
 							kui.Show(func() bool { return c.ProtoSig.Get() == "demo" }, func() {
 								kui.Text("离线回放，不需要 Endpoint 与密钥。").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
 							})
@@ -715,20 +715,40 @@ func (a *DesktopApp) buildConfirmOverlays() {
 		box := kui.Column().FillWidth().Pad(4).Gap(12).Key("add-workspace-dialog")
 		box.Children(func() {
 			a.modalHeader("添加工作区", func() { a.AddWDSig.Set(false) }, "btn-close-add-workspace")
-			kui.Text("输入本机目录路径；只在宿主记录工作区，不修改目录内文件。").FontSize(a.fs(FontXS)).
+			kui.Text("选择本机项目文件夹；只在宿主记录工作区，不修改目录内文件。").FontSize(a.fs(FontXS)).
 				Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
-			a.modalTextInput(a.AddWDPathSig, "/path/to/repo").Monospace()
+			pathBox := kui.Column().FillWidth().PadXY(10, 8).Radius(RadiusControl).
+				Background(func() kui.Color { return a.activePaletteOnUI().BgInput })
+			pathBox.Children(func() {
+				kui.Show(func() bool { return a.AddWDPathSig.Get() != "" }, func() {
+					kui.Wrap(func() string { return a.AddWDPathSig.Get() }).FontSize(a.fs(FontSM)).Monospace().
+						Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
+				}, func() {
+					kui.Text("尚未选择文件夹").FontSize(a.fs(FontSM)).
+						Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+				})
+			})
+			kui.Show(func() bool { return a.AddWDErrSig.Get() != "" }, func() {
+				kui.Text(func() string { return a.AddWDErrSig.Get() }).FontSize(a.fs(FontXS)).
+					Foreground(func() kui.Color { return a.activePaletteOnUI().DiffRed })
+			}, func() {})
 			rightButtonsRow(func() {
 				a.secBtn(func() string { return "取消" }, "btn-cancel-add-ws", func() { a.AddWDSig.Set(false) })
-				a.priBtn(func() string { return "添加" }, "btn-confirm-add-ws", func() {
+				a.secBtn(func() string { return "选择文件夹…" }, "btn-pick-add-ws", func() { a.pickWorkspaceFolder() })
+				addBtn := a.priBtn(func() string { return "添加" }, "btn-confirm-add-ws", func() {
 					p := strings.TrimSpace(a.AddWDPathSig.Peek())
 					a.AddWDSig.Set(false)
 					if p != "" {
 						a.AddWorkspace(p)
 					}
 				})
+				addBtn.Style(kui.Disabled(func() bool { return a.AddWDPathSig.Get() == "" }))
 			})
 		})
+		// Open the native folder picker as soon as the dialog mounts.
+		if a.opts.PickDirectory != nil {
+			kui.NewEffect(func() { a.pickWorkspaceFolder() })
+		}
 	})
 
 	// Remove workspace confirmation (400).
@@ -754,17 +774,21 @@ func (a *DesktopApp) buildConfirmOverlays() {
 			a.modalHeader("重新绑定工作区路径", func() { a.RebindOpenSig.Set(false) }, "btn-close-rebind")
 			kui.Text("原路径：").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
 			kui.Text(func() string { return a.RebindOldCWD.Get() }).FontSize(a.fs(FontXS)).Monospace()
-			kui.Text("新路径（请明确核对）：").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
-			a.modalTextInput(a.RebindNewCWD, "").Monospace()
-			kui.Text("将先释放打开的会话句柄再重新绑定；成功后重新打开并重新启用授权与确认目标，不自动续跑。").FontSize(a.fs(FontXS)).
+			kui.Text("选择新的工作区文件夹后将立即重新绑定；将先释放打开的会话句柄，成功后重新打开并重新启用授权与确认目标，不自动续跑。").FontSize(a.fs(FontXS)).
 				Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+			kui.Show(func() bool { return a.RebindErrSig.Get() != "" }, func() {
+				kui.Text(func() string { return a.RebindErrSig.Get() }).FontSize(a.fs(FontXS)).
+					Foreground(func() kui.Color { return a.activePaletteOnUI().DiffRed })
+			}, func() {})
 			rightButtonsRow(func() {
 				a.secBtn(func() string { return "取消" }, "btn-cancel-rebind", func() { a.RebindOpenSig.Set(false) })
-				a.priBtn(func() string { return "确认重新绑定" }, "btn-confirm-rebind", func() {
-					a.ConfirmRebind(a.RebindNewCWD.Peek())
-				})
+				a.priBtn(func() string { return "选择文件夹…" }, "btn-pick-rebind", func() { a.pickRebindFolder(false) })
 			})
 		})
+		// Open the native folder picker as soon as the dialog mounts.
+		if a.opts.PickDirectory != nil {
+			kui.NewEffect(func() { a.pickRebindFolder(true) })
+		}
 	})
 
 	// Delete archived session confirmation (400).
@@ -787,7 +811,12 @@ func (a *DesktopApp) buildConfirmOverlays() {
 				}
 				return "彻底删除会话「" + title + "」？"
 			}, func() { a.DeleteConfirmIDSig.Set("") }, "btn-close-delete-session")
-			kui.Text("只从本机彻底删除这条归档会话及其消息，不影响工作区里的文件。删除后应用内不可恢复，仅清理不再被引用的附件。").FontSize(a.fs(FontSM)).
+			kui.Text(func() string {
+				if a.isArchivedSession(a.DeleteConfirmIDSig.Get()) {
+					return "只从本机彻底删除这条归档会话及其消息，不影响工作区里的文件。删除后应用内不可恢复，仅清理不再被引用的附件。"
+				}
+				return "只从本机彻底删除这条会话及其消息（会先归档再删除），不影响工作区里的文件。删除后应用内不可恢复，仅清理不再被引用的附件。"
+			}).FontSize(a.fs(FontSM)).
 				Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
 			rightButtonsRow(func() {
 				a.secBtn(func() string { return "取消" }, "btn-cancel-delete", func() { a.DeleteConfirmIDSig.Set("") })
@@ -795,7 +824,7 @@ func (a *DesktopApp) buildConfirmOverlays() {
 					id := a.DeleteConfirmIDSig.Peek()
 					a.DeleteConfirmIDSig.Set("")
 					if id != "" {
-						a.DeleteArchived(message.SessionID(id))
+						a.DeleteSession(message.SessionID(id))
 					}
 				})
 			})

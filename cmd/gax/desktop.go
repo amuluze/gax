@@ -198,6 +198,24 @@ func runDesktop(args []string, stdout, stderr io.Writer) int {
 				}
 				return paths
 			},
+			PickDirectory: func(initialDir string) (string, error) {
+				if w == nil {
+					return "", nil
+				}
+				paths, err := w.OpenFile(app.FileDialogOptions{
+					Title:            "选择工作区文件夹",
+					Prompt:           "选择",
+					Directory:        initialDir,
+					AllowDirectories: true,
+				})
+				if err != nil {
+					return "", err
+				}
+				if len(paths) == 0 {
+					return "", nil
+				}
+				return paths[0], nil
+			},
 		})
 		_ = desktop.BuildRootView()
 	}
@@ -209,6 +227,13 @@ func runDesktop(args []string, stdout, stderr io.Writer) int {
 		cc()
 		fmt.Fprintf(stderr, "gax: 创建桌面窗口失败：%v\n", err)
 		return 1
+	}
+	// Align native traffic lights with the custom 44pt header row; re-apply on
+	// the first main-thread UI tick after the run loop starts.
+	alignWindowTrafficLights(cfg.Title, uiapp.TitleBarHeight)
+	if eng := w.Engine(); eng != nil {
+		title := cfg.Title
+		_ = eng.Post(func() { alignWindowTrafficLights(title, uiapp.TitleBarHeight) })
 	}
 	if resumeID != "" && desktop != nil {
 		eng := w.Engine()

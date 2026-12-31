@@ -42,7 +42,7 @@ func TestSettingsDialogCardGeometryAndResize(t *testing.T) {
 	for _, step := range []struct{ nav, text string }{
 		{"about", "v1.5.2"},
 		{"about", "原生窗口与自绘界面。"},
-		{"about", "internal/term 移植自 motty。"},
+		{"about", "internal/term 自研 VT 屏幕模型。"},
 		{"keys", "非 macOS 平台把 ⌘ 换成 Ctrl。快捷键暂不可自定义。"},
 		{"archive", "还没有已归档的会话"},
 	} {

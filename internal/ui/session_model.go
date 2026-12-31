@@ -611,6 +611,16 @@ func (c *SessionController) applyOneEventOnUI(ev session.Event) {
 		}
 		prevRun := c.snap.Stamp.Run
 		c.snap.State = re.State
+		if re.State != session.StateIdle {
+			// EventRun proves no admission is pending anymore; drop the stale
+			// snapshot field until the async snapshot refresh confirms it.
+			c.snap.Admitting = nil
+		}
+		if re.State == session.StateRunning && c.NoticeSig.Peek() == "正在提交…" {
+			// The admission was accepted; clear the submission notice before
+			// the layout settles so it cannot shift controls under a click.
+			c.NoticeSig.Set("")
+		}
 		if re.Result != nil {
 			r := *re.Result
 			c.snap.LastRun = &r
@@ -1005,6 +1015,21 @@ func (c *SessionController) PrimaryButtonAction() {
 	if c.CancellingAdmissionSig.Peek() {
 		return
 	}
+	switch c.snap.State {
+	case session.StateRunning, session.StateWaiting:
+		// 活动任务与等待后台命令都保留停止入口（§5.3）。先于 Admitting
+		// 判断：EventRun 可能先把状态推进到运行中，而快照中的旧 Admitting
+		// 尚未被异步刷新清空，此时圆钮必须是停止而不是取消提交。
+		rid := c.snap.Stamp.Run
+		c.NoticeSig.Set("正在停止…")
+		go c.simpleOpWorker("停止失败：", func(ctx context.Context) error {
+			_, err := c.sess.Control().Abort(ctx, rid, session.Interrupt)
+			return err
+		}, func() { c.refreshSnapshotOnUI() })
+		return
+	case session.StateStopping:
+		return // disabled while stopping
+	}
 	if len(c.snap.Admitting) > 0 {
 		pid := c.snap.Admitting[0]
 		c.CancellingAdmissionSig.Set(true)
@@ -1012,20 +1037,7 @@ func (c *SessionController) PrimaryButtonAction() {
 		go c.cancelAdmissionWorker(pid)
 		return
 	}
-	switch c.snap.State {
-	case session.StateRunning, session.StateWaiting:
-		// 活动任务与等待后台命令都保留停止入口（§5.3）。
-		rid := c.snap.Stamp.Run
-		c.NoticeSig.Set("正在停止…")
-		go c.simpleOpWorker("停止失败：", func(ctx context.Context) error {
-			_, err := c.sess.Control().Abort(ctx, rid, session.Interrupt)
-			return err
-		}, func() { c.refreshSnapshotOnUI() })
-	case session.StateStopping:
-		return // disabled while stopping
-	default:
-		c.SubmitDraft(false)
-	}
+	c.SubmitDraft(false)
 }
 
 func (c *SessionController) cancelAdmissionWorker(pid message.PromptID) {

@@ -1,0 +1,114 @@
+# gax 文档系统规范 v1.6（项目版）
+
+> 更新：2026-12-31。本文规定 gax 仓库中「哪类事实写在哪、谁负责、怎样随代码更新、怎样证明没写错」。它不重复产品介绍、token 取值、接口签名或批次证据；这些分别属于下列权威载体。
+>
+> **修订**：v1.6（2026-12-31）门禁新增结构守卫：`.docs/go-kernel.md` 的 Go 代码块语法可解析且首行 `// path` 指向真实文件、全部受管文档 Markdown 表格列数一致、根 / `.docs/` 下未登记 Markdown 与未引用资产检出、`.gitignore` 保留过程产物忽略项；同步清理说明。
+> v1.5（2026-12-31）清理过时内容：删除已收口的仓库内过程计划（`.plans/`），清理 README 中重复批次实现细节与过时状态句，修正架构 / 批次的失效状态与包名；门禁新增过程产物残留检查、过时状态短语黑名单与 README 入口体积上限（≤16 KiB）。
+> v1.4（2026-12-31）门禁新增事实与引用校验：GitHub 风格标题锚点（`#anchor`）、导航表至少 3 条任务行且含 `§` 引用、README/AGENTS 的 `go` 命令包路径存在、`go.mod` Go 版本与文档一致、图标词表与 `internal/ui/icons.go` 集合一致、`model.Catalog` 方法数声明与 `sdk/model/catalog.go` 一致、受管文档在 `DOCUMENT.md` 登记。
+> v1.3（2026-12-31）每份主文档新增「阅读导航」表（任务 → 最小必读 + 按需补读），支持按章懒加载；门禁增加导航表存在、章节号唯一、代码围栏闭合、架构图 SVG 版本与跨文档头部版本引用检查；四条长文档（架构 / 内核 / 批次 / 图索引）补齐 §0 导航。
+> v1.2（2026-12-31）文档门禁接入 `go test ./scripts/doccheck`（随 `go test ./...` 运行）与 CI `.github/workflows/docs.yml`（push / PR）；检查面扩展到代码耦合事实：引用仓库路径存在、`internal/`/`sdk/` 包清单覆盖、`go.mod` 钉版与 `THIRD_PARTY_NOTICES`/README/架构同步、K/G/S/TC 引用范围、文档头修订日期与门禁登记。
+> v1.1（2026-12-31）设计规范拆为根总纲 `DESIGN.md` + 产品面模块 `.docs/design/desktop.md`（v1.14），更新分层表、所有权与版本同步项；新增文档门禁 `scripts/doccheck`（`go run ./scripts/doccheck`）并登记到最小验证与健康状态。v1.0（2026-12-31）初版：事实分层、裁决顺序、更新流程与检查清单。
+
+## 0. 定位与阅读顺序
+
+gax 是 Go 实现、Kite 原生 GUI 为宿主、Headless CLI 可独立运行的桌面 Coding Agent。文档按事实类型分层，每类事实只有一个权威落点：
+
+| 事实类型 | 权威载体 | 写什么 | 不写什么 |
+|---|---|---|---|
+| 入口、构建 / 运行 / 测试命令、当前已接入能力 | [README.md](README.md) | 可操作入口、公开控制面摘要、文档索引 | 行为裁决正文、视觉规格 |
+| 行为契约：会话、双 Shell、会话树、压缩、审批、扩展口、失败语义 | [.docs/architecture.md](.docs/architecture.md)（v4.10） | 必须成立的行为、边界与可重放场景 S1–S12 | 视觉与交互呈现、实现进度细节 |
+| Go 公开类型 / 包边界 / 并发与存储协议 / 内核验证项 | [.docs/go-kernel.md](.docs/go-kernel.md)（v2.10） | 公开签名、goroutine 所有权、JSONL 协议、K01–K63、G01–G93 裁决 | 产品介绍、视觉验收 |
+| 架构图与跨层读图入口 | [.docs/architecture-diagrams.md](.docs/architecture-diagrams.md)（v2.10）与 `.docs/assets/*.svg` | 分层、双 Shell 隔离、投递与证据边界 | 新行为裁决（冲突时以架构正文为准） |
+| 桌面设计意图、视觉基调、通用文案 / 无障碍 / 改稿规则 | [DESIGN.md](DESIGN.md)（根总纲，v1.14） | 应然设计意图、受众与基线、唯一视觉主角、通用规则与评审清单 | 产品面 token 取值、页面 / 组件规格、缺口台账、领域判定 |
+| 桌面产品面 token、页面地图、布局、组件、文案表、响应式与视觉验收 | [.docs/design/desktop.md](.docs/design/desktop.md)（v1.14） | token 表、页面 / 弹层 / 组件规格、关键文案、`TC-xx` 缺口台账 | 领域判定、已实现声明、通用规则正文 |
+| 设计稿（版式、色值字面量、文案原文、组件几何） | `.pen/gax.ax`（ax 1.6，38 页 / 14 symbol） | 长什么样 | 意图解释、状态机；`.pen/gax.back.ax` 为备份稿，不作权威 |
+| 实现批次、里程碑与四态证据 | [.docs/batches.md](.docs/batches.md)（v2.10） | 批次拆分、每批已执行证据与未执行项 | 新契约正文 |
+| 当前实现事实与可运行验证 | `internal/`、`sdk/`、`cmd/`、`*_test.go` | 是否已实现、测试如何验证 | 规范来源；与文档冲突时记入缺口台账 |
+| 第三方依赖与许可证 | [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES)、`go.mod` / `go.sum` | 实际模块版本、钉定 commit 与许可证 | 功能设计 |
+| 过程计划（仅本地，不入库） | `.plans/`、`.specs/tasks/`（`.gitignore` 忽略） | 实施顺序与任务拆分（过程产物） | 稳定契约；收口后清理，结论回写长期文档，仓库内不得保留过程 Markdown |
+| 协作入口、文档地图、开发命令与协作约束 | [AGENTS.md](AGENTS.md) | 导航中枢：文档地图、门禁命令、目录与协作约束 | 事实正文（指向所有者文档） |
+| 文档系统规则（本文） | [DOCUMENT.md](DOCUMENT.md) | 文档分层、权威顺序、更新流程、门禁与检查 | 项目事实正文 |
+
+**裁决顺序**（冲突时）：行为契约 `architecture.md` → 跨包契约 `go-kernel.md` → 设计根总纲 `DESIGN.md` → 产品面模块 `desktop.md` → 设计稿 `.pen/gax.ax` → 实现代码。Go 签名无法表达行为时先登记 `go-kernel.md` §8.2 缺口并修订签名，不得删减行为或私加未声明字段；设计稿与规范差异登记 `desktop.md` §8.3，不得静默反推设计意图。
+
+**版本与日期**：主文档各自带版本号与修订日期（当前 `architecture v4.10` / `go-kernel v2.10` / `architecture-diagrams v2.10` / `batches v2.10` / `DESIGN v1.14` / `desktop v1.14`，均 2026-12-31；本规范 v1.6）。设计规范拆分为根总纲与产品面模块后，两份设计文件共享同一版本号与内容基线；章节编号全局统一，未在 `DESIGN.md` 出现的编号属于 `desktop.md`。每次修订同时更新：文首版本与修订说明、`DESIGN.md` §1.1 的载体版本行、`README.md` 文档索引表、跨文档引用中的 `vX.Y`。历史修订段保留在文首，不删除历史裁决依据。
+
+**证据口径**：验收与批次的单项状态只用四态：`通过 / 失败 / 未执行 / 不可验证`。设计缺口状态只用 `open / decided / fixed / wontfix`。`fixed` 只表示契约 / 规范 / 稿面差异已闭合，不代表真机截图或行为测试已通过；未执行项不得用源码审查、编译成功或上游结果冒充。
+
+## 1. 所有权与维护
+
+| 载体 | 维护触发 | 必须同步 |
+|---|---|---|
+| `README.md` | 新增入口 / 命令、接入界面能力、依赖钉版、文档版本 | 文档索引表、版本号、测试命令、未执行范围 |
+| `.docs/architecture.md` | 行为、边界、包 / 进程归属、Kite 协同项变化 | 行为契约、S 场景、包图、版本与修订说明；影响 `DESIGN.md` §1.1、`batches.md` 时同改 |
+| `.docs/go-kernel.md` | 公开签名、包依赖、goroutine 所有权、存储格式、内核裁决 | 签名/包表、K01–K63、G 缺口表、版本；冲突先登记 `open` 再修订 |
+| `DESIGN.md`（根总纲） | 设计意图、视觉基调、通用文案 / 无障碍 / 改稿规则变化 | 对应章节、DESIGN.md §1.3 拆分状态、DESIGN.md §1.1 载体版本行、`README.md` 索引、版本 |
+| `.docs/design/desktop.md`（产品面模块） | 交互 / 布局 / token / 文案 / 响应式变化，或实现与设计出现差异 | 对应章节、desktop.md §5.5 图标词表、§6.4 文案表、§8.2 验收口径、§8.3 `TC-xx` 台账；设计稿未同步时登记 `TC` |
+| `.pen/gax.ax` | 设计意图与稿面同步的视觉变更 | token 与页面几何；`.pen/gax.back.ax` 仅备份，不随每次修订强制同步 |
+| `.docs/batches.md` | 批次范围 / 证据变化 | 批次拆分、batches.md §3.3 实测命令 / 结果、未执行项、版本 |
+| `.docs/architecture-diagrams.md` 与 `.docs/assets/*.svg` | 架构、包图或版本变化 | 图节点 / 连线和版本行；不新增裁决 |
+| `THIRD_PARTY_NOTICES` / `go.mod` / `go.sum` | 依赖增减、版本升级、移除 vendored 源码 | 模块版本 / commit、许可证、直接 / 传递依赖说明；同步 README 钉版说明与涉及文档中的版本描述 |
+| `AGENTS.md` | 文档地图、开发命令、协作约束或顶层目录变化 | 文档地图链接、门禁命令、协作约束；不复制事实正文 |
+| `scripts/doccheck` 与 `.github/workflows/docs.yml` | 受管文档、检查项、门禁命令或 CI 触发条件变化 | 检查实现与测试（`doccheck_test.go`）、`DOCUMENT.md` §2.1/§4、`README.md` 索引、`AGENTS.md` 门禁命令 |
+| `DOCUMENT.md` | 文档结构、权威顺序、流程或门禁变化 | 本文、`README.md` 文档索引、`AGENTS.md` 入口与 `scripts/doccheck` |
+
+**入口与细节分离**：`README.md` 只作入口摘要（构建 / 运行 / 测试命令、公开控制面摘要、文档索引），不超过 16 KiB；实现细节、切片的已执行验证与未执行项归 `batches.md`、`architecture.md` 与 `go-kernel.md`，不在 README 复述。
+
+**单一落点**：一条规则只在一处写正文，其他位置只引用（带章节号）。跨文件引用必须带文件限定（如 `desktop.md §5.2`、`go-kernel.md §8.2`）；行号引用仅在必要时使用，优先文件 / 符号引用。设计规范正文（`DESIGN.md` / `desktop.md`）不写实现状态，差异集中记入 `desktop.md` §8.3；设计细节不写进 `architecture.md` / `go-kernel.md`。
+
+**当前、历史与计划**：`*.md` 主文档的正文写当前有效口径；文首「修订」段和 `batches.md` 的测试记录保留带日期的事实；`.plans/` 是过程产物，不参与契约裁决。历史快照保留来源和日期，不悄悄改成当前口径。
+
+## 2. 更新流程（每次改动按序执行）
+
+1. **判定事实类型与影响面**：行为 / 内核 / 设计（总纲或产品面）/ 批次证据 / 对外入口 / 依赖。涉及多个类型时，按裁决顺序先改上游，再改下游引用。
+2. **改正文**：契约类改动先落 `architecture.md` / `go-kernel.md`；签名与行为冲突先登记 G 缺口（`open` → 裁决后 `fixed`）；设计意图 / 通用规则落 `DESIGN.md`，产品面规格落 `desktop.md`；批次与实测证据落 `batches.md`。
+3. **同步版本与引用**：更新主文档标题与文首修订说明、`DESIGN.md` §1.1 版本行、`README.md` 文档索引表与功能摘要；全局搜索旧版本号、旧依赖版本（如 Kite 展示版本 vs `go.mod` 模块钉版）与已删除概念（例：不存在的 `internal/prompt`、已移除的 motty 署名）。
+4. **登记差异与证据**：稿面未同步的交互进入 `desktop.md` §8.3 `TC-xx`；行为 / 签名缺口进入 `go-kernel.md` §8.2 `Gxx`；新增已执行验证写入 `batches.md` §3.3 表格，未执行的保持 `未执行` 并列明原因。
+5. **依赖变动**：更新 `go.mod` / `go.sum` 与 `THIRD_PARTY_NOTICES`；确认 README 钉版说明、架构 §8.1 / 内核 G36 与批次 §3.3.1 一致。
+6. **验证**：代码类改动按下方命令执行；文档类改动执行文档门禁与下方最小检查。最终报告只写实际执行过的检查及结果。
+
+### 2.1 与代码改动对应的最小验证
+
+| 变更 | 最小验证 | 当前仓库命令 |
+|---|---|---|
+| 仅文档 | 载体存在、链接有效、章节引用有效、版本一致、计数与编号覆盖一致、引用路径与包清单存在、依赖钉版一致、旧版本 / 已删概念无残留 | `go run ./scripts/doccheck` 或 `go test ./scripts/doccheck`（`go test ./...` 自动包含）；`git diff --check` |
+| Go 代码（行为不变） | `gofmt` 检查、`go build ./...`、受影响包测试 | `go test ./affected/pkg`；`go vet ./affected/pkg` |
+| Go 代码（行为变化） | 受影响测试 + 调用方断言；每项已命名边界场景执行 | `go test -race ./affected/pkg ./callers/pkg`；桌面 `CGO_ENABLED=0 go test -tags desktop ./internal/ui ./cmd/gax` |
+| 依赖 / 构建 | 默认构建导入图、桌面构建、许可证声明 | `go list -deps ./cmd/gax` 不含 `github.com/amuluze/kite` / `internal/ui` / `internal/termhost`；`CGO_ENABLED=0 go build -tags desktop ./cmd/gax` |
+| 设计 / 交互 | 设计文档章节、稿面（若改稿）与缺口台账；真机截图另记四态 | `go run ./scripts/doccheck`；按 `desktop.md` §8.2 执行；无窗口环境记 `不可验证` 或 `未执行` |
+
+**文档门禁 `scripts/doccheck`** 有三种等效触发方式：`go run ./scripts/doccheck`（人工 / 本地）、`go test ./scripts/doccheck`（随 `go test ./...` 自动运行）、`.github/workflows/docs.yml`（push / PR 的 CI）。它检查结构一致性与代码耦合事实：受管文档存在与入口索引、根 / `.docs/` 未登记 Markdown 与未引用资产、内部链接与标题锚点（GitHub 风格 slug）、跨文件章节引用、主文档版本号与 `DOCUMENT.md` / `README.md` / `DESIGN.md` §1.1 的同步、跨文档头部版本引用、`.docs/assets/*.svg` 的架构 / 内核 / 批次版本、`.pen/gax.ax` 与设计文档的页 / token / symbol 计数、K01–K63 / G01–G93 / S1–S12 / TC-xx 编号覆盖且被引用编号必须存在、设计根总纲大小上限、`README.md` 入口体积（≤16 KiB）、每份主文档的「阅读导航」表（≥3 条任务行且含 `§` 引用）、章节号唯一与代码围栏闭合、Markdown 表格列数一致、Go 代码块语法可解析且 `// path` 指向真实文件、文档头修订日期、引用的仓库路径存在（外部 Kite 路径白名单）、README/AGENTS 的 `go` 命令包路径存在、`internal/` / `sdk/` 包目录均出现在 `go-kernel.md` 包表、`go.mod` 钉版版本与 `THIRD_PARTY_NOTICES` / README / 架构基线一致且无 `replace`、`go.mod` Go 版本与文档一致、`desktop.md` 图标词表与 `internal/ui/icons.go` 集合一致、`model.Catalog` 方法数声明与 `sdk/model/catalog.go` 一致、每份受管文档在 `DOCUMENT.md` 登记、门禁在 README / DOCUMENT / AGENTS 中可发现、`.plans/` 与 `.specs/tasks/` 无残留过程 Markdown 且 `.gitignore` 保留其忽略项、已清理的过时状态短语不复发、无 `TODO` / `FIXME` 残留。它不证明契约语义正确、实现已落地或视觉验收通过。
+
+全量测试、竞态（`go test -race ./...`）和 2 小时混合负载 soak 只在发版或批次门禁需要时执行；日常改动跑受影响包与其调用方测试，不用全量跑替代针对性验证。
+
+## 3. 写作约定
+
+- **事实与证据**：每条「已实现」必须有源码 / 测试 / 命令证据；没有则写 `未执行` / `未验证`，不写推测。命令、路径、版本、默认值以当前 `go.mod`、源码和测试为准；示例中的路径与版本要标明基线。
+- **数字与计数**：页数、symbol、图标、token、接口方法数等数字必须来源于 `.pen/gax.ax` 或源码的静态核对并带日期（如「2026-12-29 静态扫描」）；不同来源（稿面 31 图标 vs 实现词表 33 图标）分别写明，不强行合并。可机检的计数（稿面计数、图标词表、`model.Catalog` 方法数）由门禁对照源码核对。
+- **链接**：内部链接用仓库相对路径（如 `[DESIGN.md](DESIGN.md)`、`[.docs/go-kernel.md](.docs/go-kernel.md)`）；文档内章节引用用「文件 + §编号」，不要只写裸编号（跨文件时）。设计规范引用用 `DESIGN.md §x`（根总纲）或 `desktop.md §x`（产品面模块），模块内同文件引用可写 `§x`。
+- **阅读导航与结构**：每份主文档（含设计产品面模块）以「阅读导航」表开头（`## 0. 阅读导航` 或 `## 阅读导航`；列固定为 `任务 | 必读 | 按需补读`），链接用 `§编号`；新增长章节或改章节归属时同步导航表。章节号在同一文件内唯一，代码围栏必须闭合——由门禁强制。
+- **语言与格式**：正文中文；标识符、命令、配置键、错误码、路径保持原样；代码与行内标识用反引号。四态与状态枚举固定写法，不混用同义词。Markdown 表格同一表内列数一致；Go 代码块须为可解析的 Go 语法，`go-kernel.md` 的代码块首行写 `// <仓库相对路径>` 且路径必须存在。
+- **不写**：未经验证的承诺、秘密 / 凭据、不可公开环境值、过时依赖名称、为实现细节造设计规则。设计稿未同步时，`desktop.md` 正文写应然，缺口记入 desktop.md §8.3，不反向改写设计意图来迁就实现。
+- **反模式**：把测试 / 命令结果写进设计规范正文；把设计细节写进 `architecture.md`；把 `fixed` 当成真机验收；把旧版本 / 旧依赖名批量替换却不检查其他文档；把历史修订删掉；在多个文件重复同一规则正文。
+
+## 4. 文档健康与当前待办
+
+- **当前文档健康**：README / DESIGN 根总纲 / 桌面产品面规范 / 架构 / 内核 / 图索引 / 批次 / 三方声明 / 本规范均已同步到 2026-12-31 基线（v4.10 / v2.10 / v1.14 / v1.6），各主文档带「阅读导航」表。文档门禁 `scripts/doccheck` 已建并运行：本地 `go run ./scripts/doccheck`、测试 `go test ./scripts/doccheck`（随 `go test ./...`）、CI `.github/workflows/docs.yml`（push / PR）。它覆盖 §2.1 列出的结构性与代码耦合检查；语义与实现一致性仍靠评审、测试与批次证据。
+- **已知待办（不自动关闭）**：
+  1. `.pen/gax.ax` 尚未同步 v1.13 新增的侧栏顶导航、工作区折叠、可拖栏宽、文档视图、文件夹选择器、终端 rail 精简与活动会话删除文案；差异已登记 `desktop.md` §8.3 TC-32–TC-39。
+  2. 真机 38 页并排视觉验收、中文 IME 人工交互、2 小时混合负载 soak、Developer ID 签名与公证分发仍未执行，状态见 `batches.md` §3.3.4。
+  3. 新增的桌面宿主交互（文档视图、工作区折叠、可拖栏宽、文件夹选择）暂无专项自动化测试，现有测试只覆盖回归与终端 rail / 关于页文案断言。
+  4. 文档门禁只覆盖结构与代码耦合一致性（链接、章节引用、版本、计数、编号范围、引用路径、包清单、依赖钉版、导航与围栏结构、门禁登记），不校验契约语义、实现落地或视觉验收；这些仍按 `batches.md` 四态记录。
+
+## 5. 文档变更检查清单
+
+- [ ] 按裁决顺序确认改的是哪一层（行为 / 内核 / 设计总纲 / 设计产品面 / 批次 / 入口 / 依赖），没有把不同事实混在同一段。
+- [ ] 主文档版本号、修订日期、`DESIGN.md` §1.1、`README.md` 索引与跨文档版本引用已同步。
+- [ ] 新增 / 删除的规则只有一个正文落点，其他位置为引用；跨文件章节引用带文件限定。
+- [ ] 设计稿未同步或实现偏离已在 `desktop.md` §8.3 登记 `TC-xx`；签名 / 行为缺口已在 `go-kernel.md` §8.2 登记 `Gxx`；状态正确。
+- [ ] 批次证据区分 `通过 / 失败 / 未执行 / 不可验证`，并附实际命令与日期；未执行的未写成通过。
+- [ ] 依赖变化已同步 `go.mod` / `go.sum` / `THIRD_PARTY_NOTICES` 与 README / 架构 / 内核 / 批次说明。
+- [ ] 已执行 `go run ./scripts/doccheck`（或 `go test ./scripts/doccheck`）并处理全部失败项；CI `.github/workflows/docs.yml` 覆盖同一检查；全局搜索旧版本号、旧依赖名、已删除概念无残留。
+- [ ] 主文档的「阅读导航」表已随章节变化同步（`任务 | 必读 | 按需补读`）。
+- [ ] 过程产物（`.plans/`、`.specs/tasks/`）已清理，结论已回写长期文档；README 未复述批次证据且 ≤16 KiB。
+- [ ] 涉及代码按变更类型执行了对应测试；未执行项已如实标注。

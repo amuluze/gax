@@ -90,6 +90,30 @@ func pumpTesterUntil(t *testing.T, tst *kui.Tester, desc string, cond func() boo
 	t.Fatalf("tester condition timed out: %s", desc)
 }
 
+// histHasText reports whether the rendered history contains a text part with
+// the given substring (used to wait for the event-driven history update).
+func histHasText(ctrl *SessionController, substr string) bool {
+	for _, h := range ctrl.HistSig.Peek() {
+		if h.Message == nil {
+			continue
+		}
+		for _, p := range h.Message.Parts {
+			if txt, ok := p.(message.Text); ok && strings.Contains(string(txt), substr) {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// settleTester drains any already-posted UI work and repaints twice so a
+// following coordinate click sees a stable layout.
+func settleTester(tester *kui.Tester) {
+	tester.Pump()
+	time.Sleep(2 * time.Millisecond)
+	tester.Pump()
+}
+
 func newUITestRuntime(t *testing.T, prov model.Provider, tools []tool.Registration) (sdk.Runtime, string) {
 	t.Helper()
 	dataDir := t.TempDir()
@@ -341,10 +365,16 @@ func TestDesktopFullLoopWithTester(t *testing.T) {
 	tester.Pump()
 	tester.ClickKey("btn-primary-send")
 	pumpTesterUntil(t, tester, "run started and circular button shows square stop icon", func() bool {
-		return ctrl.SnapSig.Peek().State == session.StateRunning && tester.FindKey("icon-square") != nil
+		s := ctrl.SnapSig.Peek()
+		return s.State == session.StateRunning && len(s.Admitting) == 0 &&
+			ctrl.NoticeSig.Peek() == "" && ctrl.DraftSig.Peek() == "" &&
+			histHasText(ctrl, "开始长任务") && tester.FindKey("icon-square") != nil
 	})
 	<-started1
-	tester.ClickKey("btn-primary-send") // circular button while running = stop, not steer send
+	settleTester(tester)
+	if !tester.ClickKey("btn-primary-send") { // circular button while running = stop, not steer send
+		t.Fatal("circular button not clickable while running")
+	}
 	pumpTesterUntil(t, tester, "circular button interrupted run", func() bool {
 		return ctrl.SnapSig.Peek().State == session.StateIdle && ctrl.SnapSig.Peek().LastRun != nil && ctrl.SnapSig.Peek().LastRun.Outcome == session.RunStopped
 	})
@@ -365,21 +395,36 @@ func TestDesktopFullLoopWithTester(t *testing.T) {
 	tester.Pump()
 	tester.ClickKey("btn-primary-send")
 	pumpTesterUntil(t, tester, "second run started", func() bool {
-		return ctrl.SnapSig.Peek().State == session.StateRunning
+		s := ctrl.SnapSig.Peek()
+		return s.State == session.StateRunning && len(s.Admitting) == 0 &&
+			ctrl.NoticeSig.Peek() == "" && ctrl.DraftSig.Peek() == "" &&
+			histHasText(ctrl, "第二个长任务")
 	})
 	<-started2
+	settleTester(tester)
 	ctrl.OnDraftEdited("请改成更短的实现")
 	tester.Pump()
 	if !tester.ClickKey("composer-input") {
 		t.Fatal("composer-input not clickable to focus")
 	}
+	if got := tester.FocusedKey(); got != "composer-input" {
+		t.Fatalf("composer-input did not take focus, got %q", got)
+	}
 	tester.Engine().HandleKey(kui.KeyEvent{Key: "Enter", Mods: kui.ModCmd})
 	pumpTesterUntil(t, tester, "steer queued in Pending via Cmd+Enter", func() bool {
-		return len(ctrl.SnapSig.Peek().Pending) > 0
+		return len(ctrl.SnapSig.Peek().Pending) > 0 && ctrl.NoticeSig.Peek() == "" &&
+			tester.FindKey("btn-manage-pending") != nil
 	})
-	tester.ClickKey("btn-manage-pending")
+	settleTester(tester)
+	if !tester.ClickKey("btn-manage-pending") {
+		t.Fatal("btn-manage-pending not clickable")
+	}
 	tester.Pump()
 	steerPID := ctrl.SnapSig.Peek().Pending[0].Receipt.ID
+	pumpTesterUntil(t, tester, "pending panel withdraw button rendered", func() bool {
+		return tester.FindKey("withdraw-"+string(steerPID)) != nil
+	})
+	settleTester(tester)
 	if !tester.ClickKey("withdraw-" + string(steerPID)) {
 		t.Fatal("unclaimed Steer 撤回 button not clickable")
 	}
@@ -419,7 +464,7 @@ func TestDesktopResponsiveBreakpointsSettingsGeometryAboutAndPalette(t *testing.
 		t.Fatalf("initial empty state or status bar missing: %v", tester.Texts())
 	}
 
-	// Breakpoints per DESIGN §7.2.
+	// Breakpoints per .docs/design/desktop.md §7.2.
 	app.ApplyViewportOnUI(1180, 780)
 	if app.RailWidthSig.Peek() != 400 || !app.SidebarOpenSig.Peek() {
 		t.Fatal(">=1180 should give rail 400 and sidebar open")
@@ -475,7 +520,7 @@ func TestDesktopResponsiveBreakpointsSettingsGeometryAboutAndPalette(t *testing.
 	// About tab: first row Kite v1.5.2.
 	app.SettingsTabSig.Set("about")
 	tester.Pump()
-	for _, want := range []string{"Kite", "v1.5.2", "原生窗口与自绘界面。", "internal/term 移植自 motty。"} {
+	for _, want := range []string{"Kite", "v1.5.2", "原生窗口与自绘界面。", "internal/term 自研 VT 屏幕模型。"} {
 		if !tester.HasText(want) {
 			t.Fatalf("about settings missing %q; texts=%v", want, tester.Texts())
 		}

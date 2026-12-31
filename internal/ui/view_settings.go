@@ -1148,7 +1148,7 @@ func (a *DesktopApp) buildAboutSettingsTab() {
 		infoRow("数据目录", "存放会话、模型配置与附件。", a.dataDirLabel(), true)
 	})
 	a.settingsCard("致谢", func() {
-		infoRow("终端引擎", "internal/term 移植自 motty。", "motty · Apache-2.0", false)
+		infoRow("终端引擎", "internal/term 自研 VT 屏幕模型。", "VT100 / xterm", false)
 		infoRow("画布字体", "设计稿导出用的内嵌子集。", "Noto Sans SC · OFL", true)
 	})
 }

@@ -1,5 +1,7 @@
-/gax
-/dist/
-/gax-export/
-/.omp/
-/.specs/tasks/
+gax
+gax-desktop
+dist/
+gax-export/
+.omp/
+.specs/tasks/
+.plans/

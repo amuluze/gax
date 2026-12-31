@@ -25,7 +25,7 @@
     "traffic-red": {"$type": "color", "$value": {"light": "#FF5F57", "dark": "#FF5F57"}},
     "traffic-yellow": {"$type": "color", "$value": {"light": "#FEBC2E", "dark": "#FEBC2E"}},
     "traffic-green": {"$type": "color", "$value": {"light": "#28C840", "dark": "#28C840"}},
-    "term-bg": {"$type": "color", "$value": {"light": "#EEEDE8", "dark": "#0A0A09"}},
+    "term-bg": {"$type": "color", "$value": {"light": "#F8F7F3", "dark": "#161514"}},
     "term-text": {"$type": "color", "$value": {"light": "#24231F", "dark": "#F2F1EC"}},
     "term-dim": {"$type": "color", "$value": {"light": "#69665E", "dark": "#9B998F"}},
     "term-green": {"$type": "color", "$value": {"light": "#257048", "dark": "#3FB27F"}},
@@ -7607,10 +7607,10 @@
                               "children": [
                                 {"id": "sa-r-term-l", "kind": "frame", "layout": "vertical", "gap": "$space-2", "width": "fill_container", "children": [
                                   {"id": "sa-r-term-l-t", "kind": "text", "text": "终端引擎", "fontSize": "$text-md", "fontWeight": "500", "fontFamily": "$font-ui", "fill": "$text-primary"},
-                                  {"id": "sa-r-term-l-d", "kind": "text", "text": "internal/term 移植自 motty。", "fontSize": "$text-xs", "fontWeight": "400", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
+                                  {"id": "sa-r-term-l-d", "kind": "text", "text": "internal/term 自研 VT 屏幕模型。", "fontSize": "$text-xs", "fontWeight": "400", "fontFamily": "$font-ui", "fill": "$text-tertiary"}
                                 ]},
                                 {"id": "sa-r-term-in", "kind": "frame", "gap": "$space-8", "padding": ["$space-6", "$space-10"], "width": 180, "height": 30, "alignItems": "center", "fill": "$bg-input", "cornerRadius": "$radius-control", "children": [
-                                  {"id": "sa-r-term-in-v", "kind": "text", "text": "motty · Apache-2.0", "fontSize": "$text-md", "fontWeight": "400", "fontFamily": "$font-mono", "wrap": "nowrap", "fill": "$text-primary"}
+                                  {"id": "sa-r-term-in-v", "kind": "text", "text": "VT100 / xterm", "fontSize": "$text-md", "fontWeight": "400", "fontFamily": "$font-mono", "wrap": "nowrap", "fill": "$text-primary"}
                                 ]}
                               ]
                             },

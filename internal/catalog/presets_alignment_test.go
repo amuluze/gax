@@ -2,7 +2,7 @@ package catalog
 
 import "testing"
 
-// TestPresetsMatchDesignGroupsAndEndpoints verifies DESIGN.md §5.4 preset table
+// TestPresetsMatchDesignGroupsAndEndpoints verifies .docs/design/desktop.md §5.4 preset table
 // and pg-settings-model-presets four-group list (自定义 + 官方 API 7 + 网关 3 + 本地 1 + 离线 1).
 func TestPresetsMatchDesignGroupsAndEndpoints(t *testing.T) {
 	list := DefaultPresets()

@@ -2,233 +2,486 @@ package term
 
 import (
 	"strconv"
-	"strings"
+	"unicode/utf8"
 )
 
-// The bytes the Backspace key can stand for. DEL is the erase character of
-// every modern Unix, which an sshd also tells the pty when Motty names it
-// (sshconn), and is what the key sends unless a host chooses otherwise. A
-// device console with a line editor of its own may erase on BS alone, which no
-// handshake can tell the terminal, so a serial or Telnet host can choose it.
+// Key is one normalized, platform-independent keyboard identity.
+type Key uint16
+
 const (
-	DeleteByte byte = 0x7f
-	CtrlHByte  byte = 0x08
+	KeyUnknown Key = iota
+	KeyTab
+	KeyEnter
+	KeySpace
+	KeyEscape
+	KeyLeft
+	KeyRight
+	KeyUp
+	KeyDown
+	KeyHome
+	KeyEnd
+	KeyBackspace
+	KeyDelete
+	KeyPageUp
+	KeyPageDown
+	KeyInsert
+	KeyF1
+	KeyF2
+	KeyF3
+	KeyF4
+	KeyF5
+	KeyF6
+	KeyF7
+	KeyF8
+	KeyF9
+	KeyF10
+	KeyF11
+	KeyF12
+	KeyShiftLeft
+	KeyShiftRight
+	KeyControlLeft
+	KeyControlRight
+	KeyAltLeft
+	KeyAltRight
+	KeyMetaLeft
+	KeyMetaRight
 )
 
-// EncodeKey turns a raw key event into the bytes a program reading a terminal
-// expects, following xterm. Named keys encode by Key; a chord such as Control+C
-// arrives with Key unknown and its character in text. backspace is the byte the
-// Backspace key stands for (DeleteByte or CtrlHByte; zero is DeleteByte). It
-// returns nil for keys that mean nothing to the program (a Command chord that is not one of the
-// line edits below belongs to the application, which is why this path sends
-// nothing for it; EncodeKeyEvent decides who owns the chord when the program
-// reports kitty keys).
+// Modifiers is a bitset of active keyboard modifiers.
+type Modifiers uint8
+
+const (
+	ModifierShift Modifiers = 1 << iota
+	ModifierControl
+	ModifierAlt
+	ModifierMeta
+)
+
+// IsModifier reports whether key is a modifier-only key.
+func (key Key) IsModifier() bool {
+	return key >= KeyShiftLeft
+}
+
+// Modifier returns the Modifiers bit for a modifier-only key.
+func (key Key) Modifier() Modifiers {
+	switch key {
+	case KeyShiftLeft, KeyShiftRight:
+		return ModifierShift
+	case KeyControlLeft, KeyControlRight:
+		return ModifierControl
+	case KeyAltLeft, KeyAltRight:
+		return ModifierAlt
+	case KeyMetaLeft, KeyMetaRight:
+		return ModifierMeta
+	}
+	return 0
+}
+
+// KeyEvent is a raw terminal key event. Named keys use Key; printable
+// chords keep Key Unknown and carry the character in Text/Typed.
+type KeyEvent struct {
+	Key       Key
+	Modifiers Modifiers
+	Repeat    bool
+	Release   bool
+	Text      string
+	Typed     string
+}
+
+// CtrlByte maps an ASCII rune to the control byte a terminal sends for
+// Ctrl+<rune>.
+func CtrlByte(r rune) byte {
+	switch {
+	case r >= 'a' && r <= 'z':
+		return byte(r-'a') + 1
+	case r >= 'A' && r <= 'Z':
+		return byte(r-'A') + 1
+	case r == ' ' || r == '@' || r == '2':
+		return 0
+	case r >= '[' && r <= '_':
+		return byte(r-'[') + 27
+	case r == '?':
+		return 0x7f
+	}
+	return byte(r) & 0x1f
+}
+
+func modParam(m Modifiers) int {
+	n := 1
+	if m&ModifierShift != 0 {
+		n++
+	}
+	if m&ModifierAlt != 0 {
+		n += 2
+	}
+	if m&ModifierControl != 0 {
+		n += 4
+	}
+	if m&ModifierMeta != 0 {
+		n += 8
+	}
+	return n
+}
+
+// EncodeKey encodes key with text using the classic xterm sequence rules.
 func EncodeKey(key Key, modifiers Modifiers, text string, appCursorKeys bool, backspace byte) []byte {
-	if modifiers&ModifierMeta != 0 {
-		letter, ok := CommandLineEdit(key, modifiers)
-		if !ok {
-			return nil
-		}
-		return EncodeKey(KeyUnknown, ModifierControl, letter, appCursorKeys, backspace)
+	return EncodeKeyEvent(KeyEvent{Key: key, Modifiers: modifiers, Text: text}, 0, appCursorKeys, backspace)
+}
+
+// EncodeKeyEvent encodes one key event using the active keyboard protocol.
+// flags is the kitty keyboard protocol bitset.
+func EncodeKeyEvent(event KeyEvent, flags uint32, appCursorKeys bool, backspace byte) []byte {
+	return encodeKeyEvent(event, flags, 0, appCursorKeys, backspace)
+}
+
+// EncodeKeyEventWithModifyOtherKeys encodes one key event honoring both the
+// kitty keyboard protocol flags and xterm modifyOtherKeys mode.
+func EncodeKeyEventWithModifyOtherKeys(event KeyEvent, flags uint32, modifyOtherKeys uint8, appCursorKeys bool, backspace byte) []byte {
+	return encodeKeyEvent(event, flags, modifyOtherKeys, appCursorKeys, backspace)
+}
+
+func encodeKeyEvent(event KeyEvent, flags uint32, modifyOtherKeys uint8, appCursorKeys bool, backspace byte) []byte {
+	if event.Key.IsModifier() {
+		return nil
 	}
-	shift := modifiers&ModifierShift != 0
-	alt := modifiers&ModifierAlt != 0
-	control := modifiers&ModifierControl != 0
-	// The xterm modifier parameter: 1 plus shift 1, alt 2, control 4.
-	parameter := 1
-	if shift {
-		parameter += 1
-	}
-	if alt {
-		parameter += 2
-	}
-	if control {
-		parameter += 4
+	mods := event.Modifiers
+	if event.Release && flags == 0 {
+		return nil
 	}
 
-	if backspace == 0 {
-		backspace = DeleteByte
-	}
-	prefix := func(b []byte) []byte { // Alt sends Escape first
-		if alt {
-			return append([]byte{0x1b}, b...)
-		}
+	if b := kittyKeyEvent(event, flags); b != nil {
 		return b
 	}
-	cursor := func(final byte) []byte {
-		if parameter > 1 {
-			return []byte("\x1b[1;" + strconv.Itoa(parameter) + string(final))
-		}
-		if appCursorKeys {
-			return []byte{0x1b, 'O', final}
-		}
-		return []byte{0x1b, '[', final}
-	}
-	tilde := func(number int) []byte {
-		if parameter > 1 {
-			return []byte("\x1b[" + strconv.Itoa(number) + ";" + strconv.Itoa(parameter) + "~")
-		}
-		return []byte("\x1b[" + strconv.Itoa(number) + "~")
-	}
-	function := func(final byte) []byte { // F1-F4 are SS3 sequences
-		if parameter > 1 {
-			return []byte("\x1b[1;" + strconv.Itoa(parameter) + string(final))
-		}
-		return []byte{0x1b, 'O', final}
-	}
 
-	switch key {
-	case KeyEnter:
-		// Without an active keyboard protocol (kitty or xterm modifyOtherKeys),
-		// modified Enter chords stay legacy carriage returns: shells that did
-		// not negotiate extended keys do not parse CSI 13;2u / 13;5u and leave
-		// ";2u" or ";5u" on the command line.
-		return prefix([]byte{'\r'})
-	case KeyTab:
-		if shift {
-			return []byte("\x1b[Z")
+	if event.Key == KeyUnknown {
+		text := event.Text
+		if text == "" {
+			text = event.Typed
 		}
-		return prefix([]byte{'\t'})
-	case KeyEscape:
-		return prefix([]byte{0x1b})
-	case KeyBackspace:
-		if control {
-			return prefix([]byte{0x17})
-		}
-		return prefix([]byte{backspace})
-	case KeySpace:
-		if control {
-			return prefix([]byte{0})
-		}
-		return prefix([]byte{' '})
-	case KeyUp:
-		return cursor('A')
-	case KeyDown:
-		return cursor('B')
-	case KeyRight:
-		return cursor('C')
-	case KeyLeft:
-		return cursor('D')
-	case KeyHome:
-		return cursor('H')
-	case KeyEnd:
-		return cursor('F')
-	case KeyInsert:
-		return tilde(2)
-	case KeyDelete:
-		return tilde(3)
-	case KeyPageUp:
-		return tilde(5)
-	case KeyPageDown:
-		return tilde(6)
-	case KeyF1, KeyF2, KeyF3, KeyF4:
-		return function(byte('P' + (key - KeyF1)))
-	case KeyF5, KeyF6, KeyF7, KeyF8, KeyF9, KeyF10, KeyF11, KeyF12:
-		return tilde(functionNumbers[key-KeyF5])
-	}
-
-	if key != KeyUnknown || text == "" {
-		return nil
-	}
-	// A chord: its character with the modifiers applied.
-	runes := []rune(text)
-	if len(runes) != 1 {
-		return nil
-	}
-	character := runes[0]
-	if control {
-		code, ok := controlCode(character)
-		if !ok {
+		if text == "" {
 			return nil
 		}
-		return prefix([]byte{code})
-	}
-	return prefix([]byte(string(character)))
-}
-
-// controlCharacter maps a Control+Shift chord's base Text character to the
-// shifted character whose C0 byte xterm sends. It is the US-layout fallback
-// for platforms that leave Typed empty (see keyTextForEncoding); Ctrl+_ is
-// 0x1f, the chord nano binds to "Go To Line".
-func controlCharacter(character rune, shift bool) rune {
-	if shift {
-		switch character {
-		case '-':
-			return '_'
-		case '`':
-			return '~'
-		case '/':
-			return '?'
+		if modifyOtherKeys > 0 && (mods&(ModifierControl|ModifierAlt) != 0 || modifyOtherKeys >= 2) {
+			if b := modifyOtherKeyEvent(event, mods, text, modifyOtherKeys); b != nil {
+				return b
+			}
 		}
+		if mods&ModifierControl != 0 {
+			r, _ := utf8.DecodeRuneInString(text)
+			out := []byte{CtrlByte(r)}
+			if mods&(ModifierAlt|ModifierMeta) != 0 {
+				out = append([]byte{0x1b}, out...)
+			}
+			return out
+		}
+		out := []byte(text)
+		if mods&(ModifierAlt|ModifierMeta) != 0 {
+			out = append([]byte{0x1b}, out...)
+		}
+		return out
 	}
-	return character
+
+	if b := classicKeyEvent(event, mods, appCursorKeys, backspace); b != nil {
+		return b
+	}
+	return nil
 }
 
-// CommandLineEdit is the letter of the Control chord that Command+Left,
-// Command+Right and Command+Backspace stand for at a shell prompt: Ctrl+A and
-// Ctrl+E move to the start and the end of the line, Ctrl+U deletes back to its
-// start. Readline and zle bind them without any setup, unlike Home and End. A
-// full-screen program does not share that convention (Ctrl+A and Ctrl+E mean
-// something else in vim), so the caller decides where the rewrite applies.
-// Any other chord, one with a further modifier included, is not a line edit.
-func CommandLineEdit(key Key, modifiers Modifiers) (string, bool) {
-	if modifiers != ModifierMeta {
-		return "", false
+func kittyKeyEvent(event KeyEvent, flags uint32) []byte {
+	if flags == 0 {
+		return nil
 	}
-	switch key {
-	case KeyLeft:
-		return "a", true
-	case KeyRight:
-		return "e", true
-	case KeyBackspace:
-		return "u", true
+	// With no enhanced flags, leave plain printable text to the classic path.
+	if event.Key == KeyUnknown {
+		if flags&8 == 0 && event.Modifiers&(ModifierControl|ModifierAlt|ModifierMeta) == 0 {
+			return nil
+		}
+		text := event.Text
+		if text == "" {
+			text = event.Typed
+		}
+		if text == "" {
+			return nil
+		}
+		r, _ := utf8.DecodeRuneInString(text)
+		return kittySequence(int(r), event, flags)
 	}
-	return "", false
+	cp, ok := kittyCodepoint(event.Key)
+	if !ok {
+		return nil
+	}
+	return kittySequence(cp, event, flags)
 }
 
-// functionNumbers are the tilde-sequence numbers of F5-F12.
-var functionNumbers = [...]int{15, 17, 18, 19, 20, 21, 23, 24}
-
-// controlCode is the C0 control character Control produces with character.
-func controlCode(character rune) (byte, bool) {
+func kittySequence(cp int, event KeyEvent, flags uint32) []byte {
+	mod := modParam(event.Modifiers)
+	eventType := 1
+	if event.Release {
+		eventType = 3
+	} else if event.Repeat {
+		eventType = 2
+	}
+	out := []byte("\x1b[")
+	out = strconv.AppendInt(out, int64(cp), 10)
 	switch {
-	case character >= 'a' && character <= 'z':
-		return byte(character-'a') + 1, true
-	case character >= 'A' && character <= 'Z':
-		return byte(character-'A') + 1, true
+	case mod == 1 && eventType == 1:
+	case eventType != 1:
+		out = append(out, ';')
+		out = strconv.AppendInt(out, int64(mod), 10)
+		out = append(out, ':')
+		out = strconv.AppendInt(out, int64(eventType), 10)
+	default:
+		out = append(out, ';')
+		out = strconv.AppendInt(out, int64(mod), 10)
 	}
-	switch character {
-	case '@', ' ', '2':
-		return 0x00, true
-	case '[', '3':
-		return 0x1b, true
-	case '\\', '4':
-		return 0x1c, true
-	case ']', '5':
-		return 0x1d, true
-	case '^', '6', '~':
-		return 0x1e, true
-	case '_', '/', '7':
-		return 0x1f, true
-	case '?', '8':
-		return 0x7f, true
+	out = append(out, 'u')
+	return out
+}
+
+func kittyCodepoint(key Key) (int, bool) {
+	switch key {
+	case KeyEnter:
+		return 13, true
+	case KeyTab:
+		return 9, true
+	case KeyEscape:
+		return 27, true
+	case KeyBackspace:
+		return 127, true
+	case KeySpace:
+		return 32, true
+	case KeyUp:
+		return 57419, true
+	case KeyDown:
+		return 57420, true
+	case KeyLeft:
+		return 57417, true
+	case KeyRight:
+		return 57418, true
+	case KeyPageUp:
+		return 57421, true
+	case KeyPageDown:
+		return 57422, true
+	case KeyHome:
+		return 57423, true
+	case KeyEnd:
+		return 57424, true
+	case KeyInsert:
+		return 57425, true
+	case KeyDelete:
+		return 57427, true
+	}
+	if key >= KeyF1 && key <= KeyF12 {
+		return 57364 + int(key-KeyF1), true
 	}
 	return 0, false
 }
 
-// EncodePaste prepares pasted text for the program: line breaks become the
-// carriage return Enter sends, and with bracketed paste on the text is wrapped
-// in the markers that tell the program it was pasted. A paste cannot smuggle in
-// the end marker.
+func modifyOtherKeyEvent(event KeyEvent, mods Modifiers, text string, mode uint8) []byte {
+	if event.Key != KeyUnknown {
+		return nil
+	}
+	r, _ := utf8.DecodeRuneInString(text)
+	mod := modParam(mods)
+	if mod == 1 && len(text) == 1 && mode < 2 {
+		return nil
+	}
+	out := []byte("\x1b[27;")
+	out = strconv.AppendInt(out, int64(mod), 10)
+	out = append(out, ';')
+	out = strconv.AppendInt(out, int64(r), 10)
+	out = append(out, '~')
+	return out
+}
+
+func classicKeyEvent(event KeyEvent, mods Modifiers, appCursor bool, backspace byte) []byte {
+	mod := modParam(mods)
+	shift := mods&ModifierShift != 0
+	alt := mods&(ModifierAlt|ModifierMeta) != 0
+
+	switch event.Key {
+	case KeyEnter:
+		if alt {
+			return []byte("\x1b\r")
+		}
+		return []byte("\r")
+	case KeyTab:
+		if shift {
+			return []byte("\x1b[Z")
+		}
+		if alt {
+			return []byte("\x1b\t")
+		}
+		return []byte("\t")
+	case KeyBackspace:
+		if backspace == 0 {
+			backspace = 0x7f
+		}
+		if mods&ModifierControl != 0 {
+			if alt {
+				return []byte{0x1b, 0x08}
+			}
+			return []byte{0x08}
+		}
+		if alt {
+			return []byte{0x1b, backspace}
+		}
+		return []byte{backspace}
+	case KeyEscape:
+		if alt {
+			return []byte("\x1b\x1b")
+		}
+		return []byte("\x1b")
+	case KeySpace:
+		if mods&ModifierControl != 0 {
+			out := []byte{0}
+			if alt {
+				out = append([]byte{0x1b}, out...)
+			}
+			return out
+		}
+		if alt {
+			return []byte("\x1b ")
+		}
+		return []byte(" ")
+	}
+
+	if final, ok := cursorFinal(event.Key); ok {
+		if mods == 0 && appCursor {
+			return []byte{0x1b, 'O', final}
+		}
+		return csiKey(final, 0, mod)
+	}
+	if code, ok := tildeCode(event.Key); ok {
+		return csiKey('~', code, mod)
+	}
+	if final, ok := functionFinal(event.Key); ok {
+		if mods == 0 {
+			return []byte{0x1b, 'O', final}
+		}
+		return csiKey(final, 1, mod)
+	}
+	return nil
+}
+
+func cursorFinal(key Key) (byte, bool) {
+	switch key {
+	case KeyUp:
+		return 'A', true
+	case KeyDown:
+		return 'B', true
+	case KeyRight:
+		return 'C', true
+	case KeyLeft:
+		return 'D', true
+	case KeyHome:
+		return 'H', true
+	case KeyEnd:
+		return 'F', true
+	}
+	return 0, false
+}
+
+func tildeCode(key Key) (int, bool) {
+	switch key {
+	case KeyInsert:
+		return 2, true
+	case KeyDelete:
+		return 3, true
+	case KeyPageUp:
+		return 5, true
+	case KeyPageDown:
+		return 6, true
+	case KeyF5:
+		return 15, true
+	case KeyF6:
+		return 17, true
+	case KeyF7:
+		return 18, true
+	case KeyF8:
+		return 19, true
+	case KeyF9:
+		return 20, true
+	case KeyF10:
+		return 21, true
+	case KeyF11:
+		return 23, true
+	case KeyF12:
+		return 24, true
+	}
+	return 0, false
+}
+
+func functionFinal(key Key) (byte, bool) {
+	switch key {
+	case KeyF1:
+		return 'P', true
+	case KeyF2:
+		return 'Q', true
+	case KeyF3:
+		return 'R', true
+	case KeyF4:
+		return 'S', true
+	}
+	return 0, false
+}
+
+func csiKey(final byte, code int, mod int) []byte {
+	out := []byte("\x1b[")
+	if code != 0 {
+		out = strconv.AppendInt(out, int64(code), 10)
+		if mod > 1 {
+			out = append(out, ';')
+			out = strconv.AppendInt(out, int64(mod), 10)
+		}
+		out = append(out, final)
+		return out
+	}
+	if mod > 1 {
+		out = append(out, '1', ';')
+		out = strconv.AppendInt(out, int64(mod), 10)
+	}
+	out = append(out, final)
+	return out
+}
+
+// EncodePaste wraps text in bracketed-paste markers when bracketed is true.
 func EncodePaste(text string, bracketed bool) []byte {
-	text = strings.ReplaceAll(text, "\r\n", "\r")
-	text = strings.ReplaceAll(text, "\n", "\r")
 	if !bracketed {
 		return []byte(text)
 	}
-	text = strings.ReplaceAll(text, "\x1b[201~", "")
 	out := make([]byte, 0, len(text)+12)
 	out = append(out, "\x1b[200~"...)
 	out = append(out, text...)
-	return append(out, "\x1b[201~"...)
+	out = append(out, "\x1b[201~"...)
+	return out
+}
+
+// CommandLineEdit reports the line-editing command a modifier chord means
+// when the terminal is in a plain command line.
+func CommandLineEdit(key Key, modifiers Modifiers) (string, bool) {
+	switch key {
+	case KeyLeft:
+		if modifiers&ModifierAlt != 0 {
+			return "backward-word", true
+		}
+		return "backward-char", true
+	case KeyRight:
+		if modifiers&ModifierAlt != 0 {
+			return "forward-word", true
+		}
+		return "forward-char", true
+	case KeyBackspace:
+		if modifiers&ModifierAlt != 0 {
+			return "backward-kill-word", true
+		}
+		return "backward-delete-char", true
+	case KeyDelete:
+		return "delete-char", true
+	case KeyHome:
+		return "beginning-of-line", true
+	case KeyEnd:
+		return "end-of-line", true
+	}
+	return "", false
 }

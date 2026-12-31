@@ -19,7 +19,7 @@ import (
 // ErrAlreadyRunning is returned by Restart while the shell process is still alive.
 var ErrAlreadyRunning = errors.New("termhost: shell is still running")
 
-// DefaultScrollback matches DESIGN.md §5.4 / pg-settings-terminal (10000 lines).
+// DefaultScrollback matches .docs/design/desktop.md §5.4 / pg-settings-terminal (10000 lines).
 const DefaultScrollback = 10000
 
 // Config configures one user terminal session for a workspace directory.

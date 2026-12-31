@@ -129,8 +129,7 @@ func (a *DesktopApp) submitNewChatDraft(text string) {
 	ws := a.WorkspacesSig.Peek()
 	if len(ws) == 0 {
 		// Keep draft in composer and prompt for workspace selection (§5.3 无工作区).
-		a.AddWDPathSig.Set("")
-		a.AddWDSig.Set(true)
+		a.openAddWorkspaceDialog()
 		return
 	}
 	a.pendingPrompt = text

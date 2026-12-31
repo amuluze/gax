@@ -10,14 +10,16 @@ import (
 )
 
 // Lucide 24x24 stroke icon sources (stroke-width 2, round cap/join).
-// Names follow DESIGN.md §5.5 icon vocabulary (no deprecated aliases).
+// Names follow .docs/design/desktop.md §5.5 icon vocabulary (no deprecated aliases).
 var lucideIconSources = map[string]string{
 	"archive":                    "M21 8v13H3V8M1 3h22v5H1zM10 12h4",
 	"archive-restore":            "M21 8v13H3V8M1 3h22v5H1zM9 15l3-3 3 3M12 12v9",
 	"arrow-up":                   "M12 19V5m-7 7 7-7 7 7",
 	"chevron-down":               "m6 9 6 6 6-6",
 	"chevron-up":                 "m18 15-6-6-6 6",
+	"circle-plus":                "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM8 12h8m-4-4v8",
 	"circle-x":                   "M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zm3-13-6 6m0-6 6 6",
+	"file-text":                  "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M16 13H8m8 4H8m2-8H8",
 	"file-pen":                   "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6m-5.5 5.5 4 4L13 21h-4v-4z",
 	"file-search":                "M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h4M14 2v6h6m-4.5 2a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7zm2.7 5.2L21 20",
 	"folder":                     "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z",

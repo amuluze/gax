@@ -1,0 +1,21 @@
+name: docs
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  doccheck:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: Document check
+        run: go run ./scripts/doccheck
+      - name: Document check test
+        run: go test -v ./scripts/doccheck

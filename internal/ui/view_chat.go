@@ -42,10 +42,10 @@ func chatContentWidth(a *DesktopApp) float64 {
 	}
 	mainW := vw - bodyLeft - 8.0
 	if sidebarOpen {
-		mainW -= 264.0 + 8.0
+		mainW -= a.SidebarWidthSig.Get() + resizeHandleWidth
 	}
 	if railOpen {
-		mainW -= railW + 8.0
+		mainW -= railW + resizeHandleWidth
 	}
 	w := mainW - 48.0
 	if w < 200 {
@@ -1686,7 +1686,7 @@ func buildNewChatComposer(a *DesktopApp) *kui.Node {
 	root := kui.Column().FillWidth().Gap(8).Key("new-chat-composer")
 	root.Children(func() {
 		card := kui.Column().FillWidth().Background(func() kui.Color { return a.activePaletteOnUI().BgCard }).
-			Radius(RadiusModal).Style(kui.PaddingLTRB(16, 10, 16, 12)).Gap(10)
+			Radius(RadiusSurface).Style(kui.PaddingLTRB(16, 10, 16, 12)).Gap(10)
 		card.Children(func() {
 			kui.Show(modelUnavailable, func() {
 				buildModelUnavailableNotice(a)
@@ -1901,7 +1901,7 @@ func buildComposer(a *DesktopApp, ctrl *SessionController) {
 			// Normal composer card.
 			kui.Show(func() bool { return !ctrl.SnapSig.Get().ReadOnly }, func() {
 				card := kui.Column().FillWidth().Background(func() kui.Color { return a.activePaletteOnUI().BgCard }).
-					Radius(RadiusModal).Style(kui.PaddingLTRB(16, 10, 16, 12)).Gap(10).Key("composer-card")
+					Radius(RadiusSurface).Style(kui.PaddingLTRB(16, 10, 16, 12)).Gap(10).Key("composer-card")
 				card.Children(func() {
 					// Context row with popover actions.
 					buildContextBarRow(a, func() float64 { return chatContentWidth(a) - 32 - 28 - 6 },

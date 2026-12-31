@@ -288,50 +288,12 @@ func (t *TerminalRail) BuildNode(onToggleClose func()) *kui.Node {
 	t.OpenOnUI()
 	ime := &railIME{rail: t}
 
-	container := kui.Column().FillWidth().FillHeight().Background(func() kui.Color { return t.reactivePaletteOnUI().BgMain }).Radius(RadiusSurface)
+	// Keep only the inner terminal operation card; no outer surface, header or footer.
+	container := kui.Column().FillWidth().FillHeight().Gap(6)
 	container.Children(func() {
-		// Header row per t-rail header: square-terminal 14 accent + 终端 + login shell chip + 终止 + x close.
-		hdr := kui.Row().Height(44).FillWidth().NoShrink().PadXY(12, 8).Gap(8).Align(kui.AlignCenter)
-		hdr.Children(func() {
-			lucideIcon("square-terminal", 14, func() kui.Color { return t.reactivePaletteOnUI().Accent })
-			tt := kui.Text("终端").FontSize(FontMD).Foreground(func() kui.Color { return t.reactivePaletteOnUI().TextPrimary })
-			medium(tt)
-			chip := kui.Row().NoShrink().Align(kui.AlignCenter).PadXY(8, 2).Radius(RadiusPill).Background(func() kui.Color { return t.reactivePaletteOnUI().BgInput })
-			chip.Children(func() {
-				ct := kui.Text(func() string { return t.StatusChip.Get() }).FontSize(Font2XS).NoShrink().Foreground(func() kui.Color { return t.reactivePaletteOnUI().TextTertiary })
-				regular(ct)
-			})
-			kui.Spacer()
-			kui.Show(func() bool { return !t.ExitedSig.Get() }, func() {
-				kb := kui.Button("终止").Height(28).PadXY(10, 0).NoShrink().Radius(RadiusItem).FontSize(FontSM).Key("term-terminate")
-				kb.Background(func() kui.Color { return t.reactivePaletteOnUI().BgInput })
-				kb.Foreground(func() kui.Color { return t.reactivePaletteOnUI().TextPrimary })
-				regular(kb)
-				kb.OnClick(func() { t.ShowConfirmTermSig.Set(true) })
-			})
-			closeB := kui.Column().Width(28).Height(28).NoShrink().Pad(0).Radius(RadiusItem).Align(kui.AlignCenter).Justify(kui.JustifyCenter).Background(kui.ColorClear).Focusable(true).Key("term-collapse").Tooltip("收起终端 rail (⌘T)")
-			closeB.OnClick(func() {
-				t.ShowConfirmTermSig.Set(false)
-				if onToggleClose != nil {
-					onToggleClose()
-				}
-			})
-			closeB.OnKey(func(ev kui.KeyEvent) bool {
-				if ev.Key == "Enter" {
-					if onToggleClose != nil {
-						onToggleClose()
-					}
-					return true
-				}
-				return false
-			})
-			closeB.Children(func() {
-				lucideIcon("x", 15, func() kui.Color { return t.reactivePaletteOnUI().TextSecondary })
-			})
-		})
 		// Confirm-terminate banner (never affects Agent)
 		kui.Show(t.ShowConfirmTermSig, func() {
-			box := kui.Column().FillWidth().Background(func() kui.Color { return t.reactivePaletteOnUI().WarnSoft }).Radius(RadiusItem).Pad(8).Gap(6).MarginXY(12, 2)
+			box := kui.Column().FillWidth().Background(func() kui.Color { return t.reactivePaletteOnUI().WarnSoft }).Radius(RadiusItem).Pad(8).Gap(6)
 			box.Children(func() {
 				kui.Text("终止用户终端？只结束该终端的 shell，不影响 Agent 任务。").FontSize(FontSM).Foreground(func() kui.Color { return t.reactivePaletteOnUI().TextPrimary })
 				row := kui.Row().Gap(8)
@@ -342,31 +304,35 @@ func (t *TerminalRail) BuildNode(onToggleClose func()) *kui.Node {
 				})
 			})
 		})
-		// Terminal grid area: outer 4/12/0/12 wrap, inner term-bg r14 with 12/16 inner padding.
-		wrap := kui.Column().FillWidth().FillHeight().Grow(1)
-		wrap.Style(kui.PaddingLTRB(12, 4, 12, 0))
-		wrap.Children(func() {
-			g := kui.Column().FillWidth().FillHeight().Background(func() kui.Color { return t.reactivePaletteOnUI().TermBg }).Radius(RadiusModal).Key("term-canvas")
-			g.Style(kui.PaddingLTRB(16, 12, 16, 12))
-			g.Focusable(true)
-			g.IMESurface(ime)
-			g.OnPointerDown(func(pe kui.PointerEvent) bool {
-				g.Focus()
-				return false
-			})
-			g.OnKey(func(ev kui.KeyEvent) bool {
-				return t.onTermKeyOnUI(ev, g)
-			})
-			g.Draw(func(c *kui.Canvas, r kui.Rect) {
-				t.scheduleResizeFromDrawOnUI(r)
-				snap := t.snap // plain Go state updated on UI thread; no Signal.Set in Draw
-				drawTermGrid(c, r, snap, t.pal, t.fontSize, t.imeMarked)
-			})
-			t.gridNode = g
+		g := kui.Column().FillWidth().FillHeight().Grow(1).Background(func() kui.Color { return t.reactivePaletteOnUI().TermBg }).Radius(RadiusSurface).Key("term-canvas")
+		g.Style(kui.PaddingLTRB(16, 12, 16, 12))
+		g.Focusable(true)
+		g.IMESurface(ime)
+		g.OnPointerDown(func(pe kui.PointerEvent) bool {
+			g.Focus()
+			return false
 		})
+		g.OnKey(func(ev kui.KeyEvent) bool {
+			return t.onTermKeyOnUI(ev, g)
+		})
+		g.Draw(func(c *kui.Canvas, r kui.Rect) {
+			t.scheduleResizeFromDrawOnUI(r)
+			snap := t.snap // plain Go state updated on UI thread; no Signal.Set in Draw
+			drawTermGrid(c, r, snap, t.pal, t.fontSize, t.imeMarked)
+		})
+		// Header actions remain reachable from the terminal card's context menu.
+		g.ContextMenu(
+			kui.MenuItem{Title: "终止用户终端", OnClick: func() { t.ShowConfirmTermSig.Set(true) }},
+			kui.MenuItem{Title: "收起终端", Shortcut: "⌘T", OnClick: func() {
+				if onToggleClose != nil {
+					onToggleClose()
+				}
+			}},
+		)
+		t.gridNode = g
 		// Exit bar (pg-rail-exited): 终端已退出 · 退出码 N + 重新启动 button.
 		kui.Show(t.ExitedSig, func() {
-			row := kui.Row().FillWidth().PadXY(12, 6).Gap(8).Align(kui.AlignCenter)
+			row := kui.Row().FillWidth().PadXY(4, 2).Gap(8).Align(kui.AlignCenter)
 			row.Children(func() {
 				code := 0
 				if s := t.sess; s != nil {
@@ -381,12 +347,6 @@ func (t *TerminalRail) BuildNode(onToggleClose func()) *kui.Node {
 				medium(rb)
 				rb.OnClick(func() { t.RestartUserShellOnUI() })
 			})
-		})
-		// Footer
-		ft := kui.Row().Height(28).FillWidth().PadXY(12, 6).Gap(8).Align(kui.AlignCenter)
-		ft.Children(func() {
-			kui.Text(func() string { return t.FooterSig.Get() }).FontSize(FontXS).MaxLines(1, true).Ellipsis("…").Grow(1).MinWidth(0).Foreground(func() kui.Color { return t.reactivePaletteOnUI().TextTertiary }).Monospace()
-			kui.Text("⌘T").FontSize(FontXS).NoShrink().Foreground(func() kui.Color { return t.reactivePaletteOnUI().TextTertiary })
 		})
 	})
 	return container

@@ -10,4 +10,4 @@ require (
 	gopkg.in/yaml.v3 v3.0.1
 )
 
-require github.com/ebitengine/purego v0.11.1 // indirect
+require github.com/ebitengine/purego v0.11.1

@@ -6,36 +6,31 @@ This project includes or is built with software from the following projects.
 1. Kite
 -------
 Module: github.com/amuluze/kite
-Pinned upstream release: v1.5.2 (commit 7fd0890298d03c523080636992ff11b329ba9517)
-Coordinated desktop commit: 37e69b453ddcb66b61466cd90fe661a792dff229
+Pinned module version: v1.5.3-0.20261230152923-4b631661e9a8
+Upstream commit: 4b631661e9a84c11eb90de2b2199b6f00e35e757 (PR #45, descendant of v1.5.2)
 License: Apache License, Version 2.0
 Copyright: Copyright 2026 amuluze
 
 2. purego
 ---------
 Module: github.com/ebitengine/purego
-Version: v0.11.1
+Version: v0.11.1 (direct dependency; used by Kite and cmd/gax native traffic-light alignment)
 License: Apache License, Version 2.0
 Copyright: Copyright 2022-2026 The Ebitengine Authors
 
-3. motty (internal/term VT screen model port)
----------------------------------------------
-Source: https://github.com/t8y2/motty
-Pinned commit: e9d9521e788975a5b9b8efe755b2b03e24f5e8bc
-Ported files: internal/term/ (VT parser, grid, scrollback, diff, width, links,
-search and key encoding; local Key/Modifiers types replace upstream gfx types
-and text/find is replaced by an internal standard-library implementation).
-License: Apache License, Version 2.0
-Copyright: Copyright 2026 Motty contributors
-
-The full Apache License, Version 2.0 text applicable to motty is kept in
-third_party/motty/LICENSE, and the upstream motty NOTICE file is kept in
-third_party/motty/NOTICE.
-
-4. creack/pty
+3. creack/pty
 -------------
 Module: github.com/creack/pty
-Version: v1.1.24
+Version: v1.1.24 (user terminal PTY host internal/termhost)
 License: MIT License
 Copyright: Copyright (c) 2011 Keith Rarick
 (see module cache or https://github.com/creack/pty/blob/v1.1.24/LICENSE for the full MIT license text).
+
+4. gopkg.in/yaml.v3
+-------------------
+Module: gopkg.in/yaml.v3
+Version: v3.0.1
+License: MIT License and Apache License, Version 2.0
+Copyright: Copyright (c) 2006-2011 Kirill Simonov (MIT, libyaml port files);
+Copyright (c) 2011-2019 Canonical Ltd (Apache-2.0, remaining files)
+(see module cache or https://github.com/go-yaml/yaml/blob/v3.0.1/LICENSE for the full license texts).

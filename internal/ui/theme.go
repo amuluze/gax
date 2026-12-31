@@ -8,7 +8,7 @@ import (
 	kui "github.com/amuluze/kite/ui"
 )
 
-// Palette holds the DESIGN.md §4.3 semantic color tokens (no literal hex in views).
+// Palette holds the .docs/design/desktop.md §4.3 semantic color tokens (no literal hex in views).
 type Palette struct {
 	BgSidebar     kui.Color
 	BgMain        kui.Color
@@ -40,7 +40,7 @@ type Palette struct {
 }
 
 const (
-	// Radii from DESIGN.md §4.5.
+	// Radii from .docs/design/desktop.md §4.5.
 	RadiusControl = 6.0
 	RadiusItem    = 8.0
 	RadiusCard    = 10.0
@@ -48,7 +48,7 @@ const (
 	RadiusModal   = 14.0
 	RadiusPill    = 999.0
 
-	// Font sizes from DESIGN.md §4.4 (base 1.0 scale).
+	// Font sizes from .docs/design/desktop.md §4.4 (base 1.0 scale).
 	Font2XL = 20.0
 	FontLG  = 14.0
 	FontMD  = 13.0
@@ -57,7 +57,7 @@ const (
 	Font2XS = 10.0
 )
 
-// LightPalette returns DESIGN.md §4.3 light tokens.
+// LightPalette returns .docs/design/desktop.md §4.3 light tokens.
 func LightPalette() Palette {
 	return Palette{
 		BgSidebar:     kui.Hex("#F0EFEA"),
@@ -80,7 +80,7 @@ func LightPalette() Palette {
 		WarnSoft:      kui.Hex("#FEBC2E26"),
 		DiffGreen:     kui.Hex("#257048"),
 		DiffRed:       kui.Hex("#B32B22"),
-		TermBg:        kui.Hex("#EEEDE8"),
+		TermBg:        kui.Hex("#F8F7F3"),
 		TermText:      kui.Hex("#24231F"),
 		TermDim:       kui.Hex("#69665E"),
 		TermGreen:     kui.Hex("#257048"),
@@ -94,7 +94,7 @@ func LightPalette() Palette {
 	}
 }
 
-// DarkPalette returns DESIGN.md §4.3 dark tokens.
+// DarkPalette returns .docs/design/desktop.md §4.3 dark tokens.
 func DarkPalette() Palette {
 	return Palette{
 		BgSidebar:     kui.Hex("#1C1B19"),
@@ -117,7 +117,7 @@ func DarkPalette() Palette {
 		WarnSoft:      kui.Hex("#FEBC2E24"),
 		DiffGreen:     kui.Hex("#3FB27F"),
 		DiffRed:       kui.Hex("#F57F79"),
-		TermBg:        kui.Hex("#0A0A09"),
+		TermBg:        kui.Hex("#161514"),
 		TermText:      kui.Hex("#F2F1EC"),
 		TermDim:       kui.Hex("#9B998F"),
 		TermGreen:     kui.Hex("#3FB27F"),
@@ -131,7 +131,7 @@ func DarkPalette() Palette {
 	}
 }
 
-// KiteTheme maps DESIGN.md tokens onto a ui.Theme with font scaling.
+// KiteTheme maps .docs/design/desktop.md tokens onto a ui.Theme with font scaling.
 func KiteTheme(dark bool, fontScale float64) kui.Theme {
 	th := kui.DefaultTheme
 	pal := LightPalette()

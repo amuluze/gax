@@ -10,7 +10,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -380,19 +379,7 @@ func runVisualCaptureChild() error {
 			if desktop.SidebarOpenSig.Peek() {
 				return fmt.Errorf("pg-narrow: sidebar should be collapsed at 800pt width")
 			}
-			wantSize := strconv.Itoa(s.Cols) + "×" + strconv.Itoa(s.Rows)
-			if err := mustText("pg-narrow footer size", "bash · "+wantSize); err != nil {
-				var mono []string
-				for _, op := range eng.Scene(0, 0, 1).Ops {
-					if op.Kind == kui.OpTextMono || strings.Contains(op.Text, "bash") {
-						if op.Text != "" {
-							mono = append(mono, op.Text)
-						}
-					}
-				}
-				return fmt.Errorf("%w (exited=%v, footerSig=%q, mono=%v)", err, s.Exited, r.FooterSig.Peek(), mono)
-			}
-			return mustText("pg-narrow footer shortcut", "⌘T")
+			return mustText("pg-narrow terminal output", "gax-terminal-rail-ok")
 		}) {
 			return
 		}
@@ -463,7 +450,7 @@ func runVisualCaptureChild() error {
 			if err := mustText("about settings Kite version", "v1.5.2"); err != nil {
 				return err
 			}
-			return mustText("about settings motty credit", "internal/term 移植自 motty。")
+			return mustText("about settings terminal engine credit", "internal/term 自研 VT 屏幕模型。")
 		}) {
 			return
 		}

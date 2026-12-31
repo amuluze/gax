@@ -20,8 +20,9 @@ import (
 
 // WorkspaceEntry is one user-registered workspace directory in workspaces.json.
 type WorkspaceEntry struct {
-	Path string `json:"path"`
-	Name string `json:"name"`
+	Path      string `json:"path"`
+	Name      string `json:"name"`
+	Collapsed bool   `json:"collapsed,omitempty"`
 }
 
 // TabItem is one open session tab in the title bar.
@@ -47,6 +48,10 @@ type AppOptions struct {
 	SetThemeMode func(mode string)
 	// OpenFiles opens a native file picker on main thread and returns chosen paths.
 	OpenFiles func() []string
+	// PickDirectory opens a native folder picker on main thread starting at
+	// initialDir (empty = system default) and returns the chosen directory path.
+	// An empty path with nil error means the user cancelled.
+	PickDirectory func(initialDir string) (string, error)
 	// OpenURL optionally overrides opening validated http/https links on UI thread
 	// (used by tests to record URLs without launching a real browser).
 	OpenURL func(url string)
@@ -84,6 +89,7 @@ type DesktopApp struct {
 	ViewportHSig          *kui.Signal[float64]
 	RailNodeSig           *kui.Signal[*kui.Node] // reserved; rails cached via rails map and Show per workspace
 	SidebarOpenSig        *kui.Signal[bool]
+	SidebarWidthSig       *kui.Signal[float64]
 	ShowStatusBarSig      *kui.Signal[bool]
 	ThemeModeSig          *kui.Signal[string]
 	SystemDarkSig         *kui.Signal[bool]
@@ -92,6 +98,7 @@ type DesktopApp struct {
 	LoadErrorSig          *kui.Signal[string]
 	sidebarAutoCollapsed  bool
 	viewportBand          int
+	railSizeBand          int
 	lastResumeID          message.SessionID
 	SettingsOpenSig       *kui.Signal[bool]
 	SettingsTabSig        *kui.Signal[string]
@@ -104,6 +111,7 @@ type DesktopApp struct {
 	RebindIDSig           *kui.Signal[string]
 	RebindOldCWD          *kui.Signal[string]
 	RebindNewCWD          *kui.Signal[string]
+	RebindErrSig          *kui.Signal[string]
 	CloseConfirmSig       *kui.Signal[bool]
 	AppNoticeSig          *kui.Signal[string]
 	AppErrSig             *kui.Signal[string]
@@ -113,10 +121,17 @@ type DesktopApp struct {
 	DeleteConfirmTitleSig *kui.Signal[string]
 	AddWDSig              *kui.Signal[bool]
 	AddWDPathSig          *kui.Signal[string]
+	AddWDErrSig           *kui.Signal[string]
 	AddWDCancelKeepOpen   bool
 	TabCloseTargetSig     *kui.Signal[string]
 	ModelPickerOpenSig    *kui.Signal[bool]
 	NewChatDraftSig       *kui.Signal[string]
+	DocsOpenSig           *kui.Signal[bool]
+	DocsLoadedSig         *kui.Signal[bool]
+	DocsContentSig        *kui.Signal[string]
+	DocsPathSig           *kui.Signal[string]
+	DocsErrSig            *kui.Signal[string]
+	docsReq               int
 	pendingStarter        string
 	pendingPrompt         string
 	branchTracker         *branchTracker
@@ -126,6 +141,11 @@ type DesktopApp struct {
 	catState         *CatalogState
 	workspacesFile   string
 	listRefreshTimer *time.Timer
+	rebindSuggestDir string
+	wsWriteMu        sync.Mutex
+	wsWriteLatest    []WorkspaceEntry
+	wsWriteDirty     bool
+	wsWriteRunning   bool
 }
 
 // NewDesktopApp creates window-level state on the UI thread. It does not call blocking SDK APIs.
@@ -160,6 +180,7 @@ func NewDesktopApp(rt sdk.Runtime, eng *kui.Engine, opts AppOptions) *DesktopApp
 		ViewportWSig:          newSignal(1180.0),
 		ViewportHSig:          newSignal(780.0),
 		SidebarOpenSig:        newSignal(true),
+		SidebarWidthSig:       newSignal(264.0),
 		ShowStatusBarSig:      newSignal(true),
 		ThemeModeSig:          newSignal("system"),
 		FontScalePctSig:       newSignal(100),
@@ -177,6 +198,7 @@ func NewDesktopApp(rt sdk.Runtime, eng *kui.Engine, opts AppOptions) *DesktopApp
 		RebindIDSig:           newSignal(""),
 		RebindOldCWD:          newSignal(""),
 		RebindNewCWD:          newSignal(""),
+		RebindErrSig:          newSignal(""),
 		CloseConfirmSig:       newSignal(false),
 		AppNoticeSig:          newSignal(""),
 		AppErrSig:             newSignal(""),
@@ -185,9 +207,15 @@ func NewDesktopApp(rt sdk.Runtime, eng *kui.Engine, opts AppOptions) *DesktopApp
 		DeleteConfirmTitleSig: newSignal(""),
 		AddWDSig:              newSignal(false),
 		AddWDPathSig:          newSignal(""),
+		AddWDErrSig:           newSignal(""),
 		TabCloseTargetSig:     newSignal(""),
 		ModelPickerOpenSig:    newSignal(false),
 		NewChatDraftSig:       newSignal(""),
+		DocsOpenSig:           newSignal(false),
+		DocsLoadedSig:         newSignal(false),
+		DocsContentSig:        newSignal(""),
+		DocsPathSig:           newSignal(""),
+		DocsErrSig:            newSignal(""),
 		AboutKiteVer:          "v1.5.2",
 		SkillMetas:            append([]extension.SkillMeta(nil), opts.SkillMetas...),
 		cmds:                  append([]extension.Command(nil), opts.Commands...),
@@ -316,11 +344,144 @@ func writeWorkspacesFile(path string, list []WorkspaceEntry) error {
 
 func (a *DesktopApp) saveWorkspacesOnUI(list []WorkspaceEntry) {
 	a.WorkspacesSig.Set(list)
-	go writeWorkspacesWorker(a.workspacesFile, list)
+	a.wsWriteMu.Lock()
+	a.wsWriteLatest = list
+	a.wsWriteDirty = true
+	start := !a.wsWriteRunning
+	a.wsWriteRunning = true
+	a.wsWriteMu.Unlock()
+	if start {
+		go a.writeWorkspacesWorker()
+	}
 }
 
-func writeWorkspacesWorker(path string, list []WorkspaceEntry) {
-	_ = writeWorkspacesFile(path, list)
+// writeWorkspacesWorker coalesces rapid workspace updates so the last state
+// always wins (collapse toggles, add/remove) without concurrent renames.
+func (a *DesktopApp) writeWorkspacesWorker() {
+	for {
+		a.wsWriteMu.Lock()
+		if !a.wsWriteDirty {
+			a.wsWriteRunning = false
+			a.wsWriteMu.Unlock()
+			return
+		}
+		list := a.wsWriteLatest
+		a.wsWriteDirty = false
+		a.wsWriteMu.Unlock()
+		_ = writeWorkspacesFile(a.workspacesFile, list)
+	}
+}
+
+// workspaceCollapsed reports whether the workspace's session list is collapsed.
+func (a *DesktopApp) workspaceCollapsed(path string) bool {
+	for _, w := range a.WorkspacesSig.Get() {
+		if w.Path == path {
+			return w.Collapsed
+		}
+	}
+	return false
+}
+
+// ToggleWorkspaceCollapsed collapses or expands the workspace's session list
+// and persists the choice in workspaces.json.
+func (a *DesktopApp) ToggleWorkspaceCollapsed(path string) {
+	list := append([]WorkspaceEntry(nil), a.WorkspacesSig.Peek()...)
+	for i := range list {
+		if list[i].Path == path {
+			list[i].Collapsed = !list[i].Collapsed
+			a.saveWorkspacesOnUI(list)
+			return
+		}
+	}
+}
+
+// expandWorkspaceOnUI expands the workspace containing an activated session
+// so the selected session stays visible in the sidebar.
+func (a *DesktopApp) expandWorkspaceOnUI(path string) {
+	for _, w := range a.WorkspacesSig.Peek() {
+		if w.Path == path && w.Collapsed {
+			a.ToggleWorkspaceCollapsed(path)
+			return
+		}
+	}
+}
+
+// openAddWorkspaceDialog resets the add-workspace picker state and opens the dialog.
+func (a *DesktopApp) openAddWorkspaceDialog() {
+	a.AddWDPathSig.Set("")
+	a.AddWDErrSig.Set("")
+	a.AddWDSig.Set(true)
+}
+
+// pickDirInto opens the native folder picker starting at the first existing
+// directory among candidates and writes the validated chosen directory into
+// target. Only existing directories are accepted; cancel leaves target as is.
+// It returns the chosen directory and true only when a valid directory was picked.
+func (a *DesktopApp) pickDirInto(candidates []string, target, errSig *kui.Signal[string]) (string, bool) {
+	if a.opts.PickDirectory == nil {
+		errSig.Set("当前环境不支持系统文件夹选择器")
+		return "", false
+	}
+	initial := ""
+	for _, p := range candidates {
+		if p == "" {
+			continue
+		}
+		if st, err := os.Stat(p); err == nil && st.IsDir() {
+			initial = p
+			break
+		}
+		parent := filepath.Dir(p)
+		if st, err := os.Stat(parent); err == nil && st.IsDir() {
+			initial = parent
+			break
+		}
+	}
+	picked, err := a.opts.PickDirectory(initial)
+	if err != nil {
+		errSig.Set("打开文件夹选择器失败：" + safeErrText(err))
+		return "", false
+	}
+	picked = strings.TrimSpace(picked)
+	if picked == "" {
+		return "", false
+	}
+	clean, err := filepath.Abs(picked)
+	if err != nil || clean == "" {
+		errSig.Set("所选路径无效，请重新选择")
+		return "", false
+	}
+	st, err := os.Stat(clean)
+	if err != nil || !st.IsDir() {
+		errSig.Set("所选路径不是文件夹，请重新选择")
+		return "", false
+	}
+	target.Set(clean)
+	errSig.Set("")
+	return clean, true
+}
+
+// pickWorkspaceFolder picks a directory for the add-workspace dialog.
+func (a *DesktopApp) pickWorkspaceFolder() {
+	var candidates []string
+	for _, w := range a.WorkspacesSig.Peek() {
+		candidates = append(candidates, w.Path)
+	}
+	a.pickDirInto(candidates, a.AddWDPathSig, a.AddWDErrSig)
+}
+
+// pickRebindFolder picks the new directory and rebinds immediately once a
+// valid folder is chosen. On cancel the dialog closes when auto is true
+// (initial picker opened with the dialog); picker errors stay in the dialog.
+func (a *DesktopApp) pickRebindFolder(auto bool) {
+	picked, ok := a.pickDirInto([]string{a.rebindSuggestDir, a.RebindOldCWD.Peek()}, a.RebindNewCWD, a.RebindErrSig)
+	if ok {
+		a.ConfirmRebind(picked)
+		return
+	}
+	if auto && a.RebindErrSig.Peek() == "" {
+		a.RebindOpenSig.Set(false)
+	}
 }
 
 // AddWorkspace registers a directory path into workspaces.json (does not touch files in it).
@@ -390,6 +551,7 @@ func (a *DesktopApp) removeWDCleanupWorker(cwd string) {
 
 // NewSession opens a new session handle for cwd (workspace remains not enabled until confirmed).
 func (a *DesktopApp) NewSession(cwd string) {
+	a.CloseDocs()
 	if cwd == "" {
 		if w := a.WorkspacesSig.Peek(); len(w) > 0 {
 			cwd = w[0].Path
@@ -416,6 +578,7 @@ func (a *DesktopApp) NewSession(cwd string) {
 
 // ResumeSession opens an existing session by ID. ReadOnly allows missing original CWD.
 func (a *DesktopApp) ResumeSession(id message.SessionID, readOnly bool) {
+	a.CloseDocs()
 	a.lastResumeID = id
 	a.LoadStateSig.Set("loading")
 	a.LoadErrorSig.Set("")
@@ -596,6 +759,9 @@ func (a *DesktopApp) activateTabOnUI(id string) {
 	if !ok {
 		return
 	}
+	if a.DocsOpenSig.Peek() {
+		a.CloseDocs()
+	}
 	a.ctrl = ctrl
 	a.ActiveIDSig.Set(id)
 	a.syncTabsOnUI()
@@ -604,6 +770,7 @@ func (a *DesktopApp) activateTabOnUI(id string) {
 	cwd := snap.CWD
 	if cwd != "" {
 		a.ensureRailOnUI(cwd)
+		a.expandWorkspaceOnUI(cwd)
 	}
 }
 
@@ -705,22 +872,59 @@ func (a *DesktopApp) archiveWorker(id message.SessionID, archived bool) {
 	})
 }
 
-func (a *DesktopApp) DeleteArchived(id message.SessionID) {
-	go a.deleteArchivedWorker(id)
+// DeleteSession permanently deletes a session after closing its open handle.
+// Non-archived sessions are archived first because Runtime.Delete only removes
+// archived, idle sessions.
+func (a *DesktopApp) DeleteSession(id message.SessionID) {
+	if _, open := a.sessions[string(id)]; open {
+		a.CloseTab(string(id), false)
+	}
+	go a.deleteSessionWorker(id)
 }
 
-func (a *DesktopApp) deleteArchivedWorker(id message.SessionID) {
-	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Second)
+func (a *DesktopApp) deleteSessionWorker(id message.SessionID) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	err := a.rt.Delete(ctx, id)
+	retryBusy := func(fn func() error) error {
+		var err error
+		for {
+			err = fn()
+			if err == nil || !errors.Is(err, session.ErrBusy) {
+				return err
+			}
+			select {
+			case <-ctx.Done():
+				return err
+			case <-time.After(100 * time.Millisecond):
+			}
+		}
+	}
+	err := retryBusy(func() error { return a.rt.Archive(ctx, id, true) })
+	if err == nil {
+		err = retryBusy(func() error { return a.rt.Delete(ctx, id) })
+	}
 	a.postUI(func() {
 		if err != nil {
-			a.AppErrSig.Set("删除会话失败：" + safeErrText(err))
+			if errors.Is(err, session.ErrBusy) {
+				a.AppErrSig.Set("删除会话失败：会话仍在使用或未空闲，请先停止后重试")
+			} else {
+				a.AppErrSig.Set("删除会话失败：" + safeErrText(err))
+			}
 		} else {
-			a.AppNoticeSig.Set("已彻底删除归档会话")
+			a.AppNoticeSig.Set("已彻底删除会话")
 		}
 		a.refreshListsOnUI()
 	})
+}
+
+// isArchivedSession reports whether id is currently listed in the archive.
+func (a *DesktopApp) isArchivedSession(id string) bool {
+	for _, s := range a.ArchivedSig.Peek() {
+		if string(s.ID) == id {
+			return true
+		}
+	}
+	return false
 }
 
 func (a *DesktopApp) refreshListsOnUI() {
@@ -755,10 +959,14 @@ func (a *DesktopApp) listWorker() {
 }
 
 // RequestRebind opens confirmation showing old and new paths explicitly.
+// The new path must be chosen via the folder picker (suggestedNew is only the
+// picker's starting directory).
 func (a *DesktopApp) RequestRebind(id message.SessionID, oldCWD, suggestedNew string) {
 	a.RebindIDSig.Set(string(id))
 	a.RebindOldCWD.Set(oldCWD)
-	a.RebindNewCWD.Set(suggestedNew)
+	a.RebindNewCWD.Set("")
+	a.RebindErrSig.Set("")
+	a.rebindSuggestDir = suggestedNew
 	a.RebindOpenSig.Set(true)
 }
 
@@ -998,7 +1206,74 @@ func (a *DesktopApp) runWindowAction(action string, ctrl *SessionController) {
 		}
 	case "nav-refresh":
 		a.refreshListsOnUI()
+	case "open-docs":
+		a.OpenDocs()
 	}
+}
+
+// OpenDocs shows the workspace documentation page (README.md / docs) in the
+// main card without touching the active session.
+func (a *DesktopApp) OpenDocs() {
+	a.docsReq++
+	req := a.docsReq
+	a.DocsOpenSig.Set(true)
+	a.DocsLoadedSig.Set(false)
+	a.DocsContentSig.Set("")
+	a.DocsPathSig.Set("")
+	a.DocsErrSig.Set("")
+	ws := a.activeWorkspacePath()
+	if ws == "" {
+		a.DocsErrSig.Set("尚未选择工作区，无法打开文档。")
+		return
+	}
+	go a.docsWorker(req, ws)
+}
+
+// CloseDocs hides the documentation page; callers may reopen a session instead.
+func (a *DesktopApp) CloseDocs() {
+	a.docsReq++
+	if a.DocsOpenSig != nil && a.DocsOpenSig.Peek() {
+		a.DocsOpenSig.Set(false)
+	}
+}
+
+func (a *DesktopApp) docsWorker(req int, ws string) {
+	const maxDocSize = 1 << 20
+	candidates := []string{"README.md", "readme.md", "docs/README.md", "docs/index.md"}
+	var content, rel, errMsg string
+	for _, c := range candidates {
+		p := filepath.Join(ws, c)
+		st, err := os.Stat(p)
+		if err != nil || st.IsDir() {
+			continue
+		}
+		if st.Size() > maxDocSize {
+			errMsg = "文档文件过大（超过 1 MB）：" + c
+			break
+		}
+		b, rerr := os.ReadFile(p)
+		if rerr != nil {
+			errMsg = "读取文档失败：" + safeErrText(rerr)
+			break
+		}
+		content, rel = string(b), c
+		break
+	}
+	if content == "" && errMsg == "" {
+		errMsg = "当前工作区未找到文档（README.md / docs/README.md）。"
+	}
+	a.postUI(func() {
+		if a.docsReq != req || !a.DocsOpenSig.Peek() {
+			return
+		}
+		if errMsg != "" {
+			a.DocsErrSig.Set(errMsg)
+			return
+		}
+		a.DocsPathSig.Set(homeShorten(filepath.Join(ws, rel)))
+		a.DocsContentSig.Set(content)
+		a.DocsLoadedSig.Set(true)
+	})
 }
 
 // PaletteItem is one command palette entry.
@@ -1038,6 +1313,7 @@ func BuildPaletteItems(query string, commands []extension.Command, skills []exte
 		{"export-backup", "私有备份", "导出私有备份副本（含 Blob）"},
 		{"export-rescue", "导出救援副本", "导出故障救援副本"},
 		{"nav-refresh", "刷新会话列表", "重新读取 Runtime.List 就绪摘要"},
+		{"open-docs", "打开文档", "查看当前工作区的 README / docs"},
 	}
 	for _, w := range winActions {
 		add(PaletteItem{Key: "win:" + w.id, Label: w.label, Detail: w.detail, Action: "win:" + w.id})
