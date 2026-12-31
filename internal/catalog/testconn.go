@@ -26,7 +26,7 @@ func (c *Catalog) TestConnection(ctx context.Context, providerID, modelID string
 	for _, p := range c.providers {
 		if p.ID == providerID {
 			cp := p
-			cp.Models = cloneModels(p.Models)
+			cp.Models = effectiveModels(p, c.cache)
 			spec = &cp
 			break
 		}

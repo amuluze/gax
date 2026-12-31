@@ -5,6 +5,7 @@ import (
 	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
+	"net/http"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -25,6 +26,9 @@ type OpenSelection struct {
 
 type Config struct {
 	Path           string
+	CachePath      string // 空则取 <Path>.cache.json
+	Now            func() time.Time
+	HTTPClient     *http.Client
 	Meta           journal.MetaStore
 	Borrowed       map[string]model.ProviderBinding
 	Protocols      []model.ProtocolFactory
@@ -48,8 +52,11 @@ type bindingEntry struct {
 type Catalog struct {
 	cfg         Config
 	path        string
+	cachePath   string
 	lockPath    string
 	localSem    chan struct{}
+	now         func() time.Time
+	client      *http.Client
 	protocols   []model.ProtocolInfo
 	factories   map[string]model.ProtocolFactory
 	protocolSet map[string]bool
@@ -63,6 +70,8 @@ type Catalog struct {
 	defaultModel model.ModelRef
 	bindings     map[bindingKey]bindingEntry
 	leases       map[string]*providerLease
+	cache        modelCache
+	cacheGen     uint64
 }
 
 var _ model.Catalog = (*Catalog)(nil)
@@ -115,16 +124,32 @@ func New(cfg Config) (*Catalog, error) {
 			factories[api] = f
 		}
 	}
+	cachePath := cfg.CachePath
+	if cachePath == "" {
+		cachePath = filepath.Clean(cfg.Path) + ".cache.json"
+	}
+	now := cfg.Now
+	if now == nil {
+		now = time.Now
+	}
+	client := cfg.HTTPClient
+	if client == nil {
+		client = &http.Client{}
+	}
 	c := &Catalog{
 		cfg:         cfg,
 		path:        filepath.Clean(cfg.Path),
+		cachePath:   filepath.Clean(cachePath),
 		lockPath:    filepath.Clean(cfg.Path) + ".lock",
+		now:         now,
+		client:      client,
 		protocols:   protos,
 		factories:   factories,
 		protocolSet: seen,
 		revision:    1,
 		providers:   []storedProvider{},
 		bindings:    map[bindingKey]bindingEntry{},
+		cache:       emptyModelCache(),
 	}
 	if _, err := rand.Read(c.impactKey[:]); err != nil {
 		c.impactKey = sha256.Sum256([]byte(randomHex(16)))
@@ -133,7 +158,9 @@ func New(cfg Config) (*Catalog, error) {
 
 	// Initial load does not create models.yml (nor its lock file).
 	c.loadInitialState()
-	c.bindings, c.leases = c.buildBindings(c.providers)
+	c.cache = c.loadCacheFile()
+	effective := effectiveProviders(c.providers, c.cache)
+	c.bindings, c.leases = c.buildBindings(effective)
 	return c, nil
 }
 
@@ -272,17 +299,20 @@ func (c *Catalog) View(ctx context.Context) (model.CatalogView, error) {
 		v.DefaultModel = model.ModelRef{}
 		return v, nil
 	}
+	now := c.now()
 	for _, p := range c.providers {
-		models := make([]model.ModelSpec, len(p.Models))
-		for i, m := range p.Models {
+		effective := effectiveModels(p, c.cache)
+		models := make([]model.ModelSpec, len(effective))
+		for i, m := range effective {
 			models[i] = m
 			models[i].ThinkingLevels = append([]string(nil), m.ThinkingLevels...)
 			models[i].TargetID = model.ComputeTargetID(expectedTarget(p, m.ModelID, p.TargetGeneration))
 		}
 		v.Providers = append(v.Providers, model.CatalogProvider{
-			Spec:     p.spec(),
-			Models:   models,
-			KeyState: keyStateFor(p),
+			Spec:      p.spec(),
+			Models:    models,
+			KeyState:  keyStateFor(p),
+			Discovery: discoveryStatusFor(p, c.cache, now),
 		})
 	}
 	return v, nil
@@ -298,15 +328,17 @@ func (c *Catalog) Reload(ctx context.Context) (model.CatalogView, error) {
 			return v, err
 		}
 		var (
-			prevRev     model.CatalogRevision
-			prevFP      [32]byte
-			prevHadErr  bool
-			newFP       [32]byte
-			parsed      *diskState
-			needBuild   bool
-			changed     bool
-			cleanNow    bool
-			appliedHere bool
+			prevRev      model.CatalogRevision
+			prevFP       [32]byte
+			prevHadErr   bool
+			newFP        [32]byte
+			prevCacheGen uint64
+			parsed       *diskState
+			effective    []storedProvider
+			needBuild    bool
+			changed      bool
+			cleanNow     bool
+			appliedHere  bool
 		)
 		// Phase 1 under the catalog lock: read, parse, and either update
 		// metadata in place (unchanged/corrupt/read failure) or prepare a
@@ -349,7 +381,12 @@ func (c *Catalog) Reload(ctx context.Context) (model.CatalogView, error) {
 				return nil
 			}
 			assignTargetGenerations(st.providers)
+			c.mu.RLock()
+			cacheSnap := cloneModelCache(c.cache)
+			prevCacheGen = c.cacheGen
+			c.mu.RUnlock()
 			parsed = st
+			effective = effectiveProviders(st.providers, cacheSnap)
 			needBuild = true
 			return nil
 		})
@@ -368,12 +405,12 @@ func (c *Catalog) Reload(ctx context.Context) (model.CatalogView, error) {
 		}
 
 		// Build candidate provider bindings without holding the catalog lock.
-		bindings, leases := c.buildBindings(parsed.providers)
+		bindings, leases := c.buildBindings(effective)
 
 		var retry bool
 		err = c.withFileLock(ctx, func() error {
 			c.mu.RLock()
-			same := c.revision == prevRev && c.fingerprint == prevFP && (c.loadErr != nil) == prevHadErr
+			same := c.revision == prevRev && c.fingerprint == prevFP && c.cacheGen == prevCacheGen && (c.loadErr != nil) == prevHadErr
 			c.mu.RUnlock()
 			if !same {
 				retry = true
@@ -385,7 +422,7 @@ func (c *Catalog) Reload(ctx context.Context) (model.CatalogView, error) {
 				return nil
 			}
 			c.mu.Lock()
-			if c.revision != prevRev || c.fingerprint != prevFP || (c.loadErr != nil) != prevHadErr {
+			if c.revision != prevRev || c.fingerprint != prevFP || c.cacheGen != prevCacheGen || (c.loadErr != nil) != prevHadErr {
 				c.mu.Unlock()
 				retry = true
 				return nil
@@ -666,7 +703,7 @@ func (c *Catalog) ModelLimits(providerID, modelID string) (int, int) {
 	defer c.mu.RUnlock()
 	for _, p := range c.providers {
 		if p.ID == providerID {
-			for _, m := range p.Models {
+			for _, m := range effectiveModels(p, c.cache) {
 				if m.ModelID == modelID {
 					return m.ContextWindow, m.MaxOutput
 				}

@@ -14,6 +14,13 @@ import (
 	"github.com/amu/gax/sdk/model"
 )
 
+var discoveryKinds = map[string]bool{
+	"":                      true,
+	"openai-models-list":    true,
+	"anthropic-models-list": true,
+	"ollama":                true,
+}
+
 // providerSpecIssue returns the offending field and a user-facing reason when a
 // provider entry violates the models.yml semantics shared by file loading and
 // SaveProvider. APIType registration is checked separately because hand-written
@@ -35,6 +42,9 @@ func providerSpecIssue(spec model.ProviderSpec) (field, reason string) {
 		if spec.EnvVar != "" {
 			return "env_var", "demo 服务商不允许填写 env_var"
 		}
+		if spec.Discovery != "" {
+			return "discovery", "demo 服务商不支持 discovery"
+		}
 		return "", ""
 	}
 	ep := strings.TrimSpace(spec.Endpoint)
@@ -47,6 +57,9 @@ func providerSpecIssue(spec model.ProviderSpec) (field, reason string) {
 	}
 	if spec.EnvVar != "" && !envVarRe.MatchString(spec.EnvVar) {
 		return "env_var", "env_var 不是合法的环境变量名"
+	}
+	if !discoveryKinds[spec.Discovery] {
+		return "discovery", "不支持的 discovery 类型: " + spec.Discovery
 	}
 	return "", ""
 }
@@ -129,11 +142,13 @@ func (c *Catalog) commitWrite(ctx context.Context, opt commitOptions, build func
 		ctx = context.Background()
 	}
 	var (
-		prevRev model.CatalogRevision
-		prevFP  [32]byte
-		prep    mutationResult
-		data    []byte
-		newFP   [32]byte
+		prevRev      model.CatalogRevision
+		prevFP       [32]byte
+		prevCacheGen uint64
+		prep         mutationResult
+		effective    []storedProvider
+		data         []byte
+		newFP        [32]byte
 	)
 	// Phase 1: validate against a consistent catalog snapshot and prepare the
 	// serialized mutation while holding the file lock.
@@ -141,6 +156,8 @@ func (c *Catalog) commitWrite(ctx context.Context, opt commitOptions, build func
 		c.mu.RLock()
 		loadErr := c.loadErr
 		prevRev, prevFP = c.revision, c.fingerprint
+		prevCacheGen = c.cacheGen
+		cacheSnap := cloneModelCache(c.cache)
 		providers := cloneStoredProviders(c.providers)
 		def := c.defaultModel
 		c.mu.RUnlock()
@@ -182,6 +199,7 @@ func (c *Catalog) commitWrite(ctx context.Context, opt commitOptions, build func
 			return err
 		}
 		prep, data, newFP = res, out, sha256.Sum256(out)
+		effective = effectiveProviders(res.providers, cacheSnap)
 		return nil
 	})
 	if err != nil {
@@ -189,12 +207,12 @@ func (c *Catalog) commitWrite(ctx context.Context, opt commitOptions, build func
 	}
 
 	// Phase 2: construct provider bindings without holding the catalog lock.
-	bindings, leases := c.buildBindings(prep.providers)
+	bindings, leases := c.buildBindings(effective)
 	committed := false
 	var newRev model.CatalogRevision
 	err = c.withFileLock(ctx, func() error {
 		c.mu.RLock()
-		same := c.revision == prevRev && c.fingerprint == prevFP && c.loadErr == nil
+		same := c.revision == prevRev && c.fingerprint == prevFP && c.cacheGen == prevCacheGen && c.loadErr == nil
 		c.mu.RUnlock()
 		if !same {
 			return model.ErrCatalogConflict
@@ -216,7 +234,7 @@ func (c *Catalog) commitWrite(ctx context.Context, opt commitOptions, build func
 			return err
 		}
 		c.mu.Lock()
-		if c.revision != prevRev || c.fingerprint != prevFP || c.loadErr != nil {
+		if c.revision != prevRev || c.fingerprint != prevFP || c.cacheGen != prevCacheGen || c.loadErr != nil {
 			c.mu.Unlock()
 			return model.ErrCatalogConflict
 		}
@@ -227,6 +245,142 @@ func (c *Catalog) commitWrite(ctx context.Context, opt commitOptions, build func
 		c.bindings = bindings
 		oldLeases := c.leases
 		c.leases = leases
+		newRev = c.revision
+		c.mu.Unlock()
+		retireLeaseMap(oldLeases)
+		committed = true
+		return nil
+	})
+	if !committed {
+		retireLeaseMap(leases)
+	}
+	if err != nil {
+		return 0, err
+	}
+	c.firePublish()
+	return newRev, nil
+}
+
+// hideDiscoveredModel records a cache tombstone for a model supplied only by
+// discovery. models.yml is not touched; the effective view and bindings drop
+// the model until the provider fingerprint changes or a later explicit
+// SaveModel overrides it.
+func (c *Catalog) hideDiscoveredModel(ctx context.Context, ref model.ModelRef, token model.ImpactToken) (model.CatalogRevision, error) {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	var (
+		prevRev      model.CatalogRevision
+		prevFP       [32]byte
+		prevCacheGen uint64
+		newCache     modelCache
+		effective    []storedProvider
+		clearDefault bool
+	)
+	err := c.withFileLock(ctx, func() error {
+		c.mu.RLock()
+		if c.loadErr != nil {
+			c.mu.RUnlock()
+			return model.ErrCatalogCorrupt
+		}
+		prevRev, prevFP, prevCacheGen = c.revision, c.fingerprint, c.cacheGen
+		providers := cloneStoredProviders(c.providers)
+		cacheSnap := cloneModelCache(c.cache)
+		def := c.defaultModel
+		c.mu.RUnlock()
+		raw, _, rerr := readDisk(c.path)
+		if rerr != nil || sha256.Sum256(raw) != prevFP {
+			return model.ErrCatalogConflict
+		}
+		idx, ok := findProvider(providers, ref.Provider)
+		if !ok {
+			return model.ErrCatalogNotFound
+		}
+		if _, explicit := findModel(providers[idx].Models, ref.Model); explicit {
+			return model.ErrCatalogConflict
+		}
+		entry, ok := cacheEntryFor(cacheSnap, providers[idx])
+		if !ok {
+			return model.ErrCatalogNotFound
+		}
+		inEntry := false
+		for _, m := range entry.Models {
+			if m.ModelID == ref.Model {
+				inEntry = true
+				break
+			}
+		}
+		if !inEntry {
+			return model.ErrCatalogNotFound
+		}
+		if _, ok := findModel(effectiveModels(providers[idx], cacheSnap), ref.Model); !ok {
+			return model.ErrCatalogNotFound
+		}
+		fresh, err := c.computeImpactUnderLock(ctx, ref, prevFP)
+		if err != nil {
+			return err
+		}
+		if token == "" || !hmac.Equal([]byte(fresh.Token), []byte(token)) {
+			return model.ErrCatalogConflict
+		}
+		newCache = cloneModelCache(cacheSnap)
+		e := newCache.Providers[ref.Provider]
+		present := false
+		for _, id := range e.Hidden {
+			if id == ref.Model {
+				present = true
+				break
+			}
+		}
+		if !present {
+			e.Hidden = append(e.Hidden, ref.Model)
+		}
+		newCache.Providers[ref.Provider] = e
+		effective = effectiveProviders(providers, newCache)
+		clearDefault = def.Provider == ref.Provider && def.Model == ref.Model
+		return nil
+	})
+	if err != nil {
+		return 0, err
+	}
+	bindings, leases := c.buildBindings(effective)
+	committed := false
+	var newRev model.CatalogRevision
+	err = c.withFileLock(ctx, func() error {
+		c.mu.RLock()
+		same := c.revision == prevRev && c.fingerprint == prevFP && c.cacheGen == prevCacheGen && c.loadErr == nil
+		c.mu.RUnlock()
+		if !same {
+			return model.ErrCatalogConflict
+		}
+		raw, _, rerr := readDisk(c.path)
+		if rerr != nil || sha256.Sum256(raw) != prevFP {
+			return model.ErrCatalogConflict
+		}
+		fresh, err := c.computeImpactUnderLock(ctx, ref, prevFP)
+		if err != nil {
+			return err
+		}
+		if token == "" || !hmac.Equal([]byte(fresh.Token), []byte(token)) {
+			return model.ErrCatalogConflict
+		}
+		if err := writeModelCache(c.cachePath, newCache); err != nil {
+			return err
+		}
+		c.mu.Lock()
+		if c.revision != prevRev || c.fingerprint != prevFP || c.cacheGen != prevCacheGen || c.loadErr != nil {
+			c.mu.Unlock()
+			return model.ErrCatalogConflict
+		}
+		c.cache = newCache
+		c.cacheGen++
+		c.revision = prevRev + 1
+		c.bindings = bindings
+		oldLeases := c.leases
+		c.leases = leases
+		if clearDefault && c.defaultModel == ref {
+			c.defaultModel = model.ModelRef{}
+		}
 		newRev = c.revision
 		c.mu.Unlock()
 		retireLeaseMap(oldLeases)
@@ -276,6 +430,7 @@ func (c *Catalog) SaveProvider(ctx context.Context, spec model.ProviderSpec, exp
 				Endpoint:         endpoint,
 				EnvVar:           spec.EnvVar,
 				Enabled:          true,
+				Discovery:        spec.Discovery,
 				TargetGeneration: randomHex(8),
 				Models:           []model.ModelSpec{},
 			}
@@ -293,6 +448,9 @@ func (c *Catalog) SaveProvider(ctx context.Context, spec model.ProviderSpec, exp
 			existing.Name = name
 			existing.Endpoint = endpoint
 			existing.EnvVar = spec.EnvVar
+			if spec.Discovery != "" {
+				existing.Discovery = spec.Discovery
+			}
 			providers[idx] = existing
 			return mutationResult{providers: providers, def: def}, nil
 		}
@@ -303,6 +461,7 @@ func (c *Catalog) SaveProvider(ctx context.Context, spec model.ProviderSpec, exp
 			Endpoint:         endpoint,
 			EnvVar:           spec.EnvVar,
 			Enabled:          true,
+			Discovery:        spec.Discovery,
 			TargetGeneration: randomHex(8),
 			Models:           []model.ModelSpec{},
 		}
@@ -369,7 +528,10 @@ func (c *Catalog) SetDefaultModel(ctx context.Context, ref model.ModelRef, expec
 		if ref.Model == "" {
 			return mutationResult{}, model.ErrCatalogInvalid
 		}
-		if _, mok := findModel(p.Models, ref.Model); !mok {
+		c.mu.RLock()
+		cacheSnap := cloneModelCache(c.cache)
+		c.mu.RUnlock()
+		if _, mok := findModel(effectiveModels(p, cacheSnap), ref.Model); !mok {
 			return mutationResult{}, model.ErrCatalogNotFound
 		}
 		return mutationResult{providers: providers, def: ref}, nil
@@ -509,6 +671,29 @@ func (c *Catalog) RemoveProvider(ctx context.Context, providerID string, token m
 }
 
 func (c *Catalog) RemoveModel(ctx context.Context, ref model.ModelRef, token model.ImpactToken) (model.CatalogRevision, error) {
+	c.mu.RLock()
+	le := c.loadErr
+	discoveredOnly := false
+	for _, p := range c.providers {
+		if p.ID != ref.Provider {
+			continue
+		}
+		if ref.Model != "" {
+			if _, explicit := findModel(p.Models, ref.Model); !explicit {
+				if _, ok := findModel(effectiveModels(p, c.cache), ref.Model); ok {
+					discoveredOnly = true
+				}
+			}
+		}
+		break
+	}
+	c.mu.RUnlock()
+	if le != nil {
+		return 0, model.ErrCatalogCorrupt
+	}
+	if discoveredOnly {
+		return c.hideDiscoveredModel(ctx, ref, token)
+	}
 	return c.commitWrite(ctx, commitOptions{
 		token:     token,
 		impactRef: ref,

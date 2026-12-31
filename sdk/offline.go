@@ -177,7 +177,8 @@ func New(ctx context.Context, o Options) (Runtime, error) {
 			borrowed = map[string]model.ProviderBinding{}
 		}
 		cat, err := catalogpkg.New(catalogpkg.Config{
-			Path: modelsPath, Meta: metaPort, Borrowed: borrowed, Protocols: protos, Auth: auth,
+			Path: modelsPath, Now: now, HTTPClient: sharedHTTP,
+			Meta: metaPort, Borrowed: borrowed, Protocols: protos, Auth: auth,
 			ModelSlots: loop.Slots, IsClosed: isClosed,
 			OpenSelections: func() []catalogpkg.OpenSelection {
 				r.mu.Lock()

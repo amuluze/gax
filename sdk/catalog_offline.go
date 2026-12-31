@@ -90,6 +90,21 @@ func (c *offlineCatalog) rejectWrite(ctx context.Context) error {
 	return model.ErrCatalogInvalid
 }
 
+func (c *offlineCatalog) RefreshDiscovery(ctx context.Context, _ string) (model.CatalogView, error) {
+	if err := c.check(ctx); err != nil {
+		return model.CatalogView{}, err
+	}
+	v, _ := c.View(ctx)
+	return v, model.ErrDiscoveryUnavailable
+}
+
+func (c *offlineCatalog) ProbeCapabilities(ctx context.Context, _, _ string) (model.ModelCapabilities, error) {
+	if err := c.check(ctx); err != nil {
+		return model.ModelCapabilities{}, err
+	}
+	return model.ModelCapabilities{}, model.ErrDiscoveryUnavailable
+}
+
 func (c *offlineCatalog) TestConnection(ctx context.Context, providerID, modelID string) (model.ConnectionTestResult, error) {
 	if err := c.check(ctx); err != nil {
 		return model.ConnectionTestResult{}, err

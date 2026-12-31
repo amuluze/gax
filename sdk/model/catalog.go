@@ -7,11 +7,13 @@ import (
 )
 
 var (
-	ErrCatalogConflict = errors.New("model catalog: revision or file content changed")
-	ErrCatalogCorrupt  = errors.New("model catalog: models.yml is unreadable or corrupt")
-	ErrCatalogNotFound = errors.New("model catalog: provider or model not found")
-	ErrCatalogInvalid  = errors.New("model catalog: invalid specification")
-	ErrCatalogClosed   = errors.New("model catalog: runtime is closed")
+	ErrCatalogConflict      = errors.New("model catalog: revision or file content changed")
+	ErrCatalogCorrupt       = errors.New("model catalog: models.yml is unreadable or corrupt")
+	ErrCatalogNotFound      = errors.New("model catalog: provider or model not found")
+	ErrCatalogInvalid       = errors.New("model catalog: invalid specification")
+	ErrCatalogClosed        = errors.New("model catalog: runtime is closed")
+	ErrDiscoveryUnavailable = errors.New("model catalog: discovery unavailable")
+	ErrDiscoveryFailed      = errors.New("model catalog: discovery failed")
 )
 
 type CatalogRevision uint64
@@ -26,12 +28,13 @@ const (
 )
 
 type ProviderSpec struct {
-	ID       string // providerID：唯一且创建后不可变，匹配 ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$；SaveProvider 新建传空时由后端生成安全唯一 ID
-	Name     string // 显示名，非空
-	APIType  string // "anthropic" | "openai-compatible" | "demo" | 已注册协议类型；更新时不可改 APIType
-	Endpoint string // demo 必须为空；其余须为 http:// 或 https:// URL（更新时校验）
-	EnvVar   string // 密钥环境变量名；空 = 无需密钥；非空须匹配 ^[A-Za-z_][A-Za-z0-9_]*$；绝不存密钥原值
-	Enabled  bool   // 新建固定按 true 落盘；更新时忽略本字段保留原值，启停一律用 SetProviderEnabled
+	ID        string // providerID：唯一且创建后不可变，匹配 ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$；SaveProvider 新建传空时由后端生成安全唯一 ID
+	Name      string // 显示名，非空
+	APIType   string // "anthropic" | "openai-compatible" | "demo" | 已注册协议类型；更新时不可改 APIType
+	Endpoint  string // demo 必须为空；其余须为 http:// 或 https:// URL（更新时校验）
+	EnvVar    string // 密钥环境变量名；空 = 无需密钥；非空须匹配 ^[A-Za-z_][A-Za-z0-9_]*$；绝不存密钥原值
+	Enabled   bool   // 新建固定按 true 落盘；更新时忽略本字段保留原值，启停一律用 SetProviderEnabled
+	Discovery string // 可选模型发现方式："" | "openai-models-list" | "anthropic-models-list" | "ollama"
 }
 type ModelSpec struct {
 	TargetID       string   // 只读解析值，SaveModel 不得用它指定或覆盖授权
@@ -41,10 +44,27 @@ type ModelSpec struct {
 	MaxOutput      int      // >0 且 <= ContextWindow（预设或用户显式模型校验）
 	ThinkingLevels []string // 可选档位声明（omitempty）；nil 由适配器映射，设置页不暴露编辑
 }
+type ModelCapabilities struct {
+	ContextWindow  int       `json:"context_window,omitempty"`
+	MaxOutput      int       `json:"max_output,omitempty"`
+	ThinkingLevels []string  `json:"thinking_levels,omitempty"`
+	Source         string    `json:"source,omitempty"` // "discovery" | "probe"
+	ProbedAt       time.Time `json:"probed_at,omitempty"`
+}
+
+// DiscoveryStatus reports the cache state of a provider configured for model discovery.
+type DiscoveryStatus struct {
+	Type      string
+	Cached    bool
+	Stale     bool
+	FetchedAt time.Time
+	ExpiresAt time.Time
+}
 type CatalogProvider struct {
-	Spec     ProviderSpec
-	Models   []ModelSpec
-	KeyState KeyState // 视图生成时的本地密钥存在性快照（仅非网络检查）
+	Spec      ProviderSpec
+	Models    []ModelSpec
+	KeyState  KeyState         // 视图生成时的本地密钥存在性快照（仅非网络检查）
+	Discovery *DiscoveryStatus // 仅在 ProviderSpec.Discovery 非空时给出
 }
 type CatalogFileError struct {
 	Path    string
@@ -118,4 +138,11 @@ type Catalog interface {
 	SetDefaultModel(ctx context.Context, ref ModelRef, expectedRevision CatalogRevision) (CatalogRevision, error)
 	Impact(ctx context.Context, ref ModelRef) (CatalogImpact, error)
 	TestConnection(ctx context.Context, providerID, modelID string) (ConnectionTestResult, error)
+	// RefreshDiscovery refreshes discovered models and capabilities for one provider
+	// (or all discovery-configured providers when providerID is empty), persists
+	// them in the cache, and publishes the updated catalog view.
+	RefreshDiscovery(ctx context.Context, providerID string) (CatalogView, error)
+	// ProbeCapabilities probes metadata capabilities for one model and caches the
+	// result in the effective catalog view without modifying models.yml.
+	ProbeCapabilities(ctx context.Context, providerID, modelID string) (ModelCapabilities, error)
 }

@@ -1,6 +1,7 @@
 # omp 模型配置处理逻辑分析与 gax 对比记录
 
 > 分析日期：2026-12-31
+> 后续更新：2026-12-31 在本记录基线（gax `4f5f16b94c`）之后，gax 已新增 provider 级模型发现（`discovery` 字段）、元数据能力探测与 JSON 缓存；下文「gax 当前不做发现/缓存/探测」的段落为当时基线，不代表最新实现。
 > omp 对象：`~/.local/bin/omp`（实际指向 `~/Library/Application Support/Tern/omp/bin/omp`，`omp --version` 输出 `omp/19.9.1`）
 > gax 对象：本仓库 `master`（模型目录加固提交 `4f5f16b94c` 之后）
 > 证据来源：

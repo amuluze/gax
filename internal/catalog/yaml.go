@@ -25,18 +25,20 @@ type storedProvider struct {
 	Endpoint         string
 	EnvVar           string
 	Enabled          bool
+	Discovery        string
 	TargetGeneration string
 	Models           []model.ModelSpec
 }
 
 func (p storedProvider) spec() model.ProviderSpec {
 	return model.ProviderSpec{
-		ID:       p.ID,
-		Name:     p.Name,
-		APIType:  p.APIType,
-		Endpoint: p.Endpoint,
-		EnvVar:   p.EnvVar,
-		Enabled:  p.Enabled,
+		ID:        p.ID,
+		Name:      p.Name,
+		APIType:   p.APIType,
+		Endpoint:  p.Endpoint,
+		EnvVar:    p.EnvVar,
+		Enabled:   p.Enabled,
+		Discovery: p.Discovery,
 	}
 }
 
@@ -118,7 +120,7 @@ func extractYAMLLocation(err error) (int, int) {
 var (
 	rootKeys     = map[string]bool{"version": true, "default_model": true, "providers": true}
 	defaultKeys  = map[string]bool{"provider": true, "model": true}
-	providerKeys = map[string]bool{"id": true, "name": true, "api_type": true, "endpoint": true, "env_var": true, "enabled": true, "target_generation": true, "models": true}
+	providerKeys = map[string]bool{"id": true, "name": true, "api_type": true, "endpoint": true, "env_var": true, "enabled": true, "discovery": true, "target_generation": true, "models": true}
 	modelKeys    = map[string]bool{"model_id": true, "name": true, "context_window": true, "max_output": true, "thinking_levels": true}
 )
 
@@ -292,6 +294,9 @@ func parseDiskYAML(path string, raw []byte) (*diskState, *model.CatalogFileError
 			if sp.EnvVar, fe2 = strField(path, pf, "env_var"); fe2 != nil {
 				return nil, fe2
 			}
+			if sp.Discovery, fe2 = strField(path, pf, "discovery"); fe2 != nil {
+				return nil, fe2
+			}
 			if sp.TargetGeneration, fe2 = strField(path, pf, "target_generation"); fe2 != nil {
 				return nil, fe2
 			}
@@ -387,6 +392,7 @@ type yamlProvider struct {
 	Endpoint         string      `yaml:"endpoint"`
 	EnvVar           string      `yaml:"env_var"`
 	Enabled          bool        `yaml:"enabled"`
+	Discovery        string      `yaml:"discovery,omitempty"`
 	TargetGeneration string      `yaml:"target_generation"`
 	Models           []yamlModel `yaml:"models"`
 }
@@ -410,6 +416,7 @@ func marshalDiskYAML(providers []storedProvider, def model.ModelRef) ([]byte, er
 			Endpoint:         p.Endpoint,
 			EnvVar:           p.EnvVar,
 			Enabled:          p.Enabled,
+			Discovery:        p.Discovery,
 			TargetGeneration: p.TargetGeneration,
 			Models:           make([]yamlModel, 0, len(p.Models)),
 		}
