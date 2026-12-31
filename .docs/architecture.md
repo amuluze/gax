@@ -1,4 +1,6 @@
-# gax 架构设计 v4.14（精简核心基线）
+# gax 架构设计 v4.15（精简核心基线）
+
+> **v4.15 修订（2027-01-01）**：仅同步版本引用——[Go 内核设计](go-kernel.md) 升至 v2.14（P2 台账：内核 §8.2.1 保留 G94–G99 边界、验收证据矩阵与 `desktop.md` TC 重分类），行为契约文本未变。
 
 > **v4.14 修订（2027-01-01）**：与 [Go 内核设计](go-kernel.md) v2.13 同步 P1 契约长尾闭合（发现缓存 `Reload` 收养、K42 即时用量、路由快照联动文字按实际机制修订），Headless CLI 契约补齐三项既有能力入口：`--summary-model <provider/id>` 显式选择独立摘要模型（与主模型不同时须 `/confirm-summary-target <id>` 单独确认）、`gax models probe <provider/model>` 只读探测模型能力并输出 JSON（不写 `models.yml`）、`--output-format json` 仅 `print` 支持而 `chat` 传入即按输入错误退出（不再静默忽略）。其余契约文本不变；实现与证据见 [批次 §3.3.3](batches.md)。以下为 v4.13 历史修订。
 >

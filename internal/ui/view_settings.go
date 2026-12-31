@@ -1184,7 +1184,7 @@ func (a *DesktopApp) buildAboutSettingsTab() {
 		})
 		ver := kui.Row().PadXY(8, 2).Radius(RadiusPill).Background(func() kui.Color { return a.activePaletteOnUI().BgInput })
 		ver.Children(func() {
-			medium(kui.Text("0.1.0").FontSize(a.fs(FontMD)).Monospace().Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary }))
+			medium(kui.Text(Version).FontSize(a.fs(FontMD)).Monospace().Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary }))
 		})
 		kui.Text("go" + goMajorMinor() + " · " + runtime.GOOS + "/" + runtime.GOARCH).FontSize(a.fs(FontXS)).Monospace().Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
 	})

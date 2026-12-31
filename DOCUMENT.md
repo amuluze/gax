@@ -1,4 +1,6 @@
-# gax 文档系统规范 v1.10（项目版）
+# gax 文档系统规范 v1.11（项目版）
+
+> **修订**：v1.11（2027-01-01）架构 v4.15、内核 v2.14、图索引 v2.14、批次 v2.15、设计 v1.17（P2 台账可信度：新增 `.docs/acceptance-matrix.md` 与 `checkAcceptanceMatrix` 门禁、内核 §8.2.1 保留 G94–G99 边界、TC 重分类与 `desktop.md` §8.4 稿面差异清单、版本钉 `0.1.0`、v1.13 专项测试与微基准），同步 README / DESIGN / AGENTS / 桌面规范与 SVG 版本引用。
 
 > **修订**：v1.10（2027-01-01）架构 v4.14、内核 v2.13、图索引 v2.13、批次 v2.14（P1 契约长尾闭合：发现缓存 Reload 收养、K42 即时用量、CLI `models probe` / `--summary-model` / `--output-format` 显式拒绝），同步 README / DESIGN / AGENTS / 桌面规范与 SVG 版本引用。
 
@@ -23,13 +25,14 @@ gax 是 Go 实现、Kite 原生 GUI 为宿主、Headless CLI 可独立运行的�
 | 事实类型 | 权威载体 | 写什么 | 不写什么 |
 |---|---|---|---|
 | 入口、构建 / 运行 / 测试命令、当前已接入能力 | [README.md](README.md) | 可操作入口、公开控制面摘要、文档索引 | 行为裁决正文、视觉规格 |
-| 行为契约：会话、双 Shell、会话树、压缩、审批、扩展口、失败语义 | [.docs/architecture.md](.docs/architecture.md)（v4.14） | 必须成立的行为、边界与可重放场景 S1–S12 | 视觉与交互呈现、实现进度细节 |
-| Go 公开类型 / 包边界 / 并发与存储协议 / 内核验证项 | [.docs/go-kernel.md](.docs/go-kernel.md)（v2.13） | 公开签名、goroutine 所有权、JSONL 协议、K01–K63、G01–G99 裁决 | 产品介绍、视觉验收 |
-| 架构图与跨层读图入口 | [.docs/architecture-diagrams.md](.docs/architecture-diagrams.md)（v2.13）与 `.docs/assets/*.svg` | 分层、双 Shell 隔离、投递与证据边界 | 新行为裁决（冲突时以架构正文为准） |
-| 桌面设计意图、视觉基调、通用文案 / 无障碍 / 改稿规则 | [DESIGN.md](DESIGN.md)（根总纲，v1.16） | 应然设计意图、受众与基线、唯一视觉主角、通用规则与评审清单 | 产品面 token 取值、页面 / 组件规格、缺口台账、领域判定 |
-| 桌面产品面 token、页面地图、布局、组件、文案表、响应式与视觉验收 | [.docs/design/desktop.md](.docs/design/desktop.md)（v1.16） | token 表、页面 / 弹层 / 组件规格、关键文案、`TC-xx` 缺口台账 | 领域判定、已实现声明、通用规则正文 |
+| 行为契约：会话、双 Shell、会话树、压缩、审批、扩展口、失败语义 | [.docs/architecture.md](.docs/architecture.md)（v4.15） | 必须成立的行为、边界与可重放场景 S1–S12 | 视觉与交互呈现、实现进度细节 |
+| Go 公开类型 / 包边界 / 并发与存储协议 / 内核验证项 | [.docs/go-kernel.md](.docs/go-kernel.md)（v2.14） | 公开签名、goroutine 所有权、JSONL 协议、K01–K63、G01–G99 裁决 | 产品介绍、视觉验收 |
+| 架构图与跨层读图入口 | [.docs/architecture-diagrams.md](.docs/architecture-diagrams.md)（v2.14）与 `.docs/assets/*.svg` | 分层、双 Shell 隔离、投递与证据边界 | 新行为裁决（冲突时以架构正文为准） |
+| 桌面设计意图、视觉基调、通用文案 / 无障碍 / 改稿规则 | [DESIGN.md](DESIGN.md)（根总纲，v1.17） | 应然设计意图、受众与基线、唯一视觉主角、通用规则与评审清单 | 产品面 token 取值、页面 / 组件规格、缺口台账、领域判定 |
+| 桌面产品面 token、页面地图、布局、组件、文案表、响应式与视觉验收 | [.docs/design/desktop.md](.docs/design/desktop.md)（v1.17） | token 表、页面 / 弹层 / 组件规格、关键文案、`TC-xx` 缺口台账 | 领域判定、已实现声明、通用规则正文 |
 | 设计稿（版式、色值字面量、文案原文、组件几何） | `.pen/gax.ax`（ax 1.6，38 页 / 14 symbol） | 长什么样 | 意图解释、状态机；`.pen/gax.back.ax` 为备份稿，不作权威 |
-| 实现批次、里程碑与四态证据 | [.docs/batches.md](.docs/batches.md)（v2.14） | 批次拆分、每批已执行证据与未执行项 | 新契约正文 |
+| 实现批次、里程碑与四态证据 | [.docs/batches.md](.docs/batches.md)（v2.15） | 批次拆分、每批已执行证据与未执行项 | 新契约正文 |
+| K01–K63 / S1–S12 验收证据矩阵 | [.docs/acceptance-matrix.md](.docs/acceptance-matrix.md) | 按编号的证据状态、按编号命名的测试、汇总计数 | 行为契约、测试源码 |
 | 当前实现事实与可运行验证 | `internal/`、`sdk/`、`cmd/`、`*_test.go` | 是否已实现、测试如何验证 | 规范来源；与文档冲突时记入缺口台账 |
 | 第三方依赖与许可证 | [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES)、`go.mod` / `go.sum` | 实际模块版本、钉定 commit 与许可证 | 功能设计 |
 | 过程计划（仅本地，不入库） | `.plans/`、`.specs/tasks/`（`.gitignore` 忽略） | 实施顺序与任务拆分（过程产物） | 稳定契约；收口后清理，结论回写长期文档，仓库内不得保留过程 Markdown |
@@ -38,7 +41,7 @@ gax 是 Go 实现、Kite 原生 GUI 为宿主、Headless CLI 可独立运行的�
 
 **裁决顺序**（冲突时）：行为契约 `architecture.md` → 跨包契约 `go-kernel.md` → 设计根总纲 `DESIGN.md` → 产品面模块 `desktop.md` → 设计稿 `.pen/gax.ax` → 实现代码。Go 签名无法表达行为时先登记 `go-kernel.md` §8.2 缺口并修订签名，不得删减行为或私加未声明字段；设计稿与规范差异登记 `desktop.md` §8.3，不得静默反推设计意图。
 
-**版本与日期**：主文档各自带版本号与修订日期（当前 `architecture v4.14` / `go-kernel v2.13` / `architecture-diagrams v2.13` / `batches v2.14`，2027-01-01；`DESIGN v1.16` / `desktop v1.16`，2026-12-31；本规范 v1.10）。设计规范拆分为根总纲与产品面模块后，两份设计文件共享同一版本号与内容基线；章节编号全局统一，未在 `DESIGN.md` 出现的编号属于 `desktop.md`。每次修订同时更新：文首版本与修订说明、`DESIGN.md` §1.1 的载体版本行、`README.md` 文档索引表、跨文档引用中的 `vX.Y`。历史修订段保留在文首，不删除历史裁决依据。
+**版本与日期**：主文档各自带版本号与修订日期（当前 `architecture v4.15` / `go-kernel v2.14` / `architecture-diagrams v2.14` / `batches v2.15`，2027-01-01；`DESIGN v1.17` / `desktop v1.17`，2027-01-01；本规范 v1.11）。设计规范拆分为根总纲与产品面模块后，两份设计文件共享同一版本号与内容基线；章节编号全局统一，未在 `DESIGN.md` 出现的编号属于 `desktop.md`。每次修订同时更新：文首版本与修订说明、`DESIGN.md` §1.1 的载体版本行、`README.md` 文档索引表、跨文档引用中的 `vX.Y`。历史修订段保留在文首，不删除历史裁决依据。
 
 **证据口径**：验收与批次的单项状态只用四态：`通过 / 失败 / 未执行 / 不可验证`。设计缺口状态只用 `open / decided / fixed / wontfix`。`fixed` 只表示契约 / 规范 / 稿面差异已闭合，不代表真机截图或行为测试已通过；未执行项不得用源码审查、编译成功或上游结果冒充。
 
@@ -53,6 +56,7 @@ gax 是 Go 实现、Kite 原生 GUI 为宿主、Headless CLI 可独立运行的�
 | `.docs/design/desktop.md`（产品面模块） | 交互 / 布局 / token / 文案 / 响应式变化，或实现与设计出现差异 | 对应章节、desktop.md §5.5 图标词表、§6.4 文案表、§8.2 验收口径、§8.3 `TC-xx` 台账；设计稿未同步时登记 `TC` |
 | `.pen/gax.ax` | 设计意图与稿面同步的视觉变更 | token 与页面几何；`.pen/gax.back.ax` 仅备份，不随每次修订强制同步 |
 | `.docs/batches.md` | 批次范围 / 证据变化 | 批次拆分、batches.md §3.3 实测命令 / 结果、未执行项、版本 |
+| `.docs/acceptance-matrix.md` | 新增或改名按编号测试、台账证据变化 | 各编号证据状态与汇总计数（doccheck 校验） |
 | `.docs/architecture-diagrams.md` 与 `.docs/assets/*.svg` | 架构、包图或版本变化 | 图节点 / 连线和版本行；不新增裁决 |
 | `THIRD_PARTY_NOTICES` / `go.mod` / `go.sum` | 依赖增减、版本升级、移除 vendored 源码 | 模块版本 / commit、许可证、直接 / 传递依赖说明；同步 README 钉版说明与涉及文档中的版本描述 |
 | `AGENTS.md` | 文档地图、开发命令、协作约束或顶层目录变化 | 文档地图链接、门禁命令、协作约束；不复制事实正文 |
@@ -100,11 +104,11 @@ gax 是 Go 实现、Kite 原生 GUI 为宿主、Headless CLI 可独立运行的�
 
 ## 4. 文档健康与当前待办
 
-- **当前文档健康**：README / DESIGN 根总纲 / 桌面产品面规范 / 架构 / 内核 / 图索引 / 批次 / 三方声明 / 本规范均已同步到 2027-01-01 基线（v4.14 / v2.13 / v1.16 / v1.10），各主文档带「阅读导航」表。文档门禁 `scripts/doccheck` 已建并运行：本地 `go run ./scripts/doccheck`、测试 `go test ./scripts/doccheck`（随 `go test ./...`）、CI `.github/workflows/docs.yml`（push / PR）。它覆盖 §2.1 列出的结构性与代码耦合检查；语义与实现一致性仍靠评审、测试与批次证据。
+- **当前文档健康**：README / DESIGN 根总纲 / 桌面产品面规范 / 架构 / 内核 / 图索引 / 批次 / 三方声明 / 本规范均已同步到 2027-01-01 基线（v4.15 / v2.14 / v1.17 / v1.11），各主文档带「阅读导航」表。文档门禁 `scripts/doccheck` 已建并运行：本地 `go run ./scripts/doccheck`、测试 `go test ./scripts/doccheck`（随 `go test ./...`）、CI `.github/workflows/docs.yml`（push / PR）。它覆盖 §2.1 列出的结构性与代码耦合检查；语义与实现一致性仍靠评审、测试与批次证据。
 - **已知待办（不自动关闭）**：
-  1. `.pen/gax.ax` 尚未同步 v1.13 新增的侧栏顶导航、工作区折叠、可拖栏宽、文档视图、文件夹选择器、终端 rail 精简与活动会话删除文案，以及 v1.15 终端设置卡并入常规页；差异已登记 `desktop.md` §8.3 TC-32–TC-40。
+  1. `.pen/gax.ax` 尚未同步 v1.13 新增的侧栏顶导航、工作区折叠、可拖栏宽、文档视图、文件夹选择器、终端 rail 精简与活动会话删除文案，以及 v1.15 终端设置卡并入常规页；差异已登记 `desktop.md` §8.3 TC-32–TC-40；2027-01-01 逐页核对后补充为 `desktop.md` §8.4 稿面与应用差异清单（8 项能力在稿面无页 / symbol / token、`pg-settings-terminal` 为唯一失效页、3 个 rail 页结构过期、3 个常规页缺 v1.15 终端卡、12 个应用状态无稿页），并注明回写稿面需设计画布工具链、删除失效页须同步本文与 `desktop.md` 的页数声明。
   2. 真机 38 页并排视觉验收、中文 IME 人工交互、2 小时混合负载 soak、Developer ID 签名与公证分发仍未执行，状态见 `batches.md` §3.3.4。
-  3. 新增的桌面宿主交互（文档视图、工作区折叠、可拖栏宽、文件夹选择）暂无专项自动化测试，现有测试只覆盖回归与终端 rail / 关于页文案断言。
+  3. 新增的桌面宿主交互（文档视图、工作区折叠、可拖栏宽、文件夹选择）已补专项自动化测试 `internal/ui/v113_host_interactions_test.go`（2027-01-01，`-race` 通过）；仍未覆盖：rail 本体（挂载真实用户 PTY）、`Runtime.Rebind` 异步往返、文档视图读取失败态（需不可读文件，跨平台不可移植）与真机截图。
   4. 文档门禁只覆盖结构与代码耦合一致性（链接、章节引用、版本、计数、编号范围、引用路径、包清单、依赖钉版、导航与围栏结构、门禁登记），不校验契约语义、实现落地或视觉验收；这些仍按 `batches.md` 四态记录。
 
 ## 5. 文档变更检查清单

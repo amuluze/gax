@@ -38,6 +38,7 @@ var (
 		".docs/go-kernel.md",
 		".docs/architecture-diagrams.md",
 		".docs/batches.md",
+		".docs/acceptance-matrix.md",
 	}
 	// versionKey is the token DOCUMENT.md uses in its version matrix.
 	versionKey = map[string]string{
@@ -71,6 +72,8 @@ var (
 	reGRow         = regexp.MustCompile(`(?m)^\| *(G\d{2})\b`)
 	reSRow         = regexp.MustCompile(`(?m)^\| *(S\d+[ab]?)\b`)
 	reTCRow        = regexp.MustCompile(`(?m)^\| *(TC-\d{2})\b`)
+	reMatrixRow    = regexp.MustCompile(`(?m)^\| *(K\d{2}|S\d{1,2}[ab]?) *\| *([^|]+?) *\| *([^|]*) *\|`)
+	reMatrixSum    = regexp.MustCompile(`通过 (\d+) / 部分 (\d+) / 未执行 (\d+) / 不可验证 (\d+) / 未登记 (\d+)`)
 	rePlaceholder  = regexp.MustCompile(`\b(TODO|FIXME)\b`)
 	reInlineCode   = regexp.MustCompile("`[^`]*`")
 	reBacktick     = regexp.MustCompile("`([^`\n]+)`")
@@ -220,6 +223,7 @@ func (c *checker) run() {
 	c.checkGoBlocks()
 	c.checkGoBlockMembers()
 	c.checkReferencedTests()
+	c.checkAcceptanceMatrix()
 	c.checkTables()
 	c.checkOrphanFiles()
 	c.checkStructure()
@@ -1460,6 +1464,72 @@ func hasTestPrefix(tests map[string]bool, prefix string) bool {
 		}
 	}
 	return false
+}
+
+// checkAcceptanceMatrix verifies .docs/acceptance-matrix.md: every K01–K63 and
+// S1–S12 (including S5a/S5b) row appears exactly once with a state from the
+// fixed vocabulary, 通过/部分 rows cite at least one existing Test* function,
+// and the summary counts match the table.
+func (c *checker) checkAcceptanceMatrix() {
+	const path = ".docs/acceptance-matrix.md"
+	text, ok := c.docs[path]
+	if !ok {
+		c.fail("%s missing", path)
+		return
+	}
+	want := append(seq("K", 1, 63), "S1", "S2", "S3", "S4", "S5a", "S5b", "S6", "S7", "S8", "S9", "S10", "S11", "S12")
+	states := map[string]bool{"通过": true, "部分": true, "未执行": true, "不可验证": true, "未登记": true}
+	tests, _ := collectTestAndSymbolNames(c.root)
+	seen := map[string]int{}
+	counts := map[string]int{}
+	for _, m := range reMatrixRow.FindAllStringSubmatch(text, -1) {
+		id, state, ev := m[1], strings.TrimSpace(m[2]), m[3]
+		c.checks++
+		seen[id]++
+		if !states[state] {
+			c.fail("%s: %s has unknown state %q", path, id, state)
+			continue
+		}
+		counts[state]++
+		cited := 0
+		for _, span := range reBacktick.FindAllStringSubmatch(ev, -1) {
+			for _, t := range reTestIdent.FindAllStringSubmatch(span[1], -1) {
+				if tests[t[1]] {
+					cited++
+				}
+			}
+		}
+		if state == "通过" || state == "部分" {
+			c.checks++
+			if cited == 0 {
+				c.fail("%s: %s state %s cites no existing Test* function", path, id, state)
+			}
+		}
+	}
+	for _, id := range want {
+		c.checks++
+		if seen[id] != 1 {
+			c.fail("%s: %s row count %d, want 1", path, id, seen[id])
+		}
+	}
+	for id := range seen {
+		if !contains(want, id) {
+			c.fail("%s: unexpected matrix row %s", path, id)
+		}
+	}
+	sum := reMatrixSum.FindStringSubmatch(text)
+	c.checks++
+	if sum == nil {
+		c.fail("%s: missing summary line (通过 N / 部分 N / 未执行 N / 不可验证 N / 未登记 N)", path)
+	} else {
+		order := []string{"通过", "部分", "未执行", "不可验证", "未登记"}
+		for i, st := range order {
+			c.checks++
+			if n, _ := strconv.Atoi(sum[i+1]); n != counts[st] {
+				c.fail("%s: summary %s=%d but table has %d", path, st, n, counts[st])
+			}
+		}
+	}
 }
 
 // checkTables verifies every markdown table has a consistent column count.

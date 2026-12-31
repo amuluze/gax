@@ -1,4 +1,6 @@
-# gax Go 内核设计 v2.13（精简核心）
+# gax Go 内核设计 v2.14（精简核心）
+
+**v2.14（2027-01-01）**：与 [架构设计 v4.15](architecture.md) 同步 P2 台账可信度——§8.2.1 登记 G94–G99 保留边界；`desktop.md` §8.3 的 `decided` 行统一括注并重分类（TC-04/08 → `wontfix`，TC-11/21 → `fixed`，TC-06/09/10 补实现落点）；`desktop.md` §8.4 登记稿面与应用差异清单（设计画布未回写）；新增 `.docs/acceptance-matrix.md` 与 doccheck `checkAcceptanceMatrix`；`batches.md` 补齐版本钉 `0.1.0` 与 v1.13 专项测试证据。
 
 **v2.13（2027-01-01）**：P1 契约长尾闭合。①`Catalog.Reload` 同时重读 `models.yml.cache.json`：另一进程刷新的发现缓存经 `Reload` 收养并重建绑定（字节与缓存均未变时保留活实例与 TargetID），不再只能靠重启；②删除从未被 `sdk` 注入的 `catalog.Config.PublishRoute` 钩子，§3「路由快照联动」改为描述实际机制——`internal/catalog` 在锁内原子替换绑定表与租约并推进 Revision，会话在下一请求经 `ResolveModel` 取当前实例；③K42：每次尝试回报的用量经 `ai.CallHooks.OnAttemptUsage` 即时计入 Run 预算，重试连发不再越过 `MaxTokensPerRun`；④Headless CLI 新增 `gax models probe <provider/model>`（只读能力探测、JSON 输出、不写 `models.yml`，为 `ProbeCapabilities` 的唯一 CLI 入口）与 `--summary-model <provider/id>`（独立摘要目标，经 `/confirm-summary-target` 确认），`chat` 对非默认 `--output-format` 显式按输入错误退出而非静默忽略；⑤新增 SDK 级模型发现端到端测试 `sdk/discovery_e2e_test.go`（刷新 → 路由与目标确认 → 上下文窗口用量 → 缓存跨实例 → 能力探测）。
 
@@ -1823,4 +1825,15 @@ type MemoryBackend interface {
 | G98 | §5.2「Steer 待投递队列 32 组 / Run」按会话 `pending` 长度计数，不是按 Run 计数 | fixed（v2.12） | 已实现：`admission.go` `pendingForRun` 按目标 Run 的待投递组计数，满 32 组仍立即 `Rejected(queue_full)`，其他 Run 的待投递项不占本 Run 预算；`steer_queue_test.go` |
 | G99 | §5.2「工具输出、完成缓冲 8 MiB / 槽、32 MiB / 会话，超出转 Blob 或显式截断、满时停止新派发」只有 shell/jobs 每路流 8 MiB 截断，无会话级预留与停派发 | fixed（v2.12） | 已实现：`tool_output.go` 每槽输出 8 MiB，超出经 Blob 路径发布为 `Artifacts` 并以显式截断标记（含真实字节数与 Blob ID，发布失败则注明未保留）+ UTF-8 安全头部替代，状态不改；派发前预留会话 32 MiB 完成缓冲（至多 4 个在途槽），满时 worker 等待、提交 / 取消 / 关闭后释放；`tool_output_test.go` |
 
-状态汇总（2027-01-01，v4.14 / v2.13）：**G01–G99 均已登记裁决，正文以最新版本为准**。这里的 `fixed` 只表示契约与签名文本已闭合一致，不代表全部行为已验收；当前已实现和已重放的 1B 内存切片、1C 文件会话、1D 工具/Shell/作业、1E 模型/目录/重试/压缩与 1F 扩展/CLI 子集见 [批次 §2.2](batches.md)、[§2.3](batches.md)、[§2.4](batches.md)、[§2.5](batches.md) 与 [§2.6](batches.md)，其余内核验收全排列、真实工具/Shell/模型进程与桌面真机项仍未执行。G36 列出的 K-IME / K-CANVAS / K-VET 及 `ReadClipboardText`、`kite build -tags` 已合入 Kite 远端 `main`（PR #45，合并后提交 `4b631661e9a84c11eb90de2b2199b6f00e35e757`），gax 通过伪版本 `v1.5.3-0.20261230152923-4b631661e9a8` 钉版（无本地 `replace`）并通过测试与 `kite vet` 门禁（精确验证边界与仍未执行的正式签名/公证、2h soak、中文输入法人工交互及 38 页并排视觉验收见 [批次 §3.3](batches.md)），不得以 Kite 现有 CI 绿或普通 `go vet` 豁免；K-SOAK 已随 Kite `v1.5.2` 关闭（`soakprobe` 的 `proc_pid_rusage` 采样缓冲区越界修复自 `v1.5.0` 起在树内 + 原参数 2h 复跑 `通过`），不再列为未交付项。后续实现或联调若发现新的行为/签名冲突，仍须先在本表登记 `open` 再同步修订签名与行为文档，不得以「全部 fixed」豁免登记流程。
+状态汇总（2027-01-01，v4.15 / v2.14）：**G01–G99 均已登记裁决，正文以最新版本为准**。这里的 `fixed` 只表示契约与签名文本已闭合一致，不代表全部行为已验收；当前已实现和已重放的 1B 内存切片、1C 文件会话、1D 工具/Shell/作业、1E 模型/目录/重试/压缩与 1F 扩展/CLI 子集见 [批次 §2.2](batches.md)、[§2.3](batches.md)、[§2.4](batches.md)、[§2.5](batches.md) 与 [§2.6](batches.md)，其余内核验收全排列、真实工具/Shell/模型进程与桌面真机项仍未执行。G36 列出的 K-IME / K-CANVAS / K-VET 及 `ReadClipboardText`、`kite build -tags` 已合入 Kite 远端 `main`（PR #45，合并后提交 `4b631661e9a84c11eb90de2b2199b6f00e35e757`），gax 通过伪版本 `v1.5.3-0.20261230152923-4b631661e9a8` 钉版（无本地 `replace`）并通过测试与 `kite vet` 门禁（精确验证边界与仍未执行的正式签名/公证、2h soak、中文输入法人工交互及 38 页并排视觉验收见 [批次 §3.3](batches.md)），不得以 Kite 现有 CI 绿或普通 `go vet` 豁免；K-SOAK 已随 Kite `v1.5.2` 关闭（`soakprobe` 的 `proc_pid_rusage` 采样缓冲区越界修复自 `v1.5.0` 起在树内 + 原参数 2h 复跑 `通过`），不再列为未交付项。后续实现或联调若发现新的行为/签名冲突，仍须先在本表登记 `open` 再同步修订签名与行为文档，不得以「全部 fixed」豁免登记流程。
+
+#### 8.2.1 已实现限额项的保留边界（验收事实）
+
+G94–G99 的机制已实现（见上表裁决列）；以下边界是验收时必须承认的事实，不是待办：
+
+- **G94 写队列背压**：计量是「条目行序列化字节 + 2 KiB 元数据信封（`writeEnvelopeBytes`）」的保守上界，不等于落盘字节数；暂停只拦新派发的工具副作用槽与新模型请求（`waitDispatch` 先于完成缓冲预留与审批门），已在跑的槽继续跑完；控制面（提交、取消、审批应答、快照、事件）不受暂停影响。
+- **G95 增量合并**：16ms / 512B 是合并窗口上界而非精确节流；C 在发布任何非 `EventMessage` 事件前与 `stop()` 捕获失败预览前强制 flush，文本不跨事件边界，`Seq` 不改写。
+- **G96 正文 LRU 与冷读**：只读重开（无 `Reader`）既不逐出也不冷读；`adopted` 在 Reader 安装后的首次路径同步才置位，因此空闲重开的会话在首次写或分页前不主动逐出；只逐出已确认、已定位且不在活动叶路径上的正文，未持久尾与活动路径常驻。
+- **G97 冷回执磁盘索引**：`Close` 删除 `cold.index`（契约要求关闭清理），所以跨 Clean Close 的幂等去重不可能成立，测试覆盖的是崩溃重开（校验并截断残尾）；内存后端与 `OfflineDemo` 不建文件，保持配额拒绝。
+- **G98 Steer 队列**：按目标 Run 计数，其他 Run 的待投递项不占本 Run 预算；满 32 组立即 `Rejected(queue_full)`，不排队等待。
+- **G99 工具输出缓冲**：完成缓冲预留在审批门之前（`reserveCompletion` 先于 `askToolGate` / `waitApproval`），所以 4 个槽同时等审批时第 5 个槽在 worker 上等待——这是「满时停止新派发」的必然结果；单槽超 8 MiB 转 Blob，发布失败（5s 超时或无 Blob 存储）时模型可见文本为显式截断标记并注明 `full output not retained`，状态不改。

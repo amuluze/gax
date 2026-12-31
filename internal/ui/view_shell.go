@@ -222,7 +222,7 @@ func (a *DesktopApp) buildStatusBar() {
 	sb.Children(func() {
 		a.statusBarLeftNode(sb)
 		kui.Spacer()
-		ver := kui.Text("gax 0.1.0").FontSize(a.fs(FontXS)).Monospace()
+		ver := kui.Text("gax " + Version).FontSize(a.fs(FontXS)).Monospace()
 		medium(ver)
 		ver.Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
 	})
