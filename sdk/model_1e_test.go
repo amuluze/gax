@@ -93,6 +93,7 @@ func TestK37CustomProtocolAndSnakeCaseModelsFile(t *testing.T) {
 	for _, bad := range [][]model.ProtocolFactory{
 		{{Info: model.ProtocolInfo{APIType: "anthropic"}, New: pf.New}},
 		{{Info: model.ProtocolInfo{APIType: "openai-responses"}, New: pf.New}},
+		{{Info: model.ProtocolInfo{APIType: "gemini"}, New: pf.New}},
 		{{Info: model.ProtocolInfo{APIType: "custom-x"}, New: pf.New}, {Info: model.ProtocolInfo{APIType: "custom-x"}, New: pf.New}},
 		{{Info: model.ProtocolInfo{APIType: "custom-x"}}},
 		{{Info: model.ProtocolInfo{APIType: ""}, New: pf.New}},

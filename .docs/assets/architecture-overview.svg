@@ -15,7 +15,7 @@
   <rect x="0" y="0" width="1000" height="860" fill="#FFFFFF" data-node="false"/>
 
   <text x="24" y="32" font-size="20" font-weight="600" fill="#1F2933">gax 总体架构与运行时所有权</text>
-  <text x="24" y="54" font-size="12" fill="#52606D">架构 v4.18 / Go 内核 v2.17 · sdk 唯一装配根 · 实现与四态验收见实现批次 v2.18 §2–3</text>
+  <text x="24" y="54" font-size="12" fill="#52606D">架构 v4.19 / Go 内核 v2.18 · sdk 唯一装配根 · 实现与四态验收见实现批次 v2.19 §2–3</text>
 
   <g id="gax-legend" data-text-role="aux">
     <line x1="694" y1="28" x2="726" y2="28" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-arrow)"/>
@@ -162,7 +162,7 @@
 
   <rect id="cloud" data-node="true" x="365" y="696" width="270" height="76" rx="6" fill="#FAFBFC" stroke="#8A99A8" stroke-width="1.2" stroke-dasharray="4 3"/>
   <text x="377" y="718" font-size="13" font-weight="600" fill="#1F2933">外部模型服务（网络边界）</text>
-  <text x="377" y="738" font-size="11.5" fill="#3E4C59">Anthropic / OpenAI 兼容 / Responses 端点</text>
+  <text x="377" y="738" font-size="11.5" fill="#3E4C59">Anthropic / OpenAI / Gemini 等端点</text>
   <text x="377" y="757" font-size="11.5" fill="#3E4C59">默认不监听任何网络端口</text>
 
   <rect id="os-procs" data-node="true" x="694" y="696" width="270" height="76" rx="6" fill="#FAFBFC" stroke="#8A99A8" stroke-width="1.2" stroke-dasharray="4 3"/>

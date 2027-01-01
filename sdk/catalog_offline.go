@@ -55,6 +55,7 @@ func (c *offlineCatalog) Protocols() []model.ProtocolInfo {
 		{APIType: "anthropic", DisplayName: "Anthropic"},
 		{APIType: "openai-compatible", DisplayName: "OpenAI 兼容"},
 		{APIType: "openai-responses", DisplayName: "OpenAI Responses"},
+		{APIType: "gemini", DisplayName: "Gemini"},
 		{APIType: "demo", DisplayName: "Demo"},
 	}
 }

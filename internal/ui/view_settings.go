@@ -568,6 +568,8 @@ func protocolDisplayName(apiType string, protos []model.ProtocolInfo) string {
 		return "OpenAI 兼容"
 	case "openai-responses":
 		return "OpenAI Responses"
+	case "gemini":
+		return "Gemini"
 	case "demo":
 		return "Demo"
 	}

@@ -117,7 +117,46 @@ func isContextOverflowText(lowerBody string) bool {
 	return strings.Contains(lowerBody, "prompt is too long") ||
 		(strings.Contains(lowerBody, "context") && strings.Contains(lowerBody, "token")) ||
 		strings.Contains(lowerBody, "context_length_exceeded") ||
-		strings.Contains(lowerBody, "maximum context")
+		strings.Contains(lowerBody, "maximum context") ||
+		strings.Contains(lowerBody, "token count exceeds") ||
+		strings.Contains(lowerBody, "maximum number of tokens")
+}
+
+func modelErrorFromText(errType, code, message string, emittedVisible bool, partial message.Message, usage model.Usage) *model.Error {
+	lower := strings.ToLower(strings.Join([]string{errType, code, message}, " "))
+	cat := model.ErrorProtocol
+	replay := false
+	switch {
+	case isContextOverflowText(lower):
+		cat = model.ErrorContextOverflow
+		replay = !emittedVisible
+	case strings.Contains(lower, "rate_limit") || strings.Contains(lower, "too_many") || strings.Contains(lower, "overloaded"):
+		cat = model.ErrorRateLimited
+		replay = !emittedVisible
+	case strings.Contains(lower, "quota") || strings.Contains(lower, "insufficient_quota") || strings.Contains(lower, "billing"):
+		cat = model.ErrorQuota
+		replay = false
+	case strings.Contains(lower, "auth") || strings.Contains(lower, "unauthorized") || strings.Contains(lower, "api_key") || strings.Contains(lower, "api key") || strings.Contains(lower, "permission"):
+		cat = model.ErrorAuth
+		replay = false
+	case strings.Contains(lower, "not_found") || strings.Contains(lower, "model_not_found") || strings.Contains(lower, "does not exist"):
+		cat = model.ErrorModelUnavailable
+		replay = false
+	case strings.Contains(lower, "server_error") || strings.Contains(lower, "internal"):
+		cat = model.ErrorConnection
+		replay = !emittedVisible
+	}
+	e := &model.Error{Category: cat, Replayable: replay, Attempts: 1}
+	if emittedVisible {
+		p := partial
+		e.Partial = &p
+		e.Replayable = false
+	}
+	if usage.Input != nil || usage.Output != nil || usage.CacheRead != nil {
+		u := usage
+		e.Usage = &u
+	}
+	return e
 }
 
 func httpStatusError(status int, header http.Header, body []byte, emittedVisible bool, usage *model.Usage) *model.Error {

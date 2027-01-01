@@ -9,6 +9,9 @@
 //   - OpenAI Responses: an endpoint already ending in /responses is used as-is;
 //     otherwise /responses is appended (so server.URL maps to /responses and
 //     server.URL+"/v1" maps to /v1/responses).
+//   - Gemini: an endpoint ending in /models is kept as-is; otherwise /models is
+//     appended, followed by /{model}:streamGenerateContent?alt=sse (or
+//     :generateContent for non-stream callers).
 package providers
 
 import (
@@ -117,6 +120,8 @@ func (p *wireProvider) Generate(ctx context.Context, req model.Request, emit fun
 		return p.generateAnthropic(ctx, t, cred, req, emit)
 	case "openai-responses":
 		return p.generateOpenAIResponses(ctx, t, cred, req, emit)
+	case "gemini":
+		return p.generateGemini(ctx, t, cred, req, emit)
 	default:
 		return p.generateOpenAI(ctx, t, cred, req, emit)
 	}
@@ -183,6 +188,29 @@ func OpenAIResponsesFactory(clients ...*http.Client) model.ProtocolFactory {
 			}
 			return model.ProviderBinding{
 				Provider: &wireProvider{spec: spec, targets: byModel, auth: auth, client: httpClient(clients), protocol: "openai-responses"},
+				Targets:  copied,
+			}, nil
+		},
+	}
+}
+
+// GeminiFactory registers the built-in Gemini protocol.
+func GeminiFactory(clients ...*http.Client) model.ProtocolFactory {
+	return model.ProtocolFactory{
+		Info: model.ProtocolInfo{APIType: "gemini", DisplayName: "Gemini"},
+		New: func(ctx context.Context, spec model.ProviderSpec, targets []model.TargetDescriptor, auth model.AuthResolver) (model.ProviderBinding, error) {
+			if spec.APIType != "gemini" {
+				return model.ProviderBinding{}, fmt.Errorf("%w: api type mismatch", model.ErrCatalogInvalid)
+			}
+			copied, byModel, err := validateBindingTargets(spec, targets, false)
+			if err != nil {
+				return model.ProviderBinding{}, err
+			}
+			if auth == nil {
+				auth = EnvAuthResolver{}
+			}
+			return model.ProviderBinding{
+				Provider: &wireProvider{spec: spec, targets: byModel, auth: auth, client: httpClient(clients), protocol: "gemini"},
 				Targets:  copied,
 			}, nil
 		},

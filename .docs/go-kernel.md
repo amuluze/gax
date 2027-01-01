@@ -1,4 +1,6 @@
-# gax Go 内核设计 v2.17（精简核心）
+# gax Go 内核设计 v2.18（精简核心）
+
+**v2.18（2027-01-01）**：与 [架构设计 v4.19](architecture.md) 同步批次 3 第二个独立切片——内置 `gemini` 协议工厂与 `Catalog.Protocols()` 枚举（新增 `gemini`→`Gemini`）；无公开签名或文件格式变更。
 
 **v2.17（2027-01-01）**：与 [架构设计 v4.18](architecture.md) 同步批次 3 首个独立切片——内置 `openai-responses` 协议工厂与 `Catalog.Protocols()` 枚举（`anthropic` / `openai-compatible` / `openai-responses` / `demo` 与自定义协议）；无公开签名或文件格式变更。
 
@@ -14,7 +16,7 @@
 
 **v2.11（2026-12-31）**：与 [架构设计 v4.12](architecture.md) 同步 P1 契约闭合。①请求快照补齐「固定基础指令块 → 项目说明（`AGENTS.md`，缺失时 `README.md` 补充，§5.2 上限截断并标来源）→ Skill 索引 → `BeforeRequest` 片段 → 会话尾部指令」，`ReloadConfig` 重读项目说明，`OfflineDemo` 不读；②`Snapshot.SkillDiagnostics` 与 `ConfigEvent.SkillDiagnostics` 暴露 Skill 解析诊断；③`CancelCompact` 不匹配 ID 返回 `ErrStale`；工具同名冲突（含内置保留名）在 `sdk.New` 返回 `ErrConflict`；Runtime 模型请求信号量默认 32 且不再静默压到 16；用户终端回滚默认统一 10000 行；④G94–G99 登记 §5.2 尚未实现的限额与冷读差异为 `open`；⑤§1.2 `Catalog` 代码块补 `RefreshDiscovery` / `ProbeCapabilities`，`Snapshot` / `ConfigEvent` / `HistoryItem` 代码块与源码对齐。以下为 v2.10 历史修订。
 
-适用范围：`github.com/amu/gax`，Go 1.26，行为基线 [架构设计 v4.18](architecture.md)。本文规定公开 Go 类型、包依赖、goroutine 所有权、跨执行者汇合协议与持久化格式。代码块按首行路径分包，可独立做类型检查；只列影响并发、可替换性或兼容性的签名。本文为目标契约。批次 1A/1B 内存切片、公开控制面、1C 文件会话、1D 工具/Shell/作业切片、1E 模型/目录/重试/压缩切片及 1F 进程内扩展与 Headless CLI 切片已开放（精确已验范围与剩余未执行项见 [实现批次 §2.2](batches.md)、[§2.3](batches.md)、[§2.4](batches.md) 与 [§2.5](batches.md)）；批次 2 桌面切片已开放（见 [batches.md §3.3](batches.md)），其余未交付扩展方法与实现批次同步，不以空方法满足远期接口。`HistoryControl` 自 1E 起包含 `RecordVerification / Export / Compact / CancelCompact` 四个方法；普通模式默认装配文件三端口、6 个内置工具和 `internal/catalog` 实现的 `Runtime.Providers()`（`models.yml` 路径由 `Options.ModelsFile` 或 `<DataDir>/models.yml` 指定），接入 Anthropic Messages、OpenAI Chat Completions 与 OpenAI Responses 适配器、环境变量 `AuthResolver`（或普通模式 `Options.Auth`）、`Options.Protocols` 自定义协议工厂、`internal/ai` 有限重试与 `History().Compact` 压缩；`Session.Jobs()`、`Runtime.ResolveUnknown` 已于 1D 开放；普通模式自 1F 起装配 `Options.Commands / SkillSources / Hooks`、支持 `Reload(ReloadSkills)` 与 `skill://` 读取，并实现有界热回执 + 精确冷索引与 `ManagedTool/ManagedProvider` 释放；Headless CLI `cmd/gax`（`print / chat / sessions`）已于 1F 开放；`OfflineDemo` 仍纯内存、拒绝一切触盘或外部端口与进程内扩展回调。
+适用范围：`github.com/amu/gax`，Go 1.26，行为基线 [架构设计 v4.18](architecture.md)。本文规定公开 Go 类型、包依赖、goroutine 所有权、跨执行者汇合协议与持久化格式。代码块按首行路径分包，可独立做类型检查；只列影响并发、可替换性或兼容性的签名。本文为目标契约。批次 1A/1B 内存切片、公开控制面、1C 文件会话、1D 工具/Shell/作业切片、1E 模型/目录/重试/压缩切片及 1F 进程内扩展与 Headless CLI 切片已开放（精确已验范围与剩余未执行项见 [实现批次 §2.2](batches.md)、[§2.3](batches.md)、[§2.4](batches.md) 与 [§2.5](batches.md)）；批次 2 桌面切片已开放（见 [batches.md §3.3](batches.md)），其余未交付扩展方法与实现批次同步，不以空方法满足远期接口。`HistoryControl` 自 1E 起包含 `RecordVerification / Export / Compact / CancelCompact` 四个方法；普通模式默认装配文件三端口、6 个内置工具和 `internal/catalog` 实现的 `Runtime.Providers()`（`models.yml` 路径由 `Options.ModelsFile` 或 `<DataDir>/models.yml` 指定），接入 Anthropic Messages、OpenAI Chat Completions、OpenAI Responses 与 Gemini 适配器、环境变量 `AuthResolver`（或普通模式 `Options.Auth`）、`Options.Protocols` 自定义协议工厂、`internal/ai` 有限重试与 `History().Compact` 压缩；`Session.Jobs()`、`Runtime.ResolveUnknown` 已于 1D 开放；普通模式自 1F 起装配 `Options.Commands / SkillSources / Hooks`、支持 `Reload(ReloadSkills)` 与 `skill://` 读取，并实现有界热回执 + 精确冷索引与 `ManagedTool/ManagedProvider` 释放；Headless CLI `cmd/gax`（`print / chat / sessions`）已于 1F 开放；`OfflineDemo` 仍纯内存、拒绝一切触盘或外部端口与进程内扩展回调。
 
 **v2.10（2026-12-31）**：与 [架构设计 v4.10](architecture.md) 及 [桌面设计](../DESIGN.md) v1.13 同步。①G28 落地为 gax 自研纯标准库 `internal/term`（不采用第三方终端引擎源码）；②G36 的 Kite 模块钉版推进为伪版本 `v1.5.3-0.20261230152923-4b631661e9a8`（PR #45，K-CANVAS / K-IME / K-VET / K-BUILD 已交付）；③G92 把 §1 包图/职责表与实现对齐（不存在 `internal/prompt`；`internal/agent` 仅单次调用适配；主 Loop、请求组装与工具调度在 `internal/coding`；补 `gate / skills / store / term / termhost / ui`）；④G93 登记桌面宿主增量（文档视图、工作区 `collapsed` 持久化、可拖栏宽、`AppOptions.PickDirectory`、原生红绿灯对齐、终端 rail 精简）。以下为 v2.9 历史修订。
 
@@ -99,7 +101,7 @@ flowchart TD
 | `internal/history` | 树索引、切点解析、模型投影、JSONL 编解码与重开修复 | `sdk/message`、`sdk/session` | `internal/coding` / `internal/compact` / `sdk` 使用 |
 | `internal/store` | 文件 Store / MetaStore / BlobStore（flock 租约代次、原子写、Blob 配额） | `sdk/journal`、`sdk/message` | 仅 `sdk` 装配根构造（普通模式；OfflineDemo 用内存三端口） |
 | `internal/skills` | 只读 Skill 索引（用户/项目/自定义/内置优先级与来源）、frontmatter 解析、`skill://` 正文与目录内资源读取 | `sdk/extension`、`gopkg.in/yaml.v3` | 由 `internal/coding` 在 Open/ReloadSkills 时构建原子索引，`read` 虚拟 URI 读取 |
-| `internal/providers` | Anthropic / OpenAI 兼容 / OpenAI Responses / demo 适配器 | `sdk/model`、`sdk/message` | 仅 `sdk` 构造注入，内核包不直接依赖 |
+| `internal/providers` | Anthropic / OpenAI 兼容 / OpenAI Responses / Gemini / demo 适配器 | `sdk/model`、`sdk/message` | 仅 `sdk` 构造注入，内核包不直接依赖 |
 | `internal/term` | gax 自研纯标准库 VT/xterm 屏幕模型与键编码（无第三方/GUI 依赖） | 仅标准库 | `internal/termhost` 每用户终端持有一个实例，`internal/ui` 消费快照与键编码 |
 | `internal/termhost` | 用户 PTY 池与 login shell 会话（`creack/pty`、后台读取、退出/重启/终止回收） | `internal/term`、`github.com/creack/pty` | `internal/ui` 的窗口级 `TerminalRail` 池（`AppOptions.Pool` 可注入测试池） |
 | `internal/ui` | Kite 桌面窗口、信号绑定、会话控制器、终端 rail、文档视图、文件夹选择/工作区状态（不带 `desktop` 标签，只 import `kite/ui`） | `sdk`、`sdk/*`、`internal/term`、`internal/termhost`、`kite/ui` | 仅由 `cmd/gax/desktop.go` 在 `desktop` 构建引用 |
@@ -276,7 +278,7 @@ const (
 type ProviderSpec struct {
     ID       string // providerID：唯一且创建后不可变，匹配 ^[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}$；SaveProvider 新建传空时由后端生成安全唯一 ID
     Name     string // 显示名，非空
-    APIType  string // "anthropic" | "openai-compatible" | "openai-responses" | "demo" | 已注册协议类型；更新时不可改 APIType
+    APIType  string // "anthropic" | "openai-compatible" | "openai-responses" | "gemini" | "demo" | 已注册协议类型；更新时不可改 APIType
     Endpoint string // demo 必须为空；其余须为 http:// 或 https:// URL（更新时校验）
     EnvVar   string // 密钥环境变量名；空 = 无需密钥；非空须匹配 ^[A-Za-z_][A-Za-z0-9_]*$；绝不存密钥原值
     Enabled  bool   // 新建固定按 true 落盘；更新时忽略本字段保留原值，启停一律用 SetProviderEnabled
@@ -307,7 +309,7 @@ type CatalogView struct {
     Providers    []CatalogProvider // LoadError != nil 时为空切片，UI 渲染错误态而非「空列表」
     LoadError    *CatalogFileError // 非 nil 表示 models.yml 读取/解析失败，所有写方法拒绝执行
 }
-type ProtocolInfo struct{ APIType, DisplayName string } // 接口类型下拉选项（内置 anthropic→Anthropic、openai-compatible→OpenAI 兼容、openai-responses→OpenAI Responses、demo→Demo，以及已注册自定义协议）
+type ProtocolInfo struct{ APIType, DisplayName string } // 接口类型下拉选项（内置 anthropic→Anthropic、openai-compatible→OpenAI 兼容、openai-responses→OpenAI Responses、gemini→Gemini、demo→Demo，以及已注册自定义协议）
 // 只包含可核对的非秘密身份。CredentialSource 如 env:NAME、acct:LABEL 或 none。
 type TargetDescriptor struct {
     Provider, Model, Protocol string
@@ -1831,7 +1833,7 @@ type MemoryBackend interface {
 | G98 | §5.2「Steer 待投递队列 32 组 / Run」按会话 `pending` 长度计数，不是按 Run 计数 | fixed（v2.12） | 已实现：`admission.go` `pendingForRun` 按目标 Run 的待投递组计数，满 32 组仍立即 `Rejected(queue_full)`，其他 Run 的待投递项不占本 Run 预算；`steer_queue_test.go` |
 | G99 | §5.2「工具输出、完成缓冲 8 MiB / 槽、32 MiB / 会话，超出转 Blob 或显式截断、满时停止新派发」只有 shell/jobs 每路流 8 MiB 截断，无会话级预留与停派发 | fixed（v2.12） | 已实现：`tool_output.go` 每槽输出 8 MiB，超出经 Blob 路径发布为 `Artifacts` 并以显式截断标记（含真实字节数与 Blob ID，发布失败则注明未保留）+ UTF-8 安全头部替代，状态不改；派发前预留会话 32 MiB 完成缓冲（至多 4 个在途槽），满时 worker 等待、提交 / 取消 / 关闭后释放；`tool_output_test.go` |
 
-状态汇总（2027-01-01，v4.18 / v2.17）：**G01–G99 均已登记裁决，正文以最新版本为准**。这里的 `fixed` 只表示契约与签名文本已闭合一致，不代表全部行为已验收；当前已实现和已重放的 1B 内存切片、1C 文件会话、1D 工具/Shell/作业、1E 模型/目录/重试/压缩与 1F 扩展/CLI 子集见 [批次 §2.2](batches.md)、[§2.3](batches.md)、[§2.4](batches.md)、[§2.5](batches.md) 与 [§2.6](batches.md)，其余内核验收全排列、真实工具/Shell/模型进程与桌面真机项仍未执行。G36 列出的 K-IME / K-CANVAS / K-VET 及 `ReadClipboardText`、`kite build -tags` 已合入 Kite 远端 `main`（PR #45，合并后提交 `4b631661e9a84c11eb90de2b2199b6f00e35e757`），gax 通过伪版本 `v1.5.3-0.20261230152923-4b631661e9a8` 钉版（无本地 `replace`）并通过测试与 `kite vet` 门禁（精确验证边界与仍未执行的正式签名/公证、2h soak、中文输入法人工交互及 38 页并排视觉验收见 [批次 §3.3](batches.md)），不得以 Kite 现有 CI 绿或普通 `go vet` 豁免；K-SOAK 已随 Kite `v1.5.2` 关闭（`soakprobe` 的 `proc_pid_rusage` 采样缓冲区越界修复自 `v1.5.0` 起在树内 + 原参数 2h 复跑 `通过`），不再列为未交付项。后续实现或联调若发现新的行为/签名冲突，仍须先在本表登记 `open` 再同步修订签名与行为文档，不得以「全部 fixed」豁免登记流程。
+状态汇总（2027-01-01，v4.19 / v2.18）：**G01–G99 均已登记裁决，正文以最新版本为准**。这里的 `fixed` 只表示契约与签名文本已闭合一致，不代表全部行为已验收；当前已实现和已重放的 1B 内存切片、1C 文件会话、1D 工具/Shell/作业、1E 模型/目录/重试/压缩与 1F 扩展/CLI 子集见 [批次 §2.2](batches.md)、[§2.3](batches.md)、[§2.4](batches.md)、[§2.5](batches.md) 与 [§2.6](batches.md)，其余内核验收全排列、真实工具/Shell/模型进程与桌面真机项仍未执行。G36 列出的 K-IME / K-CANVAS / K-VET 及 `ReadClipboardText`、`kite build -tags` 已合入 Kite 远端 `main`（PR #45，合并后提交 `4b631661e9a84c11eb90de2b2199b6f00e35e757`），gax 通过伪版本 `v1.5.3-0.20261230152923-4b631661e9a8` 钉版（无本地 `replace`）并通过测试与 `kite vet` 门禁（精确验证边界与仍未执行的正式签名/公证、2h soak、中文输入法人工交互及 38 页并排视觉验收见 [批次 §3.3](batches.md)），不得以 Kite 现有 CI 绿或普通 `go vet` 豁免；K-SOAK 已随 Kite `v1.5.2` 关闭（`soakprobe` 的 `proc_pid_rusage` 采样缓冲区越界修复自 `v1.5.0` 起在树内 + 原参数 2h 复跑 `通过`），不再列为未交付项。后续实现或联调若发现新的行为/签名冲突，仍须先在本表登记 `open` 再同步修订签名与行为文档，不得以「全部 fixed」豁免登记流程。
 
 #### 8.2.1 已实现限额项的保留边界（验收事实）
 
