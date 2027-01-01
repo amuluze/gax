@@ -92,6 +92,7 @@ func TestK37CustomProtocolAndSnakeCaseModelsFile(t *testing.T) {
 	// Protocol conflict / reserved / missing factory rejection.
 	for _, bad := range [][]model.ProtocolFactory{
 		{{Info: model.ProtocolInfo{APIType: "anthropic"}, New: pf.New}},
+		{{Info: model.ProtocolInfo{APIType: "openai-responses"}, New: pf.New}},
 		{{Info: model.ProtocolInfo{APIType: "custom-x"}, New: pf.New}, {Info: model.ProtocolInfo{APIType: "custom-x"}, New: pf.New}},
 		{{Info: model.ProtocolInfo{APIType: "custom-x"}}},
 		{{Info: model.ProtocolInfo{APIType: ""}, New: pf.New}},

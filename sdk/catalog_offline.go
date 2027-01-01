@@ -51,7 +51,12 @@ func (c *offlineCatalog) Reload(ctx context.Context) (model.CatalogView, error) 
 }
 
 func (c *offlineCatalog) Protocols() []model.ProtocolInfo {
-	return []model.ProtocolInfo{{APIType: "anthropic", DisplayName: "Anthropic"}, {APIType: "openai-compatible", DisplayName: "OpenAI 兼容"}, {APIType: "demo", DisplayName: "Demo"}}
+	return []model.ProtocolInfo{
+		{APIType: "anthropic", DisplayName: "Anthropic"},
+		{APIType: "openai-compatible", DisplayName: "OpenAI 兼容"},
+		{APIType: "openai-responses", DisplayName: "OpenAI Responses"},
+		{APIType: "demo", DisplayName: "Demo"},
+	}
 }
 
 func (c *offlineCatalog) Presets() []model.ProviderPreset {

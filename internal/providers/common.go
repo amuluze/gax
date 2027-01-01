@@ -81,6 +81,16 @@ func openAIURL(endpoint string) string {
 	return ep + "/chat/completions"
 }
 
+// openAIResponsesURL leaves an endpoint ending in /responses unchanged and
+// otherwise appends /responses to the trailing-slash-trimmed endpoint.
+func openAIResponsesURL(endpoint string) string {
+	ep := strings.TrimRight(strings.TrimSpace(endpoint), "/")
+	if strings.HasSuffix(ep, "/responses") {
+		return ep
+	}
+	return ep + "/responses"
+}
+
 func parseRetryAfter(h string, now time.Time) time.Duration {
 	h = strings.TrimSpace(h)
 	if h == "" {

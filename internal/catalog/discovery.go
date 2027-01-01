@@ -46,6 +46,8 @@ func discoveryListURL(p storedProvider) (string, error) {
 	case "openai-models-list":
 		if strings.HasSuffix(ep, "/chat/completions") {
 			ep = strings.TrimSuffix(ep, "/chat/completions")
+		} else if strings.HasSuffix(ep, "/responses") {
+			ep = strings.TrimSuffix(ep, "/responses")
 		}
 		if strings.HasSuffix(ep, "/models") {
 			return ep, nil
@@ -302,10 +304,12 @@ func (c *Catalog) probeModelCapabilities(ctx context.Context, p storedProvider, 
 		}
 		payload, err = c.fetchDiscoveryJSON(ctx, p, http.MethodGet, base+"/"+url.PathEscape(modelID), nil)
 	case p.Discovery == "":
-		if p.APIType == "openai-compatible" {
+		if p.APIType == "openai-compatible" || p.APIType == "openai-responses" {
 			base := strings.TrimRight(strings.TrimSpace(p.Endpoint), "/")
 			if strings.HasSuffix(base, "/chat/completions") {
 				base = strings.TrimSuffix(base, "/chat/completions")
+			} else if strings.HasSuffix(base, "/responses") {
+				base = strings.TrimSuffix(base, "/responses")
 			}
 			payload, err = c.fetchDiscoveryJSON(ctx, p, http.MethodGet, base+"/models/"+url.PathEscape(modelID), nil)
 		} else if p.APIType == "anthropic" {

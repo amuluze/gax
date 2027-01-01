@@ -17,6 +17,19 @@ import (
 	"github.com/amu/gax/sdk/model"
 )
 
+func TestDiscoveryListURLStripsResponsesSuffix(t *testing.T) {
+	for _, tc := range []struct{ endpoint, want string }{
+		{"https://api.openai.com/v1/responses", "https://api.openai.com/v1/models"},
+		{"https://api.openai.com/v1", "https://api.openai.com/v1/models"},
+		{"https://api.openai.com/v1/models", "https://api.openai.com/v1/models"},
+	} {
+		got, err := discoveryListURL(storedProvider{APIType: "openai-responses", Endpoint: tc.endpoint, Discovery: "openai-models-list"})
+		if err != nil || got != tc.want {
+			t.Fatalf("endpoint %q: got %q, %v; want %q", tc.endpoint, got, err, tc.want)
+		}
+	}
+}
+
 func TestOpenAIModelDiscoveryProbesCapabilitiesAndCaches(t *testing.T) {
 	secret := "disc-secret-key"
 	var authOK atomic.Bool

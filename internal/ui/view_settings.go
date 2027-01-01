@@ -566,6 +566,8 @@ func protocolDisplayName(apiType string, protos []model.ProtocolInfo) string {
 		return "Anthropic"
 	case "openai-compatible":
 		return "OpenAI 兼容"
+	case "openai-responses":
+		return "OpenAI Responses"
 	case "demo":
 		return "Demo"
 	}

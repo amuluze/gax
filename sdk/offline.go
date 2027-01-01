@@ -83,7 +83,7 @@ func New(ctx context.Context, o Options) (Runtime, error) {
 			return nil, session.ErrUnsupported
 		}
 	}
-	reservedAPI := map[string]bool{"anthropic": true, "openai-compatible": true, "demo": true}
+	reservedAPI := map[string]bool{"anthropic": true, "openai-compatible": true, "openai-responses": true, "demo": true}
 	extraProtos := make([]model.ProtocolFactory, 0, len(o.Protocols))
 	seenCustomAPI := map[string]bool{}
 	for _, pf := range o.Protocols {
@@ -162,6 +162,7 @@ func New(ctx context.Context, o Options) (Runtime, error) {
 		protos := []model.ProtocolFactory{
 			providers.AnthropicFactory(sharedHTTP),
 			providers.OpenAICompatibleFactory(sharedHTTP),
+			providers.OpenAIResponsesFactory(sharedHTTP),
 			providers.DemoFactory(),
 		}
 		protos = append(protos, extraProtos...)

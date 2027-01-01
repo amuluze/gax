@@ -1,6 +1,6 @@
-# gax 架构图 v2.16（精简核心）
+# gax 架构图 v2.17（精简核心）
 
-> 图形索引 · 2027-01-01。依据 [架构设计 v4.17](architecture.md)、[Go 内核设计 v2.16](go-kernel.md) 与 [实现批次拆分 v2.17](batches.md) 整理，不新增行为裁决；与正文冲突时以架构正文为准。桌面基线为 Kite（`github.com/amuluze/kite` 模块钉版 `v1.5.3-0.20261230152923-4b631661e9a8`，基线 API `v1.5.2`）。图示为设计约束，覆盖 G01–G99；图中状态说明对应设计冻结时点；当前离线实现与验收范围见[批次 §2.2](batches.md)。本版（v2.16）同步验收矩阵 v1.2 与深度架构图 G94–G99 状态。
+> 图形索引 · 2027-01-01。依据 [架构设计 v4.18](architecture.md)、[Go 内核设计 v2.17](go-kernel.md) 与 [实现批次拆分 v2.18](batches.md) 整理，不新增行为裁决；与正文冲突时以架构正文为准。桌面基线为 Kite（`github.com/amuluze/kite` 模块钉版 `v1.5.3-0.20261230152923-4b631661e9a8`，基线 API `v1.5.2`）。图示为设计约束，覆盖 G01–G99；图中状态说明对应设计冻结时点；当前离线实现与验收范围见[批次 §2.2](batches.md)。本版（v2.17）同步验收矩阵 v1.2、批次 3 首个协议切片与深度架构图 G94–G99 状态。
 
 - [跨层总览图](assets/architecture-overview.svg)：沿宿主 → SDK → 内核读到文件、网络和子进程，区分会话状态、实际发送目标与进程归属。
 - [深度架构图](assets/architecture-deep-dive.svg)：沿内核箭头 ①–④ 追踪认领、停止与逐槽证据，再看下方的启动、提交和重开顺序。窄屏可打开原图放大。
@@ -59,7 +59,7 @@ flowchart TB
         SH["internal/shell<br/>Agent 持久 Shell"]
         JOBS["internal/jobs<br/>有限作业与服务"]
         ST["internal/store<br/>JSONL / Meta / Blob 文件实现"]
-        PROV["internal/providers<br/>Anthropic / OpenAI 兼容 / demo 适配器"]
+        PROV["internal/providers<br/>Anthropic / OpenAI 兼容 / OpenAI Responses / demo 适配器"]
         CAT["internal/catalog<br/>models.yml 目录与连接测试"]
     end
 

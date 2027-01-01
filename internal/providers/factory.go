@@ -6,6 +6,9 @@
 //   - OpenAI-compatible: an endpoint already ending in /chat/completions is used
 //     as-is; otherwise /chat/completions is appended (so server.URL maps to
 //     /chat/completions and server.URL+"/v1" maps to /v1/chat/completions).
+//   - OpenAI Responses: an endpoint already ending in /responses is used as-is;
+//     otherwise /responses is appended (so server.URL maps to /responses and
+//     server.URL+"/v1" maps to /v1/responses).
 package providers
 
 import (
@@ -81,11 +84,11 @@ func validateBindingTargets(spec model.ProviderSpec, targets []model.TargetDescr
 }
 
 type wireProvider struct {
-	spec      model.ProviderSpec
-	targets   map[string]model.TargetDescriptor
-	auth      model.AuthResolver
-	client    *http.Client
-	anthropic bool
+	spec     model.ProviderSpec
+	targets  map[string]model.TargetDescriptor
+	auth     model.AuthResolver
+	client   *http.Client
+	protocol string
 }
 
 func (p *wireProvider) Generate(ctx context.Context, req model.Request, emit func(model.Delta) error) (model.Final, error) {
@@ -109,10 +112,14 @@ func (p *wireProvider) Generate(ctx context.Context, req model.Request, emit fun
 	if cred.Source == "" {
 		cred.Source = t.CredentialSource
 	}
-	if p.anthropic {
+	switch p.protocol {
+	case "anthropic":
 		return p.generateAnthropic(ctx, t, cred, req, emit)
+	case "openai-responses":
+		return p.generateOpenAIResponses(ctx, t, cred, req, emit)
+	default:
+		return p.generateOpenAI(ctx, t, cred, req, emit)
 	}
-	return p.generateOpenAI(ctx, t, cred, req, emit)
 }
 
 func AnthropicFactory(clients ...*http.Client) model.ProtocolFactory {
@@ -130,7 +137,7 @@ func AnthropicFactory(clients ...*http.Client) model.ProtocolFactory {
 				auth = EnvAuthResolver{}
 			}
 			return model.ProviderBinding{
-				Provider: &wireProvider{spec: spec, targets: byModel, auth: auth, client: httpClient(clients), anthropic: true},
+				Provider: &wireProvider{spec: spec, targets: byModel, auth: auth, client: httpClient(clients), protocol: "anthropic"},
 				Targets:  copied,
 			}, nil
 		},
@@ -152,7 +159,30 @@ func OpenAICompatibleFactory(clients ...*http.Client) model.ProtocolFactory {
 				auth = EnvAuthResolver{}
 			}
 			return model.ProviderBinding{
-				Provider: &wireProvider{spec: spec, targets: byModel, auth: auth, client: httpClient(clients), anthropic: false},
+				Provider: &wireProvider{spec: spec, targets: byModel, auth: auth, client: httpClient(clients), protocol: "openai-compatible"},
+				Targets:  copied,
+			}, nil
+		},
+	}
+}
+
+// OpenAIResponsesFactory registers the built-in OpenAI Responses protocol.
+func OpenAIResponsesFactory(clients ...*http.Client) model.ProtocolFactory {
+	return model.ProtocolFactory{
+		Info: model.ProtocolInfo{APIType: "openai-responses", DisplayName: "OpenAI Responses"},
+		New: func(ctx context.Context, spec model.ProviderSpec, targets []model.TargetDescriptor, auth model.AuthResolver) (model.ProviderBinding, error) {
+			if spec.APIType != "openai-responses" {
+				return model.ProviderBinding{}, fmt.Errorf("%w: api type mismatch", model.ErrCatalogInvalid)
+			}
+			copied, byModel, err := validateBindingTargets(spec, targets, false)
+			if err != nil {
+				return model.ProviderBinding{}, err
+			}
+			if auth == nil {
+				auth = EnvAuthResolver{}
+			}
+			return model.ProviderBinding{
+				Provider: &wireProvider{spec: spec, targets: byModel, auth: auth, client: httpClient(clients), protocol: "openai-responses"},
 				Targets:  copied,
 			}, nil
 		},
