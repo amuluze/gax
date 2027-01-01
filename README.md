@@ -51,15 +51,15 @@ deny_paths:          # 相对工作区的文件/目录前缀，或含 *、**、?
 
 | 文档 | 内容 |
 |---|---|
-| [DESIGN.md](DESIGN.md) | 设计规范 v1.17（根总纲）：设计意图、视觉基调、通用文案、无障碍底线、改稿规则与评审清单 |
-| [.docs/design/desktop.md](.docs/design/desktop.md) | 桌面设计规范 v1.17（产品面模块）：token、页面地图、布局、组件、文案表、响应式、视觉验收口径与设计缺口台账 |
-| [.docs/architecture.md](.docs/architecture.md) | 架构设计 v4.15：授权、数据、进程与事务边界，执行与恢复、扩展口、S1–S12 场景 |
-| [.docs/go-kernel.md](.docs/go-kernel.md) | Go 内核设计 v2.14：公开签名、并发与存储协议、K01–K63 验收项、G01–G99 裁决 |
-| [.docs/architecture-diagrams.md](.docs/architecture-diagrams.md) | 架构图索引 v2.14（另附跨层总览 [architecture-overview.svg](.docs/assets/architecture-overview.svg) 与 [architecture-deep-dive.svg](.docs/assets/architecture-deep-dive.svg)） |
-| [.docs/batches.md](.docs/batches.md) | 实现批次拆分 v2.15：契约准备 0、内核纵向切片 1A–1F、桌面 2、按需扩展 3 |
-| [.docs/acceptance-matrix.md](.docs/acceptance-matrix.md) | K01–K63 / S1–S12 验收证据矩阵 v1.0：四态与未登记桶、按编号命名的测试与汇总计数 |
-| [DOCUMENT.md](DOCUMENT.md) | 文档系统规范 v1.11：文档分层、权威顺序、版本与更新流程、文档门禁与检查清单 |
+| [DESIGN.md](DESIGN.md) | 设计规范 v1.18（根总纲）：设计意图、视觉基调、通用文案、无障碍底线、改稿规则与评审清单 |
+| [.docs/design/desktop.md](.docs/design/desktop.md) | 桌面设计规范 v1.18（产品面模块）：token、页面地图、布局、组件、文案表、响应式、视觉验收口径与设计缺口台账 |
+| [.docs/architecture.md](.docs/architecture.md) | 架构设计 v4.16：授权、数据、进程与事务边界，执行与恢复、扩展口、S1–S12 场景 |
+| [.docs/go-kernel.md](.docs/go-kernel.md) | Go 内核设计 v2.15：公开签名、并发与存储协议、K01–K63 验收项、G01–G99 裁决 |
+| [.docs/architecture-diagrams.md](.docs/architecture-diagrams.md) | 架构图索引 v2.15（另附跨层总览 [architecture-overview.svg](.docs/assets/architecture-overview.svg) 与 [architecture-deep-dive.svg](.docs/assets/architecture-deep-dive.svg)） |
+| [.docs/batches.md](.docs/batches.md) | 实现批次拆分 v2.16：契约准备 0、内核纵向切片 1A–1F、桌面 2、按需扩展 3 |
+| [.docs/acceptance-matrix.md](.docs/acceptance-matrix.md) | K01–K63 / S1–S12 验收证据矩阵 v1.1：四态与未登记桶、按编号命名的测试、汇总计数与编号测试覆盖守卫 |
+| [DOCUMENT.md](DOCUMENT.md) | 文档系统规范 v1.12：文档分层、权威顺序、版本与更新流程、文档门禁与检查清单 |
 | [.pen/gax.ax](.pen/gax.ax) | 38 页设计稿、14 个 symbol（位于 `.pen`，用画布工具预览） |
 | [AGENTS.md](AGENTS.md) | 协作入口：文档地图、门禁命令、开发命令与协作约束 |
 
-文档门禁：`go run ./scripts/doccheck`（或 `go test ./scripts/doccheck`，随 `go test ./...` 与 CI `.github/workflows/docs.yml` 运行）；检查受管文档、内部链接与锚点、章节引用、版本同步、稿面计数与编号覆盖、引用路径与包清单、依赖钉版、结构契约与事实计数。
+文档门禁：`go run ./scripts/doccheck`（或 `go test ./scripts/doccheck`，随 `go test ./...` 与 CI `.github/workflows/docs.yml` 运行）；检查受管文档、内部链接与锚点、章节引用、版本同步、稿面计数、编号覆盖与验收矩阵编号测试覆盖、引用路径与包清单、依赖钉版、结构契约与事实计数。

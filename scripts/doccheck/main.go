@@ -74,6 +74,7 @@ var (
 	reTCRow        = regexp.MustCompile(`(?m)^\| *(TC-\d{2})\b`)
 	reMatrixRow    = regexp.MustCompile(`(?m)^\| *(K\d{2}|S\d{1,2}[ab]?) *\| *([^|]+?) *\| *([^|]*) *\|`)
 	reMatrixSum    = regexp.MustCompile(`通过 (\d+) / 部分 (\d+) / 未执行 (\d+) / 不可验证 (\d+) / 未登记 (\d+)`)
+	reMatrixCode   = regexp.MustCompile(`K[0-9]{2}|S[0-9]{1,2}[ab]?`)
 	rePlaceholder  = regexp.MustCompile(`\b(TODO|FIXME)\b`)
 	reInlineCode   = regexp.MustCompile("`[^`]*`")
 	reBacktick     = regexp.MustCompile("`([^`\n]+)`")
@@ -1466,10 +1467,44 @@ func hasTestPrefix(tests map[string]bool, prefix string) bool {
 	return false
 }
 
+// testCodesInName returns the matrix IDs whose code appears as a standalone
+// number in a Go test name. Codes followed by another digit and unknown IDs
+// are ignored, so shared names such as TestK55K83 still map only to K55.
+func testCodesInName(name string, valid map[string]bool) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, loc := range reMatrixCode.FindAllStringIndex(name, -1) {
+		if loc[1] < len(name) && name[loc[1]] >= '0' && name[loc[1]] <= '9' {
+			continue
+		}
+		code := name[loc[0]:loc[1]]
+		if !valid[code] || seen[code] {
+			continue
+		}
+		seen[code] = true
+		out = append(out, code)
+	}
+	return out
+}
+
+func sortedTestNames(set map[string]bool) []string {
+	if len(set) == 0 {
+		return nil
+	}
+	out := make([]string, 0, len(set))
+	for name := range set {
+		out = append(out, name)
+	}
+	sort.Strings(out)
+	return out
+}
+
 // checkAcceptanceMatrix verifies .docs/acceptance-matrix.md: every K01–K63 and
 // S1–S12 (including S5a/S5b) row appears exactly once with a state from the
 // fixed vocabulary, 通过/部分 rows cite at least one existing Test* function,
-// and the summary counts match the table.
+// and the summary counts match the table. It is also the coverage guard: every
+// Test* named with a matrix code must be cited by its row, such a test may not
+// live under 未执行/未登记, and a 部分 row must cite at least one matching test.
 func (c *checker) checkAcceptanceMatrix() {
 	const path = ".docs/acceptance-matrix.md"
 	text, ok := c.docs[path]
@@ -1478,10 +1513,16 @@ func (c *checker) checkAcceptanceMatrix() {
 		return
 	}
 	want := append(seq("K", 1, 63), "S1", "S2", "S3", "S4", "S5a", "S5b", "S6", "S7", "S8", "S9", "S10", "S11", "S12")
+	valid := map[string]bool{}
+	for _, id := range want {
+		valid[id] = true
+	}
 	states := map[string]bool{"通过": true, "部分": true, "未执行": true, "不可验证": true, "未登记": true}
 	tests, _ := collectTestAndSymbolNames(c.root)
 	seen := map[string]int{}
 	counts := map[string]int{}
+	rowState := map[string]string{}
+	rowTests := map[string]map[string]bool{}
 	for _, m := range reMatrixRow.FindAllStringSubmatch(text, -1) {
 		id, state, ev := m[1], strings.TrimSpace(m[2]), m[3]
 		c.checks++
@@ -1491,11 +1532,16 @@ func (c *checker) checkAcceptanceMatrix() {
 			continue
 		}
 		counts[state]++
+		rowState[id] = state
+		if rowTests[id] == nil {
+			rowTests[id] = map[string]bool{}
+		}
 		cited := 0
 		for _, span := range reBacktick.FindAllStringSubmatch(ev, -1) {
 			for _, t := range reTestIdent.FindAllStringSubmatch(span[1], -1) {
 				if tests[t[1]] {
 					cited++
+					rowTests[id][t[1]] = true
 				}
 			}
 		}
@@ -1515,6 +1561,32 @@ func (c *checker) checkAcceptanceMatrix() {
 	for id := range seen {
 		if !contains(want, id) {
 			c.fail("%s: unexpected matrix row %s", path, id)
+		}
+	}
+	codeTests := map[string]map[string]bool{}
+	for name := range tests {
+		for _, code := range testCodesInName(name, valid) {
+			if codeTests[code] == nil {
+				codeTests[code] = map[string]bool{}
+			}
+			codeTests[code][name] = true
+		}
+	}
+	for _, id := range want {
+		for _, name := range sortedTestNames(codeTests[id]) {
+			c.check(rowState[id] == "通过" || rowState[id] == "部分",
+				"%s: %s state %q ignores numbered test %s", path, id, rowState[id], name)
+			c.check(rowTests[id][name], "%s: %s evidence omits numbered test %s", path, id, name)
+		}
+		if rowState[id] == "部分" {
+			matched := false
+			for name := range rowTests[id] {
+				if codeTests[id][name] {
+					matched = true
+					break
+				}
+			}
+			c.check(matched, "%s: %s state 部分 cites no Test* named with %s", path, id, id)
 		}
 	}
 	sum := reMatrixSum.FindStringSubmatch(text)
