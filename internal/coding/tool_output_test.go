@@ -148,7 +148,7 @@ func openToolOutputSession(t *testing.T, cfg Config, interactive bool) *Session 
 // size in an explicit marker, exposes the full output through a Blob artifact
 // when the publish succeeds (and says so when it fails), and keeps the tool's
 // own status. The model's next request only sees the bounded text.
-func TestToolOutputSlotCapSpillsToBlob(t *testing.T) {
+func TestToolOutputSlotCapSpillsToBlobK29(t *testing.T) {
 	for _, tc := range []struct {
 		name     string
 		store    func() journal.MemoryBackend
@@ -223,7 +223,7 @@ func TestToolOutputSlotCapSpillsToBlob(t *testing.T) {
 // four outstanding slots exhaust the 32 MiB reservation (4 × 8 MiB), so a fifth
 // slot is not dispatched until one of them commits its result. Approval
 // responses and queries are still answered while the fifth slot waits.
-func TestCompletionBufferStopsDispatchUntilCommit(t *testing.T) {
+func TestCompletionBufferStopsDispatchUntilCommitK29(t *testing.T) {
 	ctx := t.Context()
 	exec := &countingTool{name: "run_cmd"}
 	p := &queuedProvider{}

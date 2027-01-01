@@ -40,7 +40,7 @@ func writeSkill(t *testing.T, root, dirName, frontName, desc, body string) strin
 	return dir
 }
 
-func TestSkillPriorityDiagnosticsAndSafeResources(t *testing.T) {
+func TestSkillPriorityDiagnosticsAndSafeResourcesS11(t *testing.T) {
 	home := t.TempDir()
 	proj := t.TempDir()
 	// Built-in code-review overridden by user, then by project.

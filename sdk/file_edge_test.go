@@ -31,7 +31,7 @@ func customRuntime(t *testing.T, dataDir string, st journal.Store, mt journal.Me
 	return r
 }
 
-func TestFileBlobStreamBlocksDeleteAndCollect(t *testing.T) {
+func TestFileBlobStreamBlocksDeleteAndCollectK40K41(t *testing.T) {
 	dataDir, cwd := t.TempDir(), t.TempDir()
 	backend, err := store.New(dataDir)
 	if err != nil {
@@ -88,7 +88,7 @@ func (b *failOpenBlobStore) OpenBlob(ctx context.Context, sid message.SessionID,
 	return b.BlobStore.OpenBlob(ctx, sid, ref)
 }
 
-func TestFileBranchCopyFailureInvisibleAndCleaned(t *testing.T) {
+func TestFileBranchCopyFailureInvisibleAndCleanedK59(t *testing.T) {
 	dataDir, cwd := t.TempDir(), t.TempDir()
 	backend, err := store.New(dataDir)
 	if err != nil {
@@ -151,7 +151,7 @@ func (m *jitterMeta) LoadMeta(ctx context.Context, id message.SessionID) (journa
 	return meta, err
 }
 
-func TestFileReadOnlyConcurrentMetaConflictExhaustion(t *testing.T) {
+func TestFileReadOnlyConcurrentMetaConflictExhaustionK60(t *testing.T) {
 	dataDir, cwd := t.TempDir(), t.TempDir()
 	backend, err := store.New(dataDir)
 	if err != nil {
@@ -198,7 +198,7 @@ func (m *failEntryMeta) SaveMeta(ctx context.Context, expected uint64, meta jour
 	return m.MetaStore.SaveMeta(ctx, expected, meta)
 }
 
-func TestFileRescueWithSaveErrAndRecovery(t *testing.T) {
+func TestFileRescueWithSaveErrAndRecoveryK62(t *testing.T) {
 	dataDir, cwd := t.TempDir(), t.TempDir()
 	backend, err := store.New(dataDir)
 	if err != nil {
@@ -307,7 +307,7 @@ func (s *syncFailStore) Acquire(ctx context.Context, id message.SessionID) (jour
 	return &syncFailWriter{Writer: w, fail: &s.fail}, nil
 }
 
-func TestFileWritableResumeSyncFailureDoesNotWriteOrClearPending(t *testing.T) {
+func TestFileWritableResumeSyncFailureDoesNotWriteOrClearPendingK31K32(t *testing.T) {
 	dataDir, cwd := t.TempDir(), t.TempDir()
 	backend, err := store.New(dataDir)
 	if err != nil {
@@ -363,7 +363,7 @@ func TestFileWritableResumeSyncFailureDoesNotWriteOrClearPending(t *testing.T) {
 	}
 }
 
-func TestFileBackupRetainsOpaqueShareDropsIt(t *testing.T) {
+func TestFileBackupRetainsOpaqueShareDropsItK62(t *testing.T) {
 	dataDir, cwd := t.TempDir(), t.TempDir()
 	r := newDataRuntime(t, dataDir)
 	s, err := r.Open(t.Context(), sdk.OpenOptions{CWD: cwd})
@@ -432,7 +432,7 @@ func TestFileBackupRetainsOpaqueShareDropsIt(t *testing.T) {
 	}
 }
 
-func TestFileVerificationFollowsCopiedTargetOnly(t *testing.T) {
+func TestFileVerificationFollowsCopiedTargetOnlyK39(t *testing.T) {
 	dataDir, cwd := t.TempDir(), t.TempDir()
 	r := newDataRuntime(t, dataDir)
 	s, err := r.Open(t.Context(), sdk.OpenOptions{CWD: cwd})

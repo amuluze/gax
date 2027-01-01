@@ -30,7 +30,7 @@ func (p *hookTestProv) Generate(ctx context.Context, req model.Request, emit fun
 	return model.Final{Stop: model.StopEnd, Assistant: message.Message{Role: "assistant", Parts: []message.Part{message.Text("ok")}}, Attempts: 1}, nil
 }
 
-func TestHooksTimeoutIsolationAndStrictVeto(t *testing.T) {
+func TestHooksTimeoutIsolationAndStrictVetoK05S9(t *testing.T) {
 	ctx := t.Context()
 	// 1. Short-timeout non-strict BeforeRequest ignored; normal ExtraSystem applied.
 	prov := &hookTestProv{}
@@ -153,7 +153,7 @@ func TestHooksTimeoutIsolationAndStrictVeto(t *testing.T) {
 	}
 }
 
-func TestOnEventQueueOverflowDropsWithoutBlockingC(t *testing.T) {
+func TestOnEventQueueOverflowDropsWithoutBlockingCK05S9(t *testing.T) {
 	ctx := t.Context()
 	release := make(chan struct{})
 	entered := make(chan struct{})

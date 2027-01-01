@@ -178,7 +178,7 @@ func mustSaveModel(t *testing.T, c *Catalog, pid string, m model.ModelSpec) mode
 
 // ---------- tests ----------
 
-func TestMissingFileAndCRUDLifecycle(t *testing.T) {
+func TestMissingFileAndCRUDLifecycleK10S12(t *testing.T) {
 	fp := &fakeProvider{}
 	path := filepath.Join(t.TempDir(), "nested", "cfg", "models.yml")
 	c, err := New(Config{Path: path, Protocols: defaultFactories(fp)})
@@ -395,7 +395,7 @@ func TestMissingFileAndCRUDLifecycle(t *testing.T) {
 	}
 }
 
-func TestStrictParserAndCorruptHandling(t *testing.T) {
+func TestStrictParserAndCorruptHandlingK10S9S11S12(t *testing.T) {
 	cases := []struct {
 		name string
 		yaml string
@@ -500,7 +500,7 @@ func TestStrictParserAndCorruptHandling(t *testing.T) {
 	}
 }
 
-func TestExternalFingerprintConflict(t *testing.T) {
+func TestExternalFingerprintConflictK10K20(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "models.yml")
 	c, err := New(Config{Path: path, Protocols: testProtocols()})
 	if err != nil {
@@ -536,7 +536,7 @@ func TestExternalFingerprintConflict(t *testing.T) {
 	}
 }
 
-func TestImpactAndRemove(t *testing.T) {
+func TestImpactAndRemoveK10K20(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "models.yml")
 	meta := &stubMetaStore{
 		entries: []metaEntry{
@@ -649,7 +649,7 @@ func TestImpactAndRemove(t *testing.T) {
 	}
 }
 
-func TestConcurrentWritesAndWithLock(t *testing.T) {
+func TestConcurrentWritesAndWithLockK20(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "models.yml")
 	c1, err := New(Config{Path: path, Protocols: testProtocols()})
 	if err != nil {
@@ -882,7 +882,7 @@ func TestResolveBindingBorrowedAndGeneration(t *testing.T) {
 	_ = v
 }
 
-func TestTestConnection(t *testing.T) {
+func TestTestConnectionK10S12(t *testing.T) {
 	secret := "sk-live-secret-abcdef"
 	t.Setenv("TC_TEST_KEY", "")
 	fp := &fakeProvider{}

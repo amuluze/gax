@@ -325,7 +325,7 @@ func TestDiscoverySessionRoutesAndReportsWindow(t *testing.T) {
 	}
 }
 
-func TestDiscoveryProbeUpdatesViewWithoutTouchingModelsFile(t *testing.T) {
+func TestDiscoveryProbeUpdatesViewWithoutTouchingModelsFileS12(t *testing.T) {
 	ctx := t.Context()
 	r, fake, modelsPath, _ := newDiscoveryRuntime(t, t.TempDir())
 	if _, err := r.Providers().RefreshDiscovery(ctx, discoveryProviderID); err != nil {

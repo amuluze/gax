@@ -37,7 +37,7 @@ func waitStreamPreviews(t *testing.T, ctx context.Context, s *Session, want stri
 	}
 }
 
-func TestOldRunAbortCannotCancelNewRun(t *testing.T) {
+func TestOldRunAbortCannotCancelNewRunK13(t *testing.T) {
 	ctx := t.Context()
 	started := make(chan struct{}, 2)
 	release := make(chan struct{}, 2)
@@ -102,7 +102,7 @@ func waitStopping(t *testing.T, sub session.Subscription) {
 	}
 }
 
-func TestStopFirstPolicyWins(t *testing.T) {
+func TestStopFirstPolicyWinsK02S2(t *testing.T) {
 	ctx := t.Context()
 	started := make(chan struct{}, 1)
 	release := make(chan struct{})
@@ -158,7 +158,7 @@ func TestStopFirstPolicyWins(t *testing.T) {
 	}
 }
 
-func TestAbortTimeoutLeavesDurableRestore(t *testing.T) {
+func TestAbortTimeoutLeavesDurableRestoreK15S2(t *testing.T) {
 	ctx := t.Context()
 	started := make(chan struct{}, 1)
 	release := make(chan struct{})
@@ -218,7 +218,7 @@ func TestAbortTimeoutLeavesDurableRestore(t *testing.T) {
 	}
 }
 
-func TestStopDuringClaimSyncKeepsSingleHistoryEntry(t *testing.T) {
+func TestStopDuringClaimSyncKeepsSingleHistoryEntryK02K47(t *testing.T) {
 	ctx := t.Context()
 	b := &pausedStore{MemoryBackend: journal.NewMemory()}
 	cfg := configuration(b, providers.Demo{})
@@ -273,7 +273,7 @@ func TestStopDuringClaimSyncKeepsSingleHistoryEntry(t *testing.T) {
 	}
 }
 
-func TestSnapshotRecoveryDuringStreamAndDraft(t *testing.T) {
+func TestSnapshotRecoveryDuringStreamAndDraftK17(t *testing.T) {
 	ctx := t.Context()
 	started := make(chan struct{}, 1)
 	release := make(chan struct{})
@@ -438,7 +438,7 @@ func abortAfterStopping(t *testing.T, s *Session, runID message.RunID, policy se
 	return out.stop
 }
 
-func TestClaimBeforeCommitStopRecoversOnce(t *testing.T) {
+func TestClaimBeforeCommitStopRecoversOnceK02K14S2(t *testing.T) {
 	for _, tc := range []struct {
 		name   string
 		stage  string
@@ -497,7 +497,7 @@ func TestClaimBeforeCommitStopRecoversOnce(t *testing.T) {
 	}
 }
 
-func TestCommitReplyUnreadLeavesSingleHistoryEntry(t *testing.T) {
+func TestCommitReplyUnreadLeavesSingleHistoryEntryK14S2(t *testing.T) {
 	ctx := t.Context()
 	providerCalls := atomic.Int32{}
 	cfg := scriptedConfig(journal.NewMemory(), providerFunc(func(context.Context, model.Request, func(model.Delta) error) (model.Final, error) {
@@ -538,7 +538,7 @@ func TestCommitReplyUnreadLeavesSingleHistoryEntry(t *testing.T) {
 	}
 }
 
-func TestCanceledAndStaleClaimRequestsDoNotIssueTickets(t *testing.T) {
+func TestCanceledAndStaleClaimRequestsDoNotIssueTicketsK14(t *testing.T) {
 	r := &run{loopGen: 2, loopRunning: true}
 	c := &coordinator{active: r}
 	resp := make(chan loopTurn, 1)

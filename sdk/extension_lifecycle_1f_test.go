@@ -119,7 +119,7 @@ func TestAfterToolPatchPersistsAndOnEventNeverBlocksClose(t *testing.T) {
 	}
 }
 
-func TestSkillsViaPublicReadAndReloadSkillsAndOfflinePurity(t *testing.T) {
+func TestSkillsViaPublicReadAndReloadSkillsAndOfflinePurityS9(t *testing.T) {
 	ctx := t.Context()
 	home := t.TempDir()
 	t.Setenv("HOME", home)

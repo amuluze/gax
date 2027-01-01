@@ -55,7 +55,7 @@ func TestOfflineDemoMemoryResumeAndExportRejection(t *testing.T) {
 	}
 }
 
-func TestFileSamePathReplacementAndRebind(t *testing.T) {
+func TestFileSamePathReplacementAndRebindK24K34S11(t *testing.T) {
 	dataDir := t.TempDir()
 	base := t.TempDir()
 	cwd := filepath.Join(base, "workspace")
@@ -100,7 +100,7 @@ func TestFileSamePathReplacementAndRebind(t *testing.T) {
 	_ = w.Close(t.Context())
 }
 
-func TestFileForkVerificationAndBranchAttachmentBlobs(t *testing.T) {
+func TestFileForkVerificationAndBranchAttachmentBlobsK39K53K59(t *testing.T) {
 	dataDir, cwd := t.TempDir(), t.TempDir()
 	r := newDataRuntime(t, dataDir)
 	s, err := r.Open(t.Context(), sdk.OpenOptions{CWD: cwd})

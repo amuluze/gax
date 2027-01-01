@@ -16,7 +16,7 @@ import (
 
 func messageID(s string) message.SessionID { return message.SessionID(s) }
 
-func TestBlobQuotaSessionRootDedupAndReopen(t *testing.T) {
+func TestBlobQuotaSessionRootDedupAndReopenK29(t *testing.T) {
 	if defaultSessionBlobQuota != 512<<20 || defaultRootBlobQuota != 4<<30 {
 		t.Fatalf("default quotas wrong: %d %d", defaultSessionBlobQuota, defaultRootBlobQuota)
 	}
@@ -80,7 +80,7 @@ func TestBlobQuotaSessionRootDedupAndReopen(t *testing.T) {
 	_ = first
 }
 
-func TestBlobQuotaConcurrentPublishTwoBackends(t *testing.T) {
+func TestBlobQuotaConcurrentPublishTwoBackendsK29(t *testing.T) {
 	root := t.TempDir()
 	b1, err := New(root)
 	if err != nil {

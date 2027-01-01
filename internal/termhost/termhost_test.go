@@ -36,7 +36,7 @@ func waitCond(t *testing.T, timeout time.Duration, msg string, cond func() bool)
 	t.Fatalf("condition not met within %s: %s", timeout, msg)
 }
 
-func TestUserPTYColoredOutputAndIMEIsolation(t *testing.T) {
+func TestUserPTYColoredOutputAndIMEIsolationS8(t *testing.T) {
 	dir := t.TempDir()
 	s, err := New(Config{CWD: dir, Shell: "/bin/sh", Cols: 80, Rows: 20})
 	if err != nil {

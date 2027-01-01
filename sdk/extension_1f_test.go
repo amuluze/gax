@@ -33,7 +33,7 @@ func open1F(t *testing.T, o sdk.Options, oo sdk.OpenOptions) (sdk.Runtime, sessi
 	return r, s
 }
 
-func TestCommandLocalHandlingIdempotencyAndRunning(t *testing.T) {
+func TestCommandLocalHandlingIdempotencyAndRunningK01S9(t *testing.T) {
 	ctx := t.Context()
 	m := &scriptModel{}
 	var statusCalls, slowCalls atomic.Int32

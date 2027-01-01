@@ -38,7 +38,7 @@ func readEvent(t *testing.T, s session.Subscription, seq uint64) session.Event {
 	return e
 }
 
-func TestEventLogReplayAndLive(t *testing.T) {
+func TestEventLogReplayAndLiveK05(t *testing.T) {
 	var l eventLog
 	for seq := uint64(1); seq <= 1025; seq++ {
 		l.publish(fragmentEvent(seq, "text"))
@@ -83,7 +83,7 @@ func TestEventLogSlowSubscriber(t *testing.T) {
 	}
 }
 
-func TestEventLogSizeAndReference(t *testing.T) {
+func TestEventLogSizeAndReferenceK05(t *testing.T) {
 	var l eventLog
 	base, err := json.Marshal(fragmentEvent(1, ""))
 	if err != nil {

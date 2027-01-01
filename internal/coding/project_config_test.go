@@ -27,7 +27,7 @@ func writeProjectConfig(t *testing.T, dir, content string) string {
 	return path
 }
 
-func TestProjectConfigTightensFloorAndDeniesPaths(t *testing.T) {
+func TestProjectConfigTightensFloorAndDeniesPathsS11(t *testing.T) {
 	t.Setenv("HOME", t.TempDir())
 	ctx := t.Context()
 	dir := t.TempDir()

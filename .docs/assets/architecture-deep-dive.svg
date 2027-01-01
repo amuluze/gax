@@ -16,7 +16,7 @@
 
   <!-- 标题 -->
   <text x="24" y="38" font-size="26" font-weight="700" fill="#232A2B">gax 深度架构图：分层装配、C/L/W 三执行者内核与证据边界</text>
-  <text x="24" y="66" font-size="15" fill="#535957">依据架构设计 v4.16 · Go 内核 v2.15 · 实现批次 v2.16 ｜ Kite 模块钉版 v1.5.3-0.20261230152923-4b631661e9a8（基线 API v1.5.2）</text>
+  <text x="24" y="66" font-size="15" fill="#535957">依据架构设计 v4.17 · Go 内核 v2.16 · 实现批次 v2.17 ｜ Kite 模块钉版 v1.5.3-0.20261230152923-4b631661e9a8（基线 API v1.5.2）</text>
 
   <!-- ① 宿主与公开 SDK -->
   <rect x="24" y="84" width="1032" height="256" rx="10" fill="#F2F3EF" stroke="#D8D9D1" data-node="false"/>
@@ -238,7 +238,7 @@
 
   <!-- 页脚 -->
   <text x="24" y="1790" font-size="14.5" fill="#3E4C59">0 冻结契约 ｜ 1A 内存闭环 → 1B 控制与观察 → 1C 文件恢复 → 1D 工具与作业 → 1E 模型与目录 → 1F 扩展与 CLI ｜ 2 桌面 → 3 插件</text>
-  <text x="24" y="1814" font-size="14.5" font-weight="600" fill="#92580A">G01–G99 是设计裁决（G94–G99 已实现，见内核 §8.2 与批次 §3.3.3）；K01–K63 / S1–S12 已验子集见批次 §2–3 与验收矩阵 v1.1，未覆盖项与真机验收仍为未执行。</text>
+  <text x="24" y="1814" font-size="14.5" font-weight="600" fill="#92580A">G01–G99 是设计裁决（G94–G99 已实现，见内核 §8.2 与批次 §3.3.3）；K01–K63 / S1–S12 已验子集见批次 §2–3 与验收矩阵 v1.2，未覆盖项与真机验收仍为未执行。</text>
 
   <g data-text-role="aux" data-connector="false">
     <line x1="24" y1="1840" x2="58" y2="1840" stroke="#315570" stroke-width="1.8" marker-end="url(#gax-dd-arrow)"/>

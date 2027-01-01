@@ -80,7 +80,7 @@ func waitCompactIdle(t *testing.T, s session.Session) {
 	}
 }
 
-func TestK35CompactionIdentityMutexCancelTimeoutAndClose(t *testing.T) {
+func TestK35CompactionIdentityMutexCancelTimeoutAndCloseS6(t *testing.T) {
 	dataDir, cwd := t.TempDir(), t.TempDir()
 	m := &scriptModel{}
 	pushMainTurns(m, 8)
@@ -221,7 +221,7 @@ func TestK35CompactionIdentityMutexCancelTimeoutAndClose(t *testing.T) {
 	}
 }
 
-func TestK55K83CumulativeSummaryProjectionAndReload(t *testing.T) {
+func TestK55K83CumulativeSummaryProjectionAndReloadS6(t *testing.T) {
 	dataDir, cwd := t.TempDir(), t.TempDir()
 	m := &scriptModel{}
 	pushMainTurns(m, 10)

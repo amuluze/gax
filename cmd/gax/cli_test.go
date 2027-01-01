@@ -202,7 +202,7 @@ func runBin(t *testing.T, stdin string, args ...string) (int, string, string) {
 	return code, outBuf.String(), errBuf.String()
 }
 
-func TestCLIPrintExitCodesTargetConfirmationYoloAndDeny(t *testing.T) {
+func TestCLIPrintExitCodesTargetConfirmationYoloAndDenyK46(t *testing.T) {
 	ss := newScriptServer(t)
 	dataDir, cwd := t.TempDir(), t.TempDir()
 	_, tid := writeModelsYAML(t, dataDir, ss.srv.URL)
@@ -323,7 +323,7 @@ func TestCLIPrintExitCodesTargetConfirmationYoloAndDeny(t *testing.T) {
 	}
 }
 
-func TestCLIPrintSIGINTExits130(t *testing.T) {
+func TestCLIPrintSIGINTExits130K46(t *testing.T) {
 	reqStarted := make(chan struct{})
 	reqCanceled := make(chan struct{})
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -370,7 +370,7 @@ func TestCLIPrintSIGINTExits130(t *testing.T) {
 	}
 }
 
-func TestCLIFullCodingLoopAndResume(t *testing.T) {
+func TestCLIFullCodingLoopAndResumeK46(t *testing.T) {
 	// S10 Headless slice: 读代码 -> 改文件(错) -> 跑测试(失败) -> 解释并再修复 -> 跑测试(通过) -> 重开续聊.
 	cwd := t.TempDir()
 	initialScript := "#!/bin/sh\necho 'wrong' >&2\nexit 1\n"
@@ -449,7 +449,7 @@ func TestCLIFullCodingLoopAndResume(t *testing.T) {
 	_ = out2
 }
 
-func TestCLIChatControlsLivePipe(t *testing.T) {
+func TestCLIChatControlsLivePipeK46(t *testing.T) {
 	// Background bash started by model -> run finishes with job running -> /jobs /cancel /flush /cancel-compact /withdraw /restore /continue /exit.
 	steps := []func(map[string]any) (int, string){
 		func(map[string]any) (int, string) {
@@ -591,7 +591,7 @@ func (l *lockedWriter) Write(p []byte) (int, error) {
 	return l.w.Write(p)
 }
 
-func TestCLISessionsListShowResolveUnknownWithoutOriginalCWD(t *testing.T) {
+func TestCLISessionsListShowResolveUnknownWithoutOriginalCWDK46(t *testing.T) {
 	ss := newScriptServer(t, func(map[string]any) (int, string) {
 		return 200, sseToolChunk("bg-crash", "bash", `{"command":"sleep 30","mode":"background"}`)
 	}, func(map[string]any) (int, string) {
@@ -772,7 +772,7 @@ func (m *blockMetaForCancel) SaveMeta(ctx context.Context, exp uint64, v journal
 	return m.MetaStore.SaveMeta(ctx, exp, v)
 }
 
-func TestCLIUnacceptedCtrlCByPromptIDCancelAdmission(t *testing.T) {
+func TestCLIUnacceptedCtrlCByPromptIDCancelAdmissionK46(t *testing.T) {
 	ctx := t.Context()
 	backend, err := store.New(filepath.Join(t.TempDir(), "store"))
 	if err != nil {
@@ -826,7 +826,7 @@ func TestCLIUnacceptedCtrlCByPromptIDCancelAdmission(t *testing.T) {
 	_ = tid
 }
 
-func TestCLIChatApproveAndDenyInteractive(t *testing.T) {
+func TestCLIChatApproveAndDenyInteractiveK46(t *testing.T) {
 	steps := []func(map[string]any) (int, string){
 		func(map[string]any) (int, string) {
 			return 200, sseToolChunk("apw1", "write", `{"path":"denied_item.txt","content":"NO"}`)
@@ -948,7 +948,7 @@ func (p *compactQProvider) Generate(ctx context.Context, req model.Request, _ fu
 	return fn(ctx, req)
 }
 
-func TestChatCancelCompactExactIDOnly(t *testing.T) {
+func TestChatCancelCompactExactIDOnlyK46(t *testing.T) {
 	ctx := t.Context()
 	textFinal := func(s string) model.Final {
 		return model.Final{Stop: model.StopEnd, Assistant: message.Message{Role: "assistant", Parts: []message.Part{message.Text(s)}}}

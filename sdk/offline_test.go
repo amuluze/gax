@@ -13,7 +13,7 @@ import (
 	"github.com/amu/gax/sdk/session"
 )
 
-func TestOfflineSession(t *testing.T) {
+func TestOfflineSessionK01S1K47K63(t *testing.T) {
 	ctx := t.Context()
 	rt, err := sdk.New(ctx, sdk.Options{OfflineDemo: true})
 	if err != nil {
@@ -133,7 +133,7 @@ type forbiddenAuth struct{}
 func (forbiddenAuth) Resolve(context.Context, model.TargetDescriptor) (model.Credential, error) {
 	panic("offline credential lookup")
 }
-func TestIsolatedAssembly(t *testing.T) {
+func TestIsolatedAssemblyK63S9(t *testing.T) {
 	mem := journal.NewMemory()
 	for _, o := range []sdk.Options{{Store: mem}, {Meta: mem}, {Blobs: mem}, {DataDir: "."}, {ModelsFile: "models.yml"}, {Providers: map[string]model.ProviderBinding{"demo": {}}}, {Auth: forbiddenAuth{}}, {Protocols: []model.ProtocolFactory{{}}}} {
 		o.OfflineDemo = true
@@ -146,7 +146,7 @@ func TestIsolatedAssembly(t *testing.T) {
 	}
 }
 
-func TestBudget(t *testing.T) {
+func TestBudgetS5a(t *testing.T) {
 	ctx := t.Context()
 	rt, err := sdk.New(ctx, sdk.Options{OfflineDemo: true, MaxTokensPerRun: 1})
 	if err != nil {

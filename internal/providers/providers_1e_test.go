@@ -121,7 +121,7 @@ func TestFactoryValidationAndDemo(t *testing.T) {
 	}
 }
 
-func TestAnthropicWireAndScopeAndStream(t *testing.T) {
+func TestAnthropicWireAndScopeAndStreamS6(t *testing.T) {
 	t.Setenv("GAX_ANTH_KEY_1E", "sk-ant-secret-1e")
 	var gotHeader string
 	var body map[string]any
@@ -263,7 +263,7 @@ func TestAnthropicWireAndScopeAndStream(t *testing.T) {
 	}
 }
 
-func TestAnthropicToolChoiceAndStopLengthAndBudget(t *testing.T) {
+func TestAnthropicToolChoiceAndStopLengthAndBudgetS5b(t *testing.T) {
 	var gotChoice map[string]any
 	var gotBudget float64
 	srv2 := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -497,7 +497,7 @@ func TestOpenAIWireToolCallsAndStream(t *testing.T) {
 	}
 }
 
-func TestOpenAIStopLengthPartialJSONAndToolImages(t *testing.T) {
+func TestOpenAIStopLengthPartialJSONAndToolImagesS5b(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "text/event-stream")
 		sseWrite(w, "", `{"choices":[{"delta":{"tool_calls":[{"index":0,"id":"c1","function":{"name":"edit","arguments":"{\"file\":"}}]},"finish_reason":null}]}`)

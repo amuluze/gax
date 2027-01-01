@@ -237,7 +237,7 @@ func TestHooksStopRetry(t *testing.T) {
 	})
 }
 
-func TestCtxCancelDuringBackoff(t *testing.T) {
+func TestCtxCancelDuringBackoffS5a(t *testing.T) {
 	var calls atomic.Int32
 	firstDone := make(chan struct{})
 	ctx, cancel := context.WithCancel(context.Background())

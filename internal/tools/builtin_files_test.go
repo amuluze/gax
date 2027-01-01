@@ -258,7 +258,7 @@ func splitTestLines(s string) []string {
 	return parts
 }
 
-func TestBuiltinResourcesAndStrictArgs(t *testing.T) {
+func TestBuiltinResourcesAndStrictArgsK09(t *testing.T) {
 	b := newBench(t, BuiltinConfig{})
 	readReg := b.regs["read"]
 	p := writeDisk(t, b.root, "a.txt", []byte("hello\n"))
@@ -410,7 +410,7 @@ func TestReadImagePNGAndSensitivePaths(t *testing.T) {
 	}
 }
 
-func TestWriteCreateDiffVersionAndEvidence(t *testing.T) {
+func TestWriteCreateDiffVersionAndEvidenceK09(t *testing.T) {
 	store := newFakeBlobStore()
 	b := newBench(t, BuiltinConfig{PublishBlob: store.publish})
 	w, _ := b.run(t, "write", `{"path":"sub/new.txt","content":"alpha\nbeta\ngamma\n"}`)
@@ -557,7 +557,7 @@ func TestK52BeforeRenameAndPublishFailure(t *testing.T) {
 	_ = nilStore
 }
 
-func TestEditReplaceAndMultiPartialFailure(t *testing.T) {
+func TestEditReplaceAndMultiPartialFailureK09(t *testing.T) {
 	b := newBench(t, BuiltinConfig{})
 	writeDisk(t, b.root, "e.txt", []byte("foo bar foo baz\n"))
 	b.run(t, "read", `{"path":"e.txt"}`)
@@ -614,7 +614,7 @@ func TestEditReplaceAndMultiPartialFailure(t *testing.T) {
 	}
 }
 
-func TestEditModesAndPatchApply(t *testing.T) {
+func TestEditModesAndPatchApplyK09(t *testing.T) {
 	repRegs := BuiltinRegistrations(BuiltinConfig{EditMode: "replace"})
 	patRegs := BuiltinRegistrations(BuiltinConfig{EditMode: "patch"})
 	var repSchema, patSchema string

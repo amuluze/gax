@@ -337,7 +337,7 @@ func TestCompactDeferredByToolsRunsBeforeNextModelTurn(t *testing.T) {
 	}
 }
 
-func TestAutoCompactSoftThreshold(t *testing.T) {
+func TestAutoCompactSoftThresholdS6(t *testing.T) {
 	const window = 10000
 	t.Run("below threshold does not trigger", func(t *testing.T) {
 		p := &compactProvider{}

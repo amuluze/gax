@@ -67,7 +67,7 @@ func appendUnpairedCall(t *testing.T, dataDir string, id message.SessionID, pare
 	}
 }
 
-func TestFileReplacePublishedBeforeMetaSaveFailure(t *testing.T) {
+func TestFileReplacePublishedBeforeMetaSaveFailureK22(t *testing.T) {
 	dataDir, cwd := t.TempDir(), t.TempDir()
 	backend, err := store.New(dataDir)
 	if err != nil {
@@ -124,7 +124,7 @@ func TestFileReplacePublishedBeforeMetaSaveFailure(t *testing.T) {
 	}
 }
 
-func TestFileLifecycleCollectDeleteAndCrossInstanceBusy(t *testing.T) {
+func TestFileLifecycleCollectDeleteAndCrossInstanceBusyK40K41S11(t *testing.T) {
 	dataDir, cwd := t.TempDir(), t.TempDir()
 	r := newDataRuntime(t, dataDir)
 	s, err := r.Open(t.Context(), sdk.OpenOptions{CWD: cwd})
@@ -256,7 +256,7 @@ func TestFileLifecycleCollectDeleteAndCrossInstanceBusy(t *testing.T) {
 	}
 }
 
-func TestFileRebindConfigFailureAndExportModes(t *testing.T) {
+func TestFileRebindConfigFailureAndExportModesK24K34K62S11(t *testing.T) {
 	dataDir, cwd := t.TempDir(), t.TempDir()
 	r := newDataRuntime(t, dataDir)
 	s, err := r.Open(t.Context(), sdk.OpenOptions{CWD: cwd})

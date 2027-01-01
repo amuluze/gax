@@ -10,7 +10,7 @@ import (
 	"github.com/amu/gax/sdk/tool"
 )
 
-func TestGateMatrixAndCancellation(t *testing.T) {
+func TestGateMatrixAndCancellationK26(t *testing.T) {
 	g := New()
 	ctx := t.Context()
 	root := t.TempDir()

@@ -47,7 +47,7 @@ func openWith(t *testing.T, cfg Config, opts OpenOptions) *Session {
 	return s
 }
 
-func TestSteerTurnsAndContinue(t *testing.T) {
+func TestSteerTurnsAndContinueK01S1(t *testing.T) {
 	ctx := t.Context()
 	started := make(chan struct{}, 8)
 	release := make(chan struct{}, 8)
@@ -186,7 +186,7 @@ func TestSteerTurnsAndContinue(t *testing.T) {
 	}
 }
 
-func TestWithdrawRestoreAndInterrupt(t *testing.T) {
+func TestWithdrawRestoreAndInterruptK15S2(t *testing.T) {
 	ctx := t.Context()
 	started := make(chan struct{}, 4)
 	cfg := configuration(journal.NewMemory(), providers.Demo{Started: started, Release: make(chan struct{})})
@@ -290,7 +290,7 @@ func TestWithdrawRestoreAndInterrupt(t *testing.T) {
 	}
 }
 
-func TestStagedResubmitAndDraftVersions(t *testing.T) {
+func TestStagedResubmitAndDraftVersionsK15K07(t *testing.T) {
 	ctx := t.Context()
 	started := make(chan struct{}, 4)
 	release := make(chan struct{}, 4)
@@ -452,7 +452,7 @@ func TestInputCapacityK44(t *testing.T) {
 	}
 }
 
-func TestMetadataFailureDoesNotPoisonNextOption(t *testing.T) {
+func TestMetadataFailureDoesNotPoisonNextOptionK16(t *testing.T) {
 	ctx := t.Context()
 	base := journal.NewMemory()
 	b := &failMetaStore{MemoryBackend: base}

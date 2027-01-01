@@ -132,7 +132,7 @@ func TestPersistentRetainsCwdAndExport(t *testing.T) {
 	}
 }
 
-func TestPersistentGrandchildPipeReturnsPromptly(t *testing.T) {
+func TestPersistentGrandchildPipeReturnsPromptlyK27(t *testing.T) {
 	sh := startTestPersistent(t, t.TempDir())
 	defer killShell(t, sh)
 
@@ -151,7 +151,7 @@ func TestPersistentGrandchildPipeReturnsPromptly(t *testing.T) {
 	}
 }
 
-func TestLateByteNonInterference(t *testing.T) {
+func TestLateByteNonInterferenceK27(t *testing.T) {
 	sh := startTestPersistent(t, t.TempDir())
 	defer killShell(t, sh)
 
@@ -379,7 +379,7 @@ func TestPersistentBeforeSendNotWrittenOnError(t *testing.T) {
 	}
 }
 
-func TestOneShotKillsLeftoverBackgroundGroupAndKeepsExitCode(t *testing.T) {
+func TestOneShotKillsLeftoverBackgroundGroupAndKeepsExitCodeK27(t *testing.T) {
 	osh, err := StartOneShot(testCtx(t), OneShotOptions{
 		Command: "sleep 30 & printf hello; exit 3",
 	})

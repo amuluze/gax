@@ -22,7 +22,7 @@ import (
 	"github.com/amu/gax/sdk/tool"
 )
 
-func TestBashPersistentStateTimeoutHandoffAndWaitingWake(t *testing.T) {
+func TestBashPersistentStateTimeoutHandoffAndWaitingWakeK04S8(t *testing.T) {
 	dataDir, cwd := t.TempDir(), t.TempDir()
 	if err := os.Mkdir(filepath.Join(cwd, "sub"), 0o755); err != nil {
 		t.Fatal(err)
@@ -127,7 +127,7 @@ func TestBashPersistentStateTimeoutHandoffAndWaitingWake(t *testing.T) {
 	}
 }
 
-func TestCrossSessionExecMutexAndCancelableWait(t *testing.T) {
+func TestCrossSessionExecMutexAndCancelableWaitK26(t *testing.T) {
 	dataDir, cwd := t.TempDir(), t.TempDir()
 	firstStarted := make(chan struct{})
 	releaseFirst := make(chan struct{})

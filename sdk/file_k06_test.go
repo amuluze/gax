@@ -231,7 +231,7 @@ func waitNavigateView(t *testing.T, sub session.Subscription) {
 	}
 }
 
-func TestFileBadTailOnlyRepairIsByteStableOnSecondOpen(t *testing.T) {
+func TestFileBadTailOnlyRepairIsByteStableOnSecondOpenK22(t *testing.T) {
 	dataDir, cwd := t.TempDir(), t.TempDir()
 	backend, err := store.New(dataDir)
 	if err != nil {

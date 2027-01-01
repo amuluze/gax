@@ -170,7 +170,7 @@ func TestK25AttachmentReaderScopeLeakAndExpiry(t *testing.T) {
 	}
 }
 
-func TestK36OverflowCompactionOnceAndStopsSecondOverflow(t *testing.T) {
+func TestK36OverflowCompactionOnceAndStopsSecondOverflowS5a(t *testing.T) {
 	dataDir, cwd := t.TempDir(), t.TempDir()
 	m := &scriptModel{}
 	pushMainTurns(m, 8)

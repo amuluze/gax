@@ -159,7 +159,7 @@ func TestPendingCancel(t *testing.T) {
 		t.Fatal(m, err)
 	}
 }
-func TestCommitThenDispose(t *testing.T) {
+func TestCommitThenDisposeK07(t *testing.T) {
 	ctx := t.Context()
 	b := &pausedStore{MemoryBackend: journal.NewMemory()}
 	s := openTest(t, configuration(b, providers.Demo{}))
@@ -199,7 +199,7 @@ func TestCommitThenDispose(t *testing.T) {
 	}
 	w.Close()
 }
-func TestSharedCapacityAndStop(t *testing.T) {
+func TestSharedCapacityAndStopK01K29(t *testing.T) {
 	ctx := t.Context()
 	started := make(chan struct{}, 17)
 	release := make(chan struct{})

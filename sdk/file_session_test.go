@@ -83,7 +83,7 @@ func firstRoleEntry(items []session.HistoryItem, role string, occurrence int) se
 	return session.HistoryItem{}
 }
 
-func TestFileCreateCloseResumeAndReadOnly(t *testing.T) {
+func TestFileCreateCloseResumeAndReadOnlyK24K31S11(t *testing.T) {
 	dataDir := t.TempDir()
 	cwd := t.TempDir()
 	r := newDataRuntime(t, dataDir)
@@ -210,7 +210,7 @@ func TestFileCreateCloseResumeAndReadOnly(t *testing.T) {
 	_ = rebound.Close(t.Context())
 }
 
-func TestFileNavigateBranchForkAndTokens(t *testing.T) {
+func TestFileNavigateBranchForkAndTokensK28S7(t *testing.T) {
 	dataDir := t.TempDir()
 	cwd := t.TempDir()
 	r := newDataRuntime(t, dataDir)
@@ -322,7 +322,7 @@ func TestFileNavigateBranchForkAndTokens(t *testing.T) {
 	_ = s.Close(t.Context())
 }
 
-func TestFileNavigatePendingRejectsDraftAndNewRuns(t *testing.T) {
+func TestFileNavigatePendingRejectsDraftAndNewRunsS7(t *testing.T) {
 	dataDir, cwd := t.TempDir(), t.TempDir()
 	backend, err := store.New(dataDir)
 	if err != nil {
@@ -375,7 +375,7 @@ func TestFileNavigatePendingRejectsDraftAndNewRuns(t *testing.T) {
 	_ = s.Close(t.Context())
 }
 
-func TestFileNavigateDraftChoicesK53(t *testing.T) {
+func TestFileNavigateDraftChoicesK53S7(t *testing.T) {
 	r := newDataRuntime(t, t.TempDir())
 	cwd := t.TempDir()
 	s, err := r.Open(t.Context(), sdk.OpenOptions{CWD: cwd})
@@ -421,7 +421,7 @@ func TestFileNavigateDraftChoicesK53(t *testing.T) {
 	}
 }
 
-func TestFileCrashTailRepairAndPendingReconcile(t *testing.T) {
+func TestFileCrashTailRepairAndPendingReconcileK22K32S4(t *testing.T) {
 	dataDir, cwd := t.TempDir(), t.TempDir()
 	r := newDataRuntime(t, dataDir)
 	s, err := r.Open(t.Context(), sdk.OpenOptions{CWD: cwd})

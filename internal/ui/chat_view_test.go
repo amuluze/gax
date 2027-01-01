@@ -237,7 +237,7 @@ func (chatFlakyTool) Execute(ctx context.Context, inv tool.Invocation, progress 
 	return message.Result{}, errors.New("simulated write failure with unknown result")
 }
 
-func TestVerificationTwoStepRecordsOnlyOnSave(t *testing.T) {
+func TestVerificationTwoStepRecordsOnlyOnSaveK39(t *testing.T) {
 	prov := &uiScriptProvider{}
 	flakyReg := tool.Registration{
 		Name: "chat_flaky_write", Version: "1", Description: "chat unknown write",

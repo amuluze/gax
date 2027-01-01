@@ -174,7 +174,7 @@ func waitQuestion(t *testing.T, s *Session, after session.Cursor) (session.Inter
 	}
 }
 
-func TestWorkspaceAndWriteApproval(t *testing.T) {
+func TestWorkspaceAndWriteApprovalK34S3(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
 	write := &countingTool{name: "write_file"}
@@ -263,7 +263,7 @@ func TestWorkspaceAndWriteApproval(t *testing.T) {
 	}
 }
 
-func TestApprovalQuestionsAndModes(t *testing.T) {
+func TestApprovalQuestionsAndModesS3(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
 	write := &countingTool{name: "write_file"}
@@ -402,7 +402,7 @@ func TestApprovalBodyRedactsSecrets(t *testing.T) {
 	}
 }
 
-func TestApprovalTimeoutAndForcedConfirm(t *testing.T) {
+func TestApprovalTimeoutAndForcedConfirmS3(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
 	timer := make(chan time.Time)
@@ -451,7 +451,7 @@ func TestApprovalTimeoutAndForcedConfirm(t *testing.T) {
 	}
 }
 
-func TestInteractiveFalseNeedsConfirm(t *testing.T) {
+func TestInteractiveFalseNeedsConfirmK07S3(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
 	write := &countingTool{name: "write_file"}
@@ -492,7 +492,7 @@ func (b *failManifestStore) SaveManifest(ctx context.Context, expected uint64, m
 	return b.MemoryBackend.SaveManifest(ctx, expected, m)
 }
 
-func TestRevocationFailureAndDirectoryReplacement(t *testing.T) {
+func TestRevocationFailureAndDirectoryReplacementK34S3(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
 	base := journal.NewMemory()

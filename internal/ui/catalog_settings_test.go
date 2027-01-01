@@ -223,7 +223,7 @@ func TestRefreshDiscoveryUpdatesStateAndPreventsReentry(t *testing.T) {
 	}
 }
 
-func TestCatalogStateUsesImpactTokenNotRevisionAndReconfirmsOnConflict(t *testing.T) {
+func TestCatalogStateUsesImpactTokenNotRevisionAndReconfirmsOnConflictK20S12(t *testing.T) {
 	fc := &fakeCatalog{
 		view: model.CatalogView{Revision: 7},
 		impacts: []model.CatalogImpact{

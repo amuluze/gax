@@ -381,7 +381,7 @@ func (w *syncProbeWriter) Sync(ctx context.Context, pos journal.Position) error 
 	return w.Writer.Sync(ctx, pos)
 }
 
-func TestK03ConcurrentBatchOutOfOrderAndDeclarationProjection(t *testing.T) {
+func TestK03ConcurrentBatchOutOfOrderAndDeclarationProjectionS4(t *testing.T) {
 	dataDir, cwd := t.TempDir(), t.TempDir()
 	startedA := make(chan struct{})
 	releaseA := make(chan struct{})
@@ -486,7 +486,7 @@ func waitRunAsync(s session.Session, id message.RunID) <-chan session.RunResult 
 	return out
 }
 
-func TestK21SyncBarriersGateToolExecutionAndNextGenerate(t *testing.T) {
+func TestK21SyncBarriersGateToolExecutionAndNextGenerateS4(t *testing.T) {
 	dataDir, cwd := t.TempDir(), t.TempDir()
 	backend, err := store.New(dataDir)
 	if err != nil {

@@ -524,7 +524,7 @@ func TestK36OpenAIRetryThenSuccessAndBackoffTargetChangeStops(t *testing.T) {
 	}
 }
 
-func TestK23StopLengthWholeBatchRejectedOverRealOpenAI(t *testing.T) {
+func TestK23StopLengthWholeBatchRejectedOverRealOpenAIS5b(t *testing.T) {
 	ctx := t.Context()
 	t.Setenv("GAX_1E_K23_KEY", "k23-key")
 	dir := t.TempDir()
