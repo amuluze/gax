@@ -1,9 +1,12 @@
-# gax 架构图 v3.0（精简核心）
+# gax 架构图 v3.1（精简核心）
+
+> **v3.1 修订（2027-01-01）**：新增 6 张代码核验图（见 §7）——分层与包依赖、会话内核所有权与通道、一条 Turn 端到端时序、输入生命周期、双 Shell 进程边界、桌面宿主投递；均由 `go list` 与源码静态核验，只表达结构与边界，不新增裁决，冲突时以 `architecture.md` 为准。
 
 > 图形索引 · 2027-01-01。依据 [架构设计 v5.1](architecture.md)、[Go 内核设计 v3.0](go-kernel.md) 与 [实现批次拆分 v3.0](batches.md) 整理，不新增行为裁决；与正文冲突时以架构正文为准。桌面基线为 Kite（`github.com/amuluze/kite` 模块钉版 `v1.5.3-0.20261230152923-4b631661e9a8`，基线 API `v1.5.2`）。图示为设计约束，覆盖 G01–G99；图中状态说明对应设计冻结时点；当前离线实现与验收范围见[批次 §2.2](batches.md)。本版（v3.0）同步架构 v5.0 / 内核 v3.0（拆除显式授权闸门：移除工作区启用/撤权、目标与摘要确认，缺省审批 `yolo`，保留硬拒绝、项目下限与服务逐次确认）、批次 v3.0 与验收矩阵 v1.3；v2.22 同步架构 v4.23 / 内核 v2.22（新建会话审批档位分层默认与显式覆盖）；v2.21 同步验收矩阵 v1.2、模型密钥本地加密 SQLite 存储切片（`<DataDir>/gax.db` / AES-256-GCM / 去环境变量与系统凭据库 / KeyState / SaveProviderKey）及深度架构图 G94–G99 状态。
 
 - [跨层总览图](assets/architecture-overview.svg)：沿宿主 → SDK → 内核读到文件、网络和子进程，区分会话状态、实际发送目标与进程归属。
 - [深度架构图](assets/architecture-deep-dive.svg)：沿内核箭头 ①–④ 追踪认领、停止与逐槽证据，再看下方的启动、提交和重开顺序。窄屏可打开原图放大。
+- 代码核验图集（§7）：分层与包依赖、会话内核所有权与通道、一条 Turn 端到端时序、输入生命周期、双 Shell 进程边界、桌面宿主投递，共 6 张，2027-01-01 由 `go list` 依赖导出与源码静态阅读核验。
 
 四个边界的读图入口：**授权**看 §2–3 的实际目标与 §5 的审批策略与工作区绑定；**数据**看 §5 的可见证据和 §6 的发布、回读与导出；**进程**看 §1 的输出归属和 §5 的失联处置；**事务**看 §4 的接收竞态与 §6 的跨存储可见性。下文 G76–G91 逐项标出对应门禁 K48–K63。
 
@@ -19,11 +22,13 @@
 | 工具批次、证据落盘与模型投影 | §5 | architecture.md §4.3 |
 | 持久化、发布与重开 | §6 | go-kernel.md §7 |
 | 核对冻结裁决与验收范围 | 文首说明与图注 | batches.md §3.3 |
+| 代码核验图集（分层 / 内核 / 时序 / 输入 / 双 Shell / 投递） | §7 | §1–§6 |
 
 ### 0.2 读图规则
 
 1. 图只表达结构与边界，不新增裁决；与架构正文冲突时以 `architecture.md` 为准。
 2. 改架构或包图后同步本文件与 `.docs/assets/*.svg`，并运行文档门禁。
+3. 新增或改动 SVG 必须在本文件登记链接（门禁检查未引用资产与 SVG 内的架构 / 内核 / 批次版本引用），并注明核验方式与日期。
 
 ## 1. 分层、依赖与构建隔离
 
@@ -348,3 +353,31 @@ flowchart TB
 - **换代修复**：脏尾先复制为 `history.corrupt-<ts>.jsonl` 留证，再把截至最后一个已验证完整 LF 的前缀写入 `Replace` 新副本，绝不原地截断原件。崩溃重开未配对缺失项一律补 `status=unknown, synthetic=true`，随新代锚点一次替换；只读仅在内存虚拟配对。不合成 `canceled/denied`，已持久化的真实结果原样保留，`exec_start` 不参与补配判定；进程归属另按 §5 的 `kind=job` 恢复。
 - **保存与导出（G90 / K62）**：`Session.Flush(ctx)` 等待捕获的日志前缀同步和对应 Meta 意图确认，返回 `session.SavePoint` 与错误，不关闭会话。`History.Export` 按 `ExportRequest.Mode` 导出：默认 `share` 脱敏；显式 `backup` 含私有内容，要求已同步且一致的日志与 Meta；`rescue` 可带内存尾部，用清单标明水位和缺失项。授权不可移植，导出成功不代表源会话已保存。
 - 会话模型与审批恢复（G31）：`state.json` 持久化 `modelProvider / modelId / thinkingLevel / thinkingBudgetTokens / approvalMode`（对应 `Meta` 同名字段），随单飞 `SaveMeta` 同一 CAS 写入；模型恢复优先级为 `OpenOptions.Model` > `Meta` > `Catalog` 全局默认；审批优先级为 `OpenOptions.ApprovalMode`（新建落盘、恢复仅本次）> `Meta` > 分层默认 `approval_mode`（项目只收紧），再与项目配置只收紧的下限取严，未存选择的会话在 `Reload(ReloadConfig)` 时跟随新默认。`SetModel/SetThinking/SetApprovalMode` 在落盘回执提交点生效（C 不等盘），`Navigate` 不改选择，`Branch`/`Fork` 复制已存选择并继承本次覆盖；`meta_change` 固定 `advance=false` 旁路，只作展示不作恢复来源。所选模型停用/删除后会话照常打开查看历史，下次模型请求明确提示改选、不静默换模型。
+
+## 7. 代码核验图集（v3.1）
+
+本节 6 张图由 2027-01-01 的 `go list` 依赖导出与源码静态阅读核验（`internal/coding`、`sdk`、`internal/*`、`cmd/gax`、`internal/ui`），只表达结构、所有权与边界，不新增裁决；与 §1–§6 或 `architecture.md` / `go-kernel.md` 冲突时以正文为准。
+
+### 7.1 分层与包依赖
+
+- [分层与包依赖图](assets/architecture-layers.svg)：宿主 → sdk 装配根 → `internal/coding`，以及「coding 直接导入的 9 个内核包」与「仅 sdk 构造注入的 store / providers / catalog」两组边界；Kite 只出现在 `internal/ui` 与 `desktop` 标签文件。对应 architecture.md §2.1 与 go-kernel.md §1。
+
+### 7.2 会话内核：所有权、goroutine 与通道
+
+- [会话内核所有权图](assets/architecture-session-kernel.svg)：协调者 C 独占会话状态、写者 W 独占租约与偏移并单飞落盘、主 Loop L 与工具槽 worker 只经优先控制槽回调；图下汇总通道容量与配额。对应 architecture.md §3.5 与 go-kernel.md §5。
+
+### 7.3 一条 Turn 的端到端时序
+
+- [Turn 端到端时序图](assets/architecture-turn-sequence.svg)：Submit 接纳与 Pending CAS、认领与提交、模型请求与退避、工具批次逐槽证据落盘、投影重排、续跑与 Run 终态共 27 步。对应 architecture.md §3.4 与 §4.3。
+
+### 7.4 输入生命周期
+
+- [输入生命周期图](assets/architecture-input-lifecycle.svg)：admitting → saving → queued → claimed → committed → durable → delivered，以及取消转暂存、待取回批次与草稿合并共 15 条迁移。对应 architecture.md §3.3 与 §4.1。
+
+### 7.5 双 Shell 与进程边界
+
+- [双 Shell 进程边界图](assets/architecture-dual-shell.svg)：Agent 持久 bash、看护 helper 启动闸、作业移交与用户 login shell / VT 仿真的物理隔离；启动门、未决归属与回收规则。对应 architecture.md §6.4 与 §6.5。
+
+### 7.6 桌面宿主投递
+
+- [桌面宿主投递图](assets/architecture-desktop-delivery.svg)：订阅 worker 的有序转换、缺口重抓、可合并值的 PostLatest、超大事件引用冷读与终端网格版本；只有窗口 UI 线程写 Signal。对应 architecture.md §8.1。

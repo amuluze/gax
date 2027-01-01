@@ -1,0 +1,129 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1200" width="1080" height="1200" role="img" aria-labelledby="gax-ts-title gax-ts-desc" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+  <title id="gax-ts-title">gax 一条 Turn 的端到端时序</title>
+  <desc id="gax-ts-desc">从 Submit 接纳、Pending CAS、认领与提交、模型请求、工具批次逐槽证据落盘，到投影重排、续跑与 Run 终态的完整消息序列；C 串行裁决，W 单飞落盘，L 与工具槽 worker 只经优先控制槽回调。</desc>
+  <defs>
+    <marker id="gax-ts-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#315570"/>
+    </marker>
+    <marker id="gax-ts-async" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#6A559E"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1080" height="1200" fill="#FAF9F6" data-node="false"/>
+
+  <text x="24" y="38" font-size="26" font-weight="700" fill="#232A2B">gax 一条 Turn 的端到端时序</text>
+  <text x="24" y="66" font-size="15" fill="#535957">依据架构设计 v5.1 · Go 内核 v3.0 · 实现批次 v3.0 ｜ 2027-01-01 源码核验（admission.go / run.go / tool_exec.go / storage.go）</text>
+
+  <!-- 生命线表头 -->
+  <rect id="ts-host" data-node="true" x="30" y="110" width="140" height="44" rx="6" fill="#FFFEFA" stroke="#B9C4CF" stroke-width="1.2"/>
+  <text x="100" y="138" font-size="16" font-weight="600" fill="#232A2B" text-anchor="middle">宿主</text>
+
+  <rect id="ts-c" data-node="true" x="220" y="110" width="140" height="44" rx="6" fill="#FFFEFA" stroke="#5B7FA6" stroke-width="1.5"/>
+  <text x="290" y="138" font-size="16" font-weight="600" fill="#232A2B" text-anchor="middle">协调者 C</text>
+
+  <rect id="ts-w" data-node="true" x="410" y="110" width="140" height="44" rx="6" fill="#EDF1F3" stroke="#8FA6BF" stroke-width="1.2"/>
+  <text x="480" y="138" font-size="16" font-weight="600" fill="#232A2B" text-anchor="middle">写者 W</text>
+
+  <rect id="ts-l" data-node="true" x="600" y="110" width="140" height="44" rx="6" fill="#FFFEFA" stroke="#5B7FA6" stroke-width="1.2"/>
+  <text x="670" y="138" font-size="16" font-weight="600" fill="#232A2B" text-anchor="middle">主 Loop L</text>
+
+  <rect id="ts-p" data-node="true" x="780" y="110" width="140" height="44" rx="6" fill="#FFFEFA" stroke="#B9C4CF" stroke-width="1.2"/>
+  <text x="850" y="138" font-size="16" font-weight="600" fill="#232A2B" text-anchor="middle">Provider</text>
+
+  <rect id="ts-t" data-node="true" x="930" y="110" width="140" height="44" rx="6" fill="#FFFEFA" stroke="#5B7FA6" stroke-width="1.2"/>
+  <text x="1000" y="138" font-size="16" font-weight="600" fill="#232A2B" text-anchor="middle">工具槽 worker</text>
+
+  <path d="M 100 154 L 100 1090" fill="none" stroke="#D8D9D1" stroke-width="1.2" stroke-dasharray="4 4"/>
+  <path d="M 290 154 L 290 1090" fill="none" stroke="#D8D9D1" stroke-width="1.2" stroke-dasharray="4 4"/>
+  <path d="M 480 154 L 480 1090" fill="none" stroke="#D8D9D1" stroke-width="1.2" stroke-dasharray="4 4"/>
+  <path d="M 670 154 L 670 1090" fill="none" stroke="#D8D9D1" stroke-width="1.2" stroke-dasharray="4 4"/>
+  <path d="M 850 154 L 850 1090" fill="none" stroke="#D8D9D1" stroke-width="1.2" stroke-dasharray="4 4"/>
+  <path d="M 1000 154 L 1000 1090" fill="none" stroke="#D8D9D1" stroke-width="1.2" stroke-dasharray="4 4"/>
+
+  <!-- 1 -->
+  <path d="M 102 190 L 286 190" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-ts-arrow)"/>
+  <text x="108" y="183" font-size="13" fill="#232A2B">1 Submit(p1)：slots(64) + gate 锁登记 ticket → ordinary</text>
+  <!-- 2 -->
+  <path d="M 290 216 L 316 216 L 316 232 L 294 232" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-ts-arrow)"/>
+  <text x="324" y="229" font-size="13" fill="#232A2B">2 admit：路由 / 预算校验 + 占 Runs 槽(16) + admissionPlan</text>
+  <!-- 3 -->
+  <path d="M 292 258 L 476 258" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-ts-arrow)"/>
+  <text x="298" y="251" font-size="13" fill="#232A2B">3 enqueueWrite：Pending + 草稿 / 暂存来源同一 CAS</text>
+  <!-- 4 -->
+  <path d="M 478 292 L 294 292" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-ts-arrow)"/>
+  <text x="298" y="285" font-size="13" fill="#232A2B">4 SaveMeta 回执（MetaCASRevision 递增）</text>
+  <!-- 5 -->
+  <path d="M 290 318 L 316 318 L 316 334 L 294 334" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-ts-arrow)"/>
+  <text x="324" y="331" font-size="13" fill="#232A2B">5 afterPending → startNewRun(r1)</text>
+  <!-- 6 -->
+  <path d="M 288 360 L 104 360" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-ts-arrow)"/>
+  <text x="108" y="353" font-size="13" fill="#232A2B">6 Receipt：Accepted / Queued（不等模型）</text>
+  <!-- 7 -->
+  <path d="M 292 394 L 666 394" fill="none" stroke="#6A559E" stroke-width="1.5" marker-end="url(#gax-ts-async)"/>
+  <text x="298" y="387" font-size="13" fill="#232A2B">7 go runLoop(r1, loopGen=1)</text>
+  <!-- 8 -->
+  <path d="M 668 428 L 294 428" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-ts-arrow)"/>
+  <text x="298" y="421" font-size="13" fill="#232A2B">8 handleNextTurn：签发 claimID（未写历史）</text>
+  <!-- 9 -->
+  <path d="M 668 462 L 294 462" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-ts-arrow)"/>
+  <text x="298" y="455" font-size="13" fill="#232A2B">9 handleCommitClaim → commitClaim</text>
+  <!-- 10 -->
+  <path d="M 292 496 L 476 496" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-ts-arrow)"/>
+  <text x="298" y="489" font-size="13" fill="#232A2B">10 追加 user 条目 + 推进叶 + 移除 Pending</text>
+  <!-- 11 -->
+  <path d="M 478 530 L 294 530" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-ts-arrow)"/>
+  <text x="298" y="523" font-size="13" fill="#232A2B">11 Append + Sync + SaveMeta</text>
+  <!-- 12 -->
+  <path d="M 288 564 L 104 564" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-ts-arrow)"/>
+  <text x="108" y="557" font-size="13" fill="#232A2B">12 OutcomeCommitted → OutcomeDurable</text>
+  <!-- 13 -->
+  <path d="M 292 598 L 666 598" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-ts-arrow)"/>
+  <text x="298" y="591" font-size="13" fill="#232A2B">13 startLoopTurn：预算 / 投影 / systemBlocks / Specs / 附件</text>
+  <!-- 14 -->
+  <path d="M 672 632 L 846 632" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-ts-arrow)"/>
+  <text x="678" y="625" font-size="13" fill="#232A2B">14 generateWithRecovery（BeforeRequest · 退避 · 路由复核）</text>
+  <!-- 15 -->
+  <path d="M 848 666 L 674 666" fill="none" stroke="#6A559E" stroke-width="1.5" marker-end="url(#gax-ts-async)"/>
+  <text x="678" y="659" font-size="13" fill="#232A2B">15 Delta（合并器封批）→ Final</text>
+  <!-- 16 -->
+  <path d="M 668 700 L 294 700" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-ts-arrow)"/>
+  <text x="298" y="693" font-size="13" fill="#232A2B">16 handleModelDone → generated() → commitAssistant</text>
+  <!-- 17 -->
+  <path d="M 292 734 L 476 734" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-ts-arrow)"/>
+  <text x="298" y="727" font-size="13" fill="#232A2B">17 助手条目落盘（Batch 编号）</text>
+  <!-- 18 -->
+  <path d="M 478 768 L 294 768" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-ts-arrow)"/>
+  <text x="298" y="761" font-size="13" fill="#232A2B">18 已同步 → beginToolBatch</text>
+  <!-- 19 -->
+  <path d="M 292 802 L 996 802" fill="none" stroke="#6A559E" stroke-width="1.5" marker-end="url(#gax-ts-async)"/>
+  <text x="298" y="795" font-size="13" fill="#232A2B">19 go executeToolBatch（每 call 一个 worker）</text>
+  <!-- 20 -->
+  <path d="M 998 836 L 294 836" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-ts-arrow)"/>
+  <text x="298" y="829" font-size="13" fill="#232A2B">20 askToolGate（硬拒绝 / 审批）→ recheck → gate.Acquire → 信号量 → 最终复核</text>
+  <!-- 21 -->
+  <path d="M 1000 862 L 1026 862 L 1026 878 L 1004 878" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-ts-arrow)"/>
+  <text x="990" y="875" font-size="13" fill="#232A2B" text-anchor="end">21 Execute + AfterTool Hook + boundToolOutput</text>
+  <!-- 22 -->
+  <path d="M 998 904 L 294 904" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-ts-arrow)"/>
+  <text x="298" y="897" font-size="13" fill="#232A2B">22 recordToolResultSync：追加 toolResult，阻塞等 Sync ack</text>
+  <!-- 23 -->
+  <path d="M 292 938 L 476 938" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-ts-arrow)"/>
+  <text x="298" y="931" font-size="13" fill="#232A2B">23 各槽结果 Append + Sync（物理序＝完成序）</text>
+  <!-- 24 -->
+  <path d="M 292 972 L 666 972" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-ts-arrow)"/>
+  <text x="298" y="965" font-size="13" fill="#232A2B">24 continueAfterToolBatch → directLoop(loopContinue)</text>
+  <!-- 25 -->
+  <path d="M 668 1006 L 294 1006" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-ts-arrow)"/>
+  <text x="298" y="999" font-size="13" fill="#232A2B">25 handleNextTurn：认领 Steer 或 followUpModel</text>
+  <!-- 26 -->
+  <path d="M 290 1032 L 316 1032 L 316 1048 L 294 1048" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-ts-arrow)"/>
+  <text x="324" y="1045" font-size="13" fill="#232A2B">26 decideAfterAssistantEnd → endRun → finalizeRun</text>
+  <!-- 27 -->
+  <path d="M 288 1074 L 104 1074" fill="none" stroke="#315570" stroke-width="1.5" marker-end="url(#gax-ts-arrow)"/>
+  <text x="108" y="1067" font-size="13" fill="#232A2B">27 RunResult + EventSettled</text>
+
+  <rect x="24" y="1100" width="1032" height="88" rx="10" fill="#F2F3EF" stroke="#D8D9D1" data-node="false"/>
+  <text x="40" y="1126" font-size="14.5" fill="#232A2B">投影：按 batchId 归组、ordinal 升序重排；未配对 Call 直接 ErrUnpaired，绝不外发（internal/history/graph.go）。</text>
+  <text x="40" y="1150" font-size="14.5" fill="#232A2B">停止：Abort 只对匹配 Run 生效，先冻结 policy 再 cancel；提交与停止在同一仲裁点串行裁决，已提交输入不回滚。</text>
+  <text x="40" y="1174" font-size="14.5" fill="#232A2B">等待：本 Run 仍有同路径有限作业时进入 waiting（L 退出、Run 保留）；作业结果或新 Steer 到达后 bump loopGen 重启 L。</text>
+</svg>

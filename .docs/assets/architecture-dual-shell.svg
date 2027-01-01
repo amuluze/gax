@@ -1,0 +1,72 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 790" width="1080" height="790" role="img" aria-labelledby="gax-ds-title gax-ds-desc" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+  <title id="gax-ds-title">gax 双 Shell 与进程边界</title>
+  <desc id="gax-ds-desc">Agent 侧持久 bash 与后台作业经启动门与进程身份核验；用户侧 login shell 由 termhost 池与纯标准库 VT 仿真承载；两者是独立进程，不共享 stdin、屏幕与 Shell 变量，只共享工作区文件。</desc>
+  <defs>
+    <marker id="gax-ds-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#315570"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1080" height="790" fill="#FAF9F6" data-node="false"/>
+
+  <text x="24" y="38" font-size="26" font-weight="700" fill="#232A2B">gax 双 Shell 与进程边界</text>
+  <text x="24" y="66" font-size="15" fill="#535957">依据架构设计 v5.1 · Go 内核 v3.0 · 实现批次 v3.0 ｜ 2027-01-01 源码核验（internal/shell · internal/jobs · internal/termhost · internal/term）</text>
+
+  <!-- Agent 侧 -->
+  <rect x="24" y="84" width="500" height="480" rx="10" fill="#F2F3EF" stroke="#D8D9D1" data-node="false"/>
+  <text x="40" y="111" font-size="19" font-weight="700" fill="#232A2B">Agent 侧（模型可控）</text>
+
+  <rect id="ds-bash" data-node="true" x="40" y="124" width="460" height="56" rx="6" fill="#FFFEFA" stroke="#5B7FA6" stroke-width="1.2"/>
+  <text x="54" y="150" font-size="17" font-weight="600" fill="#232A2B">bash 工具 · 由 internal/coding 注册</text>
+  <text x="54" y="170" font-size="14" fill="#535957">Shell 句柄不经 tool.Invocation 传递</text>
+
+  <rect id="ds-shell" data-node="true" x="40" y="204" width="460" height="84" rx="6" fill="#FFFEFA" stroke="#5B7FA6" stroke-width="1.2"/>
+  <text x="54" y="232" font-size="17" font-weight="600" fill="#232A2B">internal/shell 持久 bash（管道模式 · 无 PTY）</text>
+  <text x="54" y="256" font-size="14" fill="#232A2B">每 cmdID 独立 stdout / stderr；完成只认控制 FD 的 END 帧</text>
+  <text x="54" y="276" font-size="14" fill="#535957">帧含 128-bit token + cmdID + rc + pwd；同一时刻仅一条前台命令</text>
+
+  <rect id="ds-helper" data-node="true" x="40" y="312" width="460" height="84" rx="6" fill="#EDF1F3" stroke="#8FA6BF" stroke-width="1.2"/>
+  <text x="54" y="340" font-size="17" font-weight="600" fill="#232A2B">re-exec 看护 helper · 启动闸</text>
+  <text x="54" y="364" font-size="14" fill="#232A2B">starting 同步 → 取得 PID / PGID / 进程出生 / 系统启动身份</text>
+  <text x="54" y="384" font-size="14" fill="#535957">running 同步并复核授权与停止意图后才放行；失败保持闸关闭</text>
+
+  <rect id="ds-jobs" data-node="true" x="40" y="420" width="460" height="84" rx="6" fill="#EDF1F3" stroke="#8FA6BF" stroke-width="1.2"/>
+  <text x="54" y="448" font-size="17" font-weight="600" fill="#232A2B">internal/jobs Manager</text>
+  <text x="54" y="472" font-size="14" fill="#232A2B">超时转后台 / 显式后台 / service：AdoptForeground 沿用 JobID</text>
+  <text x="54" y="492" font-size="14" fill="#535957">有限作业持工作区独占门直到真实退出；service 须逐次确认</text>
+
+  <!-- 用户侧 -->
+  <rect x="556" y="84" width="500" height="480" rx="10" fill="#F2F3EF" stroke="#D8D9D1" data-node="false"/>
+  <text x="572" y="111" font-size="19" font-weight="700" fill="#232A2B">用户侧（Agent 不可达）</text>
+
+  <rect id="ds-rail" data-node="true" x="572" y="124" width="468" height="56" rx="6" fill="#FFFEFA" stroke="#5B7FA6" stroke-width="1.2"/>
+  <text x="586" y="150" font-size="17" font-weight="600" fill="#232A2B">internal/ui TerminalRail（桌面绑定）</text>
+  <text x="586" y="170" font-size="14" fill="#535957">每工作区至多一个终端会话；停止 Agent Run 绝不终止用户终端</text>
+
+  <rect id="ds-pool" data-node="true" x="572" y="204" width="468" height="84" rx="6" fill="#FFFEFA" stroke="#5B7FA6" stroke-width="1.2"/>
+  <text x="586" y="232" font-size="17" font-weight="600" fill="#232A2B">internal/termhost Pool · login shell</text>
+  <text x="586" y="256" font-size="14" fill="#232A2B">creack/pty StartWithSize · 独立进程组 · 后台 goroutine 持续读 PTY</text>
+  <text x="586" y="276" font-size="14" fill="#535957">cwd 初始化为工作区路径；路径失效时明确提示，不静默落到根目录</text>
+
+  <rect id="ds-term" data-node="true" x="572" y="312" width="468" height="84" rx="6" fill="#FFFEFA" stroke="#5B7FA6" stroke-width="1.2"/>
+  <text x="586" y="340" font-size="17" font-weight="600" fill="#232A2B">internal/term 纯标准库 VT 屏幕模型</text>
+  <text x="586" y="364" font-size="14" fill="#232A2B">网格 / 光标 / SGR / 宽字符 / 有界回滚（默认 10000 行）/ 脏行快照</text>
+  <text x="586" y="384" font-size="14" fill="#535957">键编码为纯函数；不 import Kite 或任何 GUI 框架</text>
+
+  <rect id="ds-life" data-node="true" x="572" y="420" width="468" height="84" rx="6" fill="#EDF1F3" stroke="#8FA6BF" stroke-width="1.2"/>
+  <text x="586" y="448" font-size="17" font-weight="600" fill="#232A2B">生命周期</text>
+  <text x="586" y="472" font-size="14" fill="#232A2B">收起 rail 只退订绘制、继续读 PTY；重开用当前屏幕快照恢复</text>
+  <text x="586" y="492" font-size="14" fill="#535957">exit 或进程退出：立即收起 rail 并回收 PTY，再次打开新建 login shell</text>
+
+  <!-- 边界说明 -->
+  <rect x="24" y="584" width="1032" height="182" rx="10" fill="#F2F3EF" stroke="#D8D9D1" data-node="false"/>
+  <text x="40" y="612" font-size="14.5" fill="#232A2B">隔离：Agent 没有任何工具能写用户 PTY、读其私有屏幕或继承其 Shell 变量；两者只共享工作区文件，写前各自复核磁盘。</text>
+  <text x="40" y="636" font-size="14.5" fill="#232A2B">启动门：starting 未 Sync 不启动；running 未 Sync 不放行；重开见 starting / running 而无可证终态即 JobUnknown / NeedsReview。</text>
+  <text x="40" y="660" font-size="14.5" fill="#232A2B">未决归属：阻断冲突副作用、归档、删除与重绑；只读仅展示；Jobs.ResolveUnknown 记录人工核实，不发信号、不改原工具结果。</text>
+  <text x="40" y="684" font-size="14.5" fill="#232A2B">回收：只按已核实 ProcessIdentity（PID / PGID + 进程出生 + 系统启动 + launchID）终止受管进程组，不凭裸 PID 发信号。</text>
+  <text x="40" y="708" font-size="14.5" fill="#232A2B">作业结果：有限作业写 note(job_result)，可进模型并可唤醒 waiting；service 只在 OriginLeaf 挂 advance=false 旁路，不唤醒、不注入。</text>
+  <text x="40" y="736" font-size="14.5" fill="#535957">图例：实线＝进程 / 记录流向。图只表达进程与数据归属，不新增裁决；与架构正文冲突时以 architecture.md 为准。</text>
+
+  <path d="M 270 180 L 270 200" fill="none" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-ds-arrow)" data-from="ds-bash" data-to="ds-shell"/>
+  <path d="M 270 288 L 270 308" fill="none" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-ds-arrow)" data-from="ds-shell" data-to="ds-helper"/>
+  <path d="M 270 396 L 270 416" fill="none" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-ds-arrow)" data-from="ds-helper" data-to="ds-jobs"/>
+</svg>

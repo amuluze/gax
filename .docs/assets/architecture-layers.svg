@@ -1,0 +1,130 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 980" width="1080" height="980" role="img" aria-labelledby="gax-ly-title gax-ly-desc" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+  <title id="gax-ly-title">gax 分层与包依赖（go list 实测）</title>
+  <desc id="gax-ly-desc">宿主经 sdk 装配根进入 internal/coding；internal/store、internal/providers、internal/catalog 只被 sdk 引用；Kite 只出现在 internal/ui 与 desktop 标签文件；internal/shell、internal/term、internal/gate 零第三方依赖。</desc>
+  <defs>
+    <marker id="gax-ly-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#315570"/>
+    </marker>
+    <marker id="gax-ly-dash" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#535957"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1080" height="980" fill="#FAF9F6" data-node="false"/>
+
+  <text x="24" y="38" font-size="26" font-weight="700" fill="#232A2B">gax 分层与包依赖（go list 实测）</text>
+  <text x="24" y="66" font-size="15" fill="#535957">依据架构设计 v5.1 · Go 内核 v3.0 · 实现批次 v3.0 ｜ 2027-01-01 静态核验</text>
+
+  <!-- 宿主层 -->
+  <rect x="24" y="84" width="1032" height="110" rx="10" fill="#F2F3EF" stroke="#D8D9D1" data-node="false"/>
+  <text x="40" y="111" font-size="19" font-weight="700" fill="#232A2B">宿主层</text>
+
+  <rect id="ly-cli" data-node="true" x="40" y="124" width="316" height="56" rx="6" fill="#FFFEFA" stroke="#B9C4CF" stroke-width="1.2"/>
+  <text x="54" y="150" font-size="18" font-weight="600" fill="#232A2B">Headless CLI（cmd/gax 默认构建）</text>
+  <text x="54" y="170" font-size="14.5" fill="#535957">print · chat · sessions · models</text>
+
+  <rect id="ly-desk" data-node="true" x="382" y="124" width="316" height="56" rx="6" fill="#FFFEFA" stroke="#B9C4CF" stroke-width="1.2"/>
+  <text x="396" y="150" font-size="18" font-weight="600" fill="#232A2B">Kite 桌面（-tags desktop）</text>
+  <text x="396" y="170" font-size="14.5" fill="#535957">internal/ui 自绘 · init 锁主线程</text>
+
+  <rect id="ly-term" data-node="true" x="724" y="124" width="316" height="56" rx="6" fill="#FFFEFA" stroke="#B9C4CF" stroke-width="1.2"/>
+  <text x="738" y="150" font-size="18" font-weight="600" fill="#232A2B">用户终端（仅桌面）</text>
+  <text x="738" y="170" font-size="14.5" fill="#535957">termhost + creack/pty · term 纯标准库 VT</text>
+
+  <!-- 公开 sdk 层 -->
+  <rect x="24" y="214" width="1032" height="196" rx="10" fill="#F2F3EF" stroke="#D8D9D1" data-node="false"/>
+  <text x="40" y="241" font-size="19" font-weight="700" fill="#232A2B">公开 sdk 层</text>
+
+  <rect id="ly-sdk" data-node="true" x="40" y="254" width="1000" height="62" rx="6" fill="#EDF1F3" stroke="#5B7FA6" stroke-width="1.5"/>
+  <text x="54" y="280" font-size="18" font-weight="700" fill="#232A2B">sdk 装配根：New / Runtime / Options（唯一装配根）</text>
+  <text x="54" y="302" font-size="14.5" fill="#535957">构造内部实现并注入端口 · 扩展注册快照只读 · OfflineDemo 仅内存三端口 + 内置 demo</text>
+
+  <rect id="ly-session" data-node="true" x="40" y="332" width="176" height="56" rx="6" fill="#EDF1F3" stroke="#8FA6BF" stroke-width="1.2"/>
+  <text x="54" y="356" font-size="16" font-weight="600" fill="#232A2B">sdk/session</text>
+  <text x="54" y="376" font-size="14" fill="#535957">Session 窄接口</text>
+
+  <rect id="ly-model" data-node="true" x="236" y="332" width="176" height="56" rx="6" fill="#EDF1F3" stroke="#8FA6BF" stroke-width="1.2"/>
+  <text x="250" y="356" font-size="16" font-weight="600" fill="#232A2B">sdk/model</text>
+  <text x="250" y="376" font-size="14" fill="#535957">Provider · Catalog</text>
+
+  <rect id="ly-ext" data-node="true" x="432" y="332" width="176" height="56" rx="6" fill="#F1EEF8" stroke="#CFC4E6" stroke-width="1.2"/>
+  <text x="446" y="356" font-size="16" font-weight="600" fill="#232A2B">sdk/tool · extension</text>
+  <text x="446" y="376" font-size="14" fill="#535957">工具 · 命令 · Hooks</text>
+
+  <rect id="ly-journal" data-node="true" x="628" y="332" width="176" height="56" rx="6" fill="#EDF1F3" stroke="#8FA6BF" stroke-width="1.2"/>
+  <text x="642" y="356" font-size="16" font-weight="600" fill="#232A2B">sdk/journal</text>
+  <text x="642" y="376" font-size="14" fill="#535957">三存储端口</text>
+
+  <rect id="ly-auth" data-node="true" x="824" y="332" width="176" height="56" rx="6" fill="#EDF1F3" stroke="#8FA6BF" stroke-width="1.2"/>
+  <text x="838" y="356" font-size="16" font-weight="600" fill="#232A2B">sdk/auth</text>
+  <text x="838" y="376" font-size="14" fill="#535957">加密 SQLite 凭据库</text>
+
+  <!-- 内核层 -->
+  <rect x="24" y="430" width="1032" height="350" rx="10" fill="#F2F3EF" stroke="#D8D9D1" data-node="false"/>
+  <text x="40" y="457" font-size="19" font-weight="700" fill="#232A2B">internal 内核（零 Kite 依赖）</text>
+
+  <rect id="ly-coding" data-node="true" x="40" y="470" width="940" height="64" rx="6" fill="#FFFEFA" stroke="#5B7FA6" stroke-width="1.5"/>
+  <text x="54" y="496" font-size="18" font-weight="700" fill="#232A2B">internal/coding：协调者 C + 主 Loop L + 写者 W + 工具批次调度与审批</text>
+  <text x="54" y="518" font-size="14.5" fill="#535957">35 个非测试文件 · run.go 1197 行 · session.go 686 · admission.go 598 · tool_exec.go 481</text>
+
+  <rect x="40" y="552" width="940" height="116" rx="8" fill="#FAF9F6" stroke="#D8D9D1" data-node="false"/>
+  <text x="54" y="574" font-size="15" font-weight="600" fill="#232A2B">coding 直接导入的 9 个内核包</text>
+
+  <rect id="ly-agent" data-node="true" x="60" y="584" width="225" height="34" rx="5" fill="#FFFEFA" stroke="#B9C4CF" stroke-width="1.1"/>
+  <text x="72" y="606" font-size="14" fill="#232A2B">internal/agent · 单次调用薄适配</text>
+
+  <rect id="ly-ai" data-node="true" x="305" y="584" width="225" height="34" rx="5" fill="#FFFEFA" stroke="#B9C4CF" stroke-width="1.1"/>
+  <text x="317" y="606" font-size="14" fill="#232A2B">internal/ai · 退避与预算账本</text>
+
+  <rect id="ly-history" data-node="true" x="550" y="584" width="225" height="34" rx="5" fill="#FFFEFA" stroke="#B9C4CF" stroke-width="1.1"/>
+  <text x="562" y="606" font-size="14" fill="#232A2B">internal/history · 树索引与投影</text>
+
+  <rect id="ly-compact" data-node="true" x="795" y="584" width="225" height="34" rx="5" fill="#FFFEFA" stroke="#B9C4CF" stroke-width="1.1"/>
+  <text x="807" y="606" font-size="14" fill="#232A2B">internal/compact · 累积切点</text>
+
+  <rect id="ly-tools" data-node="true" x="60" y="626" width="176" height="34" rx="5" fill="#FFFEFA" stroke="#B9C4CF" stroke-width="1.1"/>
+  <text x="72" y="648" font-size="14" fill="#232A2B">internal/tools · 6 内置</text>
+
+  <rect id="ly-shell" data-node="true" x="256" y="626" width="176" height="34" rx="5" fill="#FFFEFA" stroke="#B9C4CF" stroke-width="1.1"/>
+  <text x="268" y="648" font-size="14" fill="#232A2B">internal/shell · 持久 bash</text>
+
+  <rect id="ly-jobs" data-node="true" x="452" y="626" width="176" height="34" rx="5" fill="#FFFEFA" stroke="#B9C4CF" stroke-width="1.1"/>
+  <text x="464" y="648" font-size="14" fill="#232A2B">internal/jobs · 作业表</text>
+
+  <rect id="ly-gate" data-node="true" x="648" y="626" width="176" height="34" rx="5" fill="#FFFEFA" stroke="#B9C4CF" stroke-width="1.1"/>
+  <text x="660" y="648" font-size="14" fill="#232A2B">internal/gate · 资源门</text>
+
+  <rect id="ly-skills" data-node="true" x="844" y="626" width="176" height="34" rx="5" fill="#FFFEFA" stroke="#B9C4CF" stroke-width="1.1"/>
+  <text x="856" y="648" font-size="14" fill="#232A2B">internal/skills · 索引</text>
+
+  <rect x="40" y="690" width="940" height="76" rx="8" fill="#FAF9F6" stroke="#D8D9D1" data-node="false"/>
+  <text x="54" y="712" font-size="15" font-weight="600" fill="#232A2B">仅 sdk 构造注入，内核不直接依赖</text>
+
+  <rect id="ly-store" data-node="true" x="60" y="722" width="300" height="36" rx="5" fill="#EDF1F3" stroke="#8FA6BF" stroke-width="1.1"/>
+  <text x="72" y="745" font-size="14" fill="#232A2B">internal/store · journal 三端口实现</text>
+
+  <rect id="ly-providers" data-node="true" x="390" y="722" width="300" height="36" rx="5" fill="#EDF1F3" stroke="#8FA6BF" stroke-width="1.1"/>
+  <text x="402" y="745" font-size="14" fill="#232A2B">internal/providers · 5 协议适配器</text>
+
+  <rect id="ly-catalog" data-node="true" x="720" y="722" width="300" height="36" rx="5" fill="#EDF1F3" stroke="#8FA6BF" stroke-width="1.1"/>
+  <text x="732" y="745" font-size="14" fill="#232A2B">internal/catalog · model.Catalog 实现</text>
+
+  <!-- 边界与核验 -->
+  <rect x="24" y="800" width="1032" height="150" rx="10" fill="#F2F3EF" stroke="#D8D9D1" data-node="false"/>
+  <text x="40" y="828" font-size="14.5" fill="#232A2B">依赖方向：host → sdk → internal/coding；internal/store · internal/providers · internal/catalog 只被 sdk 引用。</text>
+  <text x="40" y="852" font-size="14.5" fill="#232A2B">Kite 只出现在 internal/ui（kite/ui · kite/ui/markdown）与 cmd/gax 的 desktop 标签文件；默认构建 go list -deps ./cmd/gax 不含 Kite。</text>
+  <text x="40" y="876" font-size="14.5" fill="#232A2B">internal/shell · internal/term · internal/gate 零第三方依赖；internal/term 不 import 任何 GUI 框架。</text>
+  <text x="40" y="900" font-size="14.5" fill="#232A2B">sdk 另导入 internal/tools（仅 ReservedToolNames 装配期冲突校验）与 internal/history（作业核实）；sdk/message 为共享值类型，图中省略。</text>
+  <text x="40" y="924" font-size="14.5" fill="#535957">图例：实线＝导入 / 构造；虚线＝装配注入；芯片副标题＝所实现的公开端口。核验：2027-01-01 go list 与源码静态阅读。</text>
+
+  <!-- 边 -->
+  <path d="M 198 180 L 198 250" fill="none" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-ly-arrow)" data-from="ly-cli" data-to="ly-sdk"/>
+  <path d="M 540 180 L 540 250" fill="none" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-ly-arrow)" data-from="ly-desk" data-to="ly-sdk"/>
+  <path d="M 698 152 L 720 152" fill="none" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-ly-arrow)" data-from="ly-desk" data-to="ly-term"/>
+  <path d="M 618 316 L 618 466" fill="none" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-ly-arrow)" data-from="ly-sdk" data-to="ly-coding"/>
+  <path d="M 1010 316 L 1010 740 L 984 740" fill="none" stroke="#535957" stroke-width="1.5" stroke-dasharray="5 4" marker-end="url(#gax-ly-dash)" data-from="ly-sdk" data-to="ly-store"/>
+  <path d="M 500 534 L 500 548" fill="none" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-ly-arrow)" data-from="ly-coding" data-to="ly-agent"/>
+  <path d="M 452 643 L 436 643" fill="none" stroke="#315570" stroke-width="1.4" marker-end="url(#gax-ly-arrow)" data-from="ly-jobs" data-to="ly-shell"/>
+
+  <text x="628" y="328" font-size="13" fill="#315570">Open / 构造</text>
+  <text x="1016" y="470" font-size="13" fill="#535957">注入</text>
+</svg>

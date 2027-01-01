@@ -1,0 +1,94 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 940" width="1080" height="940" role="img" aria-labelledby="gax-sk-title gax-sk-desc" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+  <title id="gax-sk-title">gax 会话内核：所有权、goroutine 与通道</title>
+  <desc id="gax-sk-desc">协调者 C 独占会话状态并串行裁决，写者 W 独占磁盘租约与偏移并单飞落盘，主 Loop L 与工具槽 worker 只计算、每个状态变更都经 C 的优先控制槽回调；delta 合并器与 Hook 派发器在 worker 侧运行。</desc>
+  <defs>
+    <marker id="gax-sk-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#315570"/>
+    </marker>
+    <marker id="gax-sk-async" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#6A559E"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1080" height="940" fill="#FAF9F6" data-node="false"/>
+
+  <text x="24" y="38" font-size="26" font-weight="700" fill="#232A2B">gax 会话内核：所有权、goroutine 与通道</text>
+  <text x="24" y="66" font-size="15" fill="#535957">依据架构设计 v5.1 · Go 内核 v3.0 · 实现批次 v3.0 ｜ 2027-01-01 源码核验（internal/coding）</text>
+
+  <rect id="sk-host" data-node="true" x="40" y="100" width="520" height="90" rx="6" fill="#FFFEFA" stroke="#B9C4CF" stroke-width="1.2"/>
+  <text x="54" y="128" font-size="18" font-weight="600" fill="#232A2B">宿主 goroutine（CLI / internal/ui worker）</text>
+  <text x="54" y="152" font-size="14.5" fill="#535957">Submit · Abort · Respond · Snapshot / HistoryPage · Config · Flush</text>
+  <text x="54" y="174" font-size="14.5" fill="#535957">call[T]：一条 priority 命令 + 容量 1 回包（session.go）</text>
+
+  <rect x="24" y="214" width="1032" height="560" rx="10" fill="#F2F3EF" stroke="#D8D9D1" data-node="false"/>
+  <text x="600" y="241" font-size="19" font-weight="700" fill="#232A2B">一个 Session 进程内（internal/coding）</text>
+
+  <rect id="sk-c" data-node="true" x="40" y="258" width="520" height="250" rx="6" fill="#FFFEFA" stroke="#5B7FA6" stroke-width="1.5"/>
+  <text x="54" y="286" font-size="18" font-weight="700" fill="#232A2B">协调者 C · 单 goroutine（coordinator.serve）</text>
+  <text x="54" y="312" font-size="15" fill="#232A2B">独占：meta · stamp · eventLog · history 索引</text>
+  <text x="54" y="336" font-size="15" fill="#232A2B">state · admission · active run · pending 队列</text>
+  <text x="54" y="360" font-size="15" fill="#232A2B">writeQueue · questions · flushWaiters · settled</text>
+  <text x="54" y="384" font-size="15" fill="#232A2B">每轮先排空 ≤16 条 priority 控制命令，再按条件收 ordinary</text>
+  <text x="54" y="408" font-size="15" fill="#232A2B">提交与停止在同一仲裁点串行裁决</text>
+  <text x="54" y="432" font-size="15" font-weight="600" fill="#92580A">永不 fsync · 不调模型 · 不跑 Hook · 不执行工具</text>
+  <text x="54" y="456" font-size="15" fill="#535957">写入只登记字段级意图，派发后立即回信箱循环</text>
+  <text x="54" y="480" font-size="15" fill="#535957">事件环：live 256 / 1 MiB · history 1024 / 4 MiB</text>
+
+  <rect id="sk-w" data-node="true" x="600" y="258" width="440" height="140" rx="6" fill="#EDF1F3" stroke="#8FA6BF" stroke-width="1.2"/>
+  <text x="614" y="286" font-size="18" font-weight="600" fill="#232A2B">写者 W · 单 goroutine（storage.run）</text>
+  <text x="614" y="312" font-size="15" fill="#232A2B">独占 lease · offset · Append / Sync / SaveMeta</text>
+  <text x="614" y="336" font-size="15" fill="#232A2B">writes 通道容量 1 ＝ 单飞；队首基于最近确认 Meta 重算</text>
+  <text x="614" y="360" font-size="15" fill="#232A2B">critical 写失败 → saveErr，阻断后续副作用</text>
+  <text x="614" y="384" font-size="15" fill="#535957">写队列背压 8 MiB：暂停新副作用派发，不堵控制面</text>
+
+  <rect id="sk-l" data-node="true" x="600" y="418" width="440" height="120" rx="6" fill="#FFFEFA" stroke="#5B7FA6" stroke-width="1.2"/>
+  <text x="614" y="446" font-size="18" font-weight="600" fill="#232A2B">主 Loop L · 每（Run, loopGen）一个 goroutine</text>
+  <text x="614" y="472" font-size="15" fill="#232A2B">不写状态：每次变更 s.priority ← func(c *coordinator)</text>
+  <text x="614" y="496" font-size="15" fill="#232A2B">请求 handleNextTurn / handleCommitClaim / modelDone</text>
+  <text x="614" y="520" font-size="15" fill="#535957">ctx 取消 → cancelRequest 留墓碑；waiting 时 L 退出</text>
+
+  <rect id="sk-p" data-node="true" x="600" y="558" width="210" height="90" rx="6" fill="#FFFEFA" stroke="#B9C4CF" stroke-width="1.2"/>
+  <text x="614" y="584" font-size="16" font-weight="600" fill="#232A2B">Provider · ai.Caller</text>
+  <text x="614" y="606" font-size="14" fill="#535957">3 次 / 120 s 退避预算</text>
+  <text x="614" y="626" font-size="14" fill="#535957">CheckRoute · BudgetOK 经 C</text>
+
+  <rect id="sk-d" data-node="true" x="830" y="558" width="210" height="90" rx="6" fill="#FFFEFA" stroke="#B9C4CF" stroke-width="1.2"/>
+  <text x="844" y="584" font-size="16" font-weight="600" fill="#232A2B">delta 合并器</text>
+  <text x="844" y="606" font-size="14" fill="#535957">16 ms / 512 B 封批</text>
+  <text x="844" y="626" font-size="14" fill="#535957">封批后交 C 发布</text>
+
+  <rect id="sk-t" data-node="true" x="40" y="558" width="520" height="120" rx="6" fill="#FFFEFA" stroke="#5B7FA6" stroke-width="1.2"/>
+  <text x="54" y="586" font-size="18" font-weight="600" fill="#232A2B">工具槽 worker · 每 call 一个 goroutine</text>
+  <text x="54" y="612" font-size="15" fill="#232A2B">waitDispatch → reserveCompletion → askToolGate / 审批</text>
+  <text x="54" y="636" font-size="15" fill="#232A2B">recheck → gate.Acquire → 信号量 → 最终复核 → Execute</text>
+  <text x="54" y="660" font-size="15" fill="#535957">AfterTool Hook → boundToolOutput → recordToolResultSync</text>
+
+  <rect id="sk-g" data-node="true" x="40" y="704" width="520" height="50" rx="6" fill="#EDF1F3" stroke="#8FA6BF" stroke-width="1.2"/>
+  <text x="54" y="734" font-size="15" fill="#232A2B">internal/gate 资源门 · internal/shell 持久 bash · internal/jobs 作业表</text>
+
+  <rect id="sk-hk" data-node="true" x="600" y="704" width="440" height="50" rx="6" fill="#F1EEF8" stroke="#CFC4E6" stroke-width="1.2"/>
+  <text x="614" y="734" font-size="15" fill="#232A2B">C.publish → tapOnEvent 异步派发（hookQueue 64 · 8 隔离名额）</text>
+
+  <rect x="24" y="794" width="1032" height="122" rx="10" fill="#F2F3EF" stroke="#D8D9D1" data-node="false"/>
+  <text x="40" y="822" font-size="14.5" fill="#232A2B">通道容量：priority 无缓冲（控制）· ordinary 64（接纳）· slots 64 · writes 1 · reply 1 · hookQueue 64。</text>
+  <text x="40" y="846" font-size="14.5" fill="#232A2B">配额：活动 Run 16 · 模型请求 32 · 工具并发 会话 4 / Runtime 32 · Hook 隔离 8 · 作业 会话 4 / Runtime 32 / 有限 30 min。</text>
+  <text x="40" y="870" font-size="14.5" fill="#232A2B">输入：256 KiB / 条 · 待处理 4 MiB · Steer 32 / Run · 热 ticket 1024 · 冷回执 65536 · 正文 LRU 32 MiB。</text>
+  <text x="40" y="894" font-size="14.5" fill="#535957">图例：实线＝命令 / 调用；紫线＝worker 侧封批后交 C。图只表达所有权与边界，不新增裁决。</text>
+
+  <!-- 边 -->
+  <path d="M 250 190 L 250 254" fill="none" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-sk-arrow)" data-from="sk-host" data-to="sk-c"/>
+  <path d="M 560 300 L 596 300" fill="none" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-sk-arrow)" data-from="sk-c" data-to="sk-w"/>
+  <path d="M 600 370 L 564 370" fill="none" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-sk-arrow)" data-from="sk-w" data-to="sk-c"/>
+  <path d="M 560 470 L 596 470" fill="none" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-sk-arrow)" data-from="sk-c" data-to="sk-l"/>
+  <path d="M 600 500 L 564 500" fill="none" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-sk-arrow)" data-from="sk-l" data-to="sk-c"/>
+  <path d="M 705 538 L 705 554" fill="none" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-sk-arrow)" data-from="sk-l" data-to="sk-p"/>
+  <path d="M 810 603 L 826 603" fill="none" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-sk-arrow)" data-from="sk-p" data-to="sk-d"/>
+  <path d="M 935 558 L 935 552 L 435 552 L 435 512" fill="none" stroke="#6A559E" stroke-width="1.6" marker-end="url(#gax-sk-async)" data-from="sk-d" data-to="sk-c"/>
+  <path d="M 300 508 L 300 554" fill="none" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-sk-arrow)" data-from="sk-c" data-to="sk-t"/>
+  <path d="M 460 558 L 460 512" fill="none" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-sk-arrow)" data-from="sk-t" data-to="sk-c"/>
+  <path d="M 300 678 L 300 700" fill="none" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-sk-arrow)" data-from="sk-t" data-to="sk-g"/>
+
+  <text x="260" y="208" font-size="13" fill="#315570">ordinary 64（接纳）· priority 无缓冲（控制）</text>
+  <text x="310" y="540" font-size="13" fill="#315570">go executeToolBatch</text>
+  <text x="470" y="540" font-size="13" fill="#315570">priority：门禁 / 审批</text>
+  <text x="1040" y="550" font-size="13" fill="#6A559E" text-anchor="end">封批后交 C 发布</text>
+</svg>

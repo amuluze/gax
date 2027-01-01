@@ -1,0 +1,76 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 600" width="1080" height="600" role="img" aria-labelledby="gax-dd2-title gax-dd2-desc" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif">
+  <title id="gax-dd2-title">gax 桌面宿主投递：有序转换与局部绘制</title>
+  <desc id="gax-dd2-desc">订阅 worker 消费 Observer 游标：连续则按序 Post 转换，缺口则重抓快照；可合并的完整值走 PostLatest 并限定每 slot 一个在途闭包；超大事件改发引用并冷读；终端网格脏行按独立版本合并；只有窗口 UI 线程写 Signal。</desc>
+  <defs>
+    <marker id="gax-dd2-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#315570"/>
+    </marker>
+    <marker id="gax-dd2-async" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M 0 0 L 10 5 L 0 10 z" fill="#6A559E"/>
+    </marker>
+  </defs>
+  <rect x="0" y="0" width="1080" height="600" fill="#FAF9F6" data-node="false"/>
+
+  <text x="24" y="38" font-size="26" font-weight="700" fill="#232A2B">gax 桌面宿主投递：有序转换与局部绘制</text>
+  <text x="24" y="66" font-size="15" fill="#535957">依据架构设计 v5.1 · Go 内核 v3.0 · 实现批次 v3.0 ｜ 2027-01-01 源码核验（internal/ui/delivery.go · session_model.go · terminal_view.go）</text>
+
+  <rect id="dd2-obs" data-node="true" x="40" y="120" width="250" height="64" rx="6" fill="#FFFEFA" stroke="#5B7FA6" stroke-width="1.2"/>
+  <text x="54" y="148" font-size="16" font-weight="600" fill="#232A2B">Observer.Subscribe(cursor)</text>
+  <text x="54" y="170" font-size="14" fill="#535957">Snapshot 与游标原子对应</text>
+
+  <rect id="dd2-worker" data-node="true" x="330" y="120" width="250" height="64" rx="6" fill="#FFFEFA" stroke="#5B7FA6" stroke-width="1.2"/>
+  <text x="344" y="148" font-size="16" font-weight="600" fill="#232A2B">SessionController 订阅 worker</text>
+  <text x="344" y="170" font-size="14" fill="#535957">阻塞调用不占 UI 线程</text>
+
+  <rect id="dd2-dec" data-node="true" x="620" y="120" width="180" height="64" rx="6" fill="#EDF1F3" stroke="#8FA6BF" stroke-width="1.2"/>
+  <text x="634" y="148" font-size="16" font-weight="600" fill="#232A2B">游标连续？</text>
+  <text x="634" y="170" font-size="14" fill="#535957">缺口明确报 Gap</text>
+
+  <rect id="dd2-post" data-node="true" x="860" y="90" width="180" height="56" rx="6" fill="#FFFEFA" stroke="#5B7FA6" stroke-width="1.2"/>
+  <text x="874" y="114" font-size="16" font-weight="600" fill="#232A2B">UIDelivery.Post</text>
+  <text x="874" y="134" font-size="14" fill="#535957">有序转换</text>
+
+  <rect id="dd2-resync" data-node="true" x="860" y="170" width="180" height="56" rx="6" fill="#FFFEFA" stroke="#5B7FA6" stroke-width="1.2"/>
+  <text x="874" y="194" font-size="16" font-weight="600" fill="#232A2B">resyncWorker</text>
+  <text x="874" y="214" font-size="14" fill="#535957">重抓 Snapshot + 首页</text>
+
+  <rect id="dd2-latest" data-node="true" x="330" y="250" width="230" height="64" rx="6" fill="#F1EEF8" stroke="#CFC4E6" stroke-width="1.2"/>
+  <text x="344" y="278" font-size="16" font-weight="600" fill="#232A2B">PostLatest(slot, barrier)</text>
+  <text x="344" y="300" font-size="14" fill="#535957">每 slot 至多 1 个在途闭包</text>
+
+  <rect id="dd2-ref" data-node="true" x="40" y="250" width="230" height="64" rx="6" fill="#FFFEFA" stroke="#5B7FA6" stroke-width="1.2"/>
+  <text x="54" y="278" font-size="16" font-weight="600" fill="#232A2B">ReferenceEvent</text>
+  <text x="54" y="300" font-size="14" fill="#535957">事件超过 256 KiB 改发引用</text>
+
+  <rect id="dd2-ui" data-node="true" x="620" y="330" width="420" height="70" rx="6" fill="#EDF1F3" stroke="#5B7FA6" stroke-width="1.5"/>
+  <text x="634" y="360" font-size="17" font-weight="700" fill="#232A2B">窗口 UI 线程（Signal.Set / Update 独占）</text>
+  <text x="634" y="384" font-size="13.5" fill="#535957">一律经目标窗口 Engine().Post 投递；Release 后迟到闭包变 no-op</text>
+
+  <rect id="dd2-refw" data-node="true" x="40" y="400" width="230" height="64" rx="6" fill="#FFFEFA" stroke="#5B7FA6" stroke-width="1.2"/>
+  <text x="54" y="428" font-size="16" font-weight="600" fill="#232A2B">referenceWorker</text>
+  <text x="54" y="450" font-size="14" fill="#535957">按原视图冷读 HistoryEntry</text>
+
+  <rect id="dd2-pty" data-node="true" x="330" y="400" width="230" height="64" rx="6" fill="#FFFEFA" stroke="#5B7FA6" stroke-width="1.2"/>
+  <text x="344" y="428" font-size="16" font-weight="600" fill="#232A2B">termhost Snapshot</text>
+  <text x="344" y="450" font-size="14" fill="#535957">终端网格脏行按独立版本</text>
+
+  <rect x="24" y="516" width="1032" height="64" rx="10" fill="#F2F3EF" stroke="#D8D9D1" data-node="false"/>
+  <text x="40" y="542" font-size="14.5" fill="#232A2B">屏障：局部刷新不推进会话恢复基线，块版本与网格版本也不推进转换游标；不得跨转换或快照屏障合并。</text>
+  <text x="40" y="566" font-size="14.5" fill="#535957">EventConfig / EventInbox / EventView 是带游标的类型化失效通知：宿主重读不早于该游标的快照，不从回执或侧栏缓存反推第二套状态。</text>
+
+  <path d="M 290 152 L 326 152" fill="none" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-dd2-arrow)" data-from="dd2-obs" data-to="dd2-worker"/>
+  <path d="M 580 152 L 616 152" fill="none" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-dd2-arrow)" data-from="dd2-worker" data-to="dd2-dec"/>
+  <path d="M 800 140 L 856 118" fill="none" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-dd2-arrow)" data-from="dd2-dec" data-to="dd2-post"/>
+  <path d="M 800 164 L 856 198" fill="none" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-dd2-arrow)" data-from="dd2-dec" data-to="dd2-resync"/>
+  <path d="M 445 184 L 445 246" fill="none" stroke="#6A559E" stroke-width="1.6" marker-end="url(#gax-dd2-async)" data-from="dd2-worker" data-to="dd2-latest"/>
+  <path d="M 1040 118 L 1060 118 L 1060 365 L 1044 365" fill="none" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-dd2-arrow)" data-from="dd2-post" data-to="dd2-ui"/>
+  <path d="M 950 226 L 950 326" fill="none" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-dd2-arrow)" data-from="dd2-resync" data-to="dd2-ui"/>
+  <path d="M 560 282 L 590 282 L 590 365 L 616 365" fill="none" stroke="#6A559E" stroke-width="1.6" marker-end="url(#gax-dd2-async)" data-from="dd2-latest" data-to="dd2-ui"/>
+  <path d="M 155 314 L 155 396" fill="none" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-dd2-arrow)" data-from="dd2-ref" data-to="dd2-refw"/>
+  <path d="M 445 400 L 445 318" fill="none" stroke="#6A559E" stroke-width="1.6" marker-end="url(#gax-dd2-async)" data-from="dd2-pty" data-to="dd2-latest"/>
+  <path d="M 155 464 L 155 490 L 590 490 L 590 390 L 616 390" fill="none" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-dd2-arrow)" data-from="dd2-refw" data-to="dd2-ui"/>
+
+  <text x="806" y="128" font-size="13" fill="#315570">是</text>
+  <text x="806" y="192" font-size="13" fill="#315570">Gap</text>
+  <text x="455" y="222" font-size="13" fill="#6A559E">流块 / 网格版本</text>
+</svg>
