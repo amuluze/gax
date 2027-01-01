@@ -171,9 +171,6 @@ func SafeContinue(snap session.Snapshot, unknownCount int) (bool, string) {
 	if snap.SaveErr != "" {
 		return false, "save_failed" // only 重试保存
 	}
-	if !snap.TargetConfirmed {
-		return false, "target_unconfirmed"
-	}
 	if unknownCount > 0 {
 		return false, "tool_unknown" // must record verification first
 	}

@@ -225,13 +225,18 @@ func New(ctx context.Context, o Options) (Runtime, error) {
 		metaPort = &catalogLockedMeta{MetaStore: metaPort, lock: cat.WithLock}
 	}
 	models := append([]session.ModelSelection{demoModel}, extraModels...)
+	globalConfig := ""
+	if !o.OfflineDemo {
+		globalConfig = filepath.Join(dataDir, "config.yml")
+	}
 	r.cfg = coding.Config{
 		Now: now, NewTimer: newTimer, NewID: newID,
 		Store: storePort, Meta: metaPort, Blobs: blobPort,
 		Tools: o.Tools, Runs: make(chan struct{}, 16), Loop: loop,
 		Models: models, DefaultModel: demoModel,
 		ApprovalFloor: session.ApprovalYolo, MaxNoProgress: cmp.Or(o.MaxNoProgress, 3), Offline: o.OfflineDemo,
-		Providers: providerMap, Gate: gate.New(),
+		GlobalConfig: globalConfig,
+		Providers:    providerMap, Gate: gate.New(),
 		MaxToolConcurrencyPerSession: o.MaxToolConcurrencyPerSession,
 		ToolRuntimeSlots:             make(chan struct{}, max(1, cmp.Or(o.MaxToolConcurrencyRuntime, 32))),
 		OnOpen:                       r.register, OnClose: r.unregister,
@@ -335,6 +340,7 @@ func (r *runtime) Open(ctx context.Context, o OpenOptions) (session.Session, err
 	s, err := coding.Open(ctx, openCfg, coding.OpenOptions{
 		CWD: o.CWD, Interactive: o.Interactive, AllowedTools: o.AllowedTools,
 		Model: o.Model, SummaryModel: o.SummaryModel, Resume: o.Resume, ReadOnly: o.ReadOnly,
+		ApprovalMode: o.ApprovalMode,
 	}, nil)
 	if err != nil {
 		return nil, err
@@ -348,6 +354,22 @@ func (r *runtime) Open(ctx context.Context, o OpenOptions) (session.Session, err
 		return nil, session.ErrClosed
 	}
 	return s, nil
+}
+
+func (r *runtime) SetDefaultApprovalMode(ctx context.Context, mode session.ApprovalMode) error {
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	r.mu.Lock()
+	closing, cfg := r.closing, r.cfg
+	r.mu.Unlock()
+	if closing {
+		return session.ErrClosed
+	}
+	if cfg.Offline {
+		return session.ErrUnsupported
+	}
+	return coding.SaveGlobalApprovalMode(cfg.GlobalConfig, mode)
 }
 
 func (r *runtime) OpenSessions() []session.Session {

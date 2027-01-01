@@ -72,13 +72,6 @@ func startDeltaRun(t *testing.T, regs []tool.Registration) *deltaRun {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := r.s.SetWorkspaceEnabled(ctx, snap.WorkspaceID, true); err != nil {
-		t.Fatal(err)
-	}
-	snap, err = r.s.Snapshot(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
 	r.sub, err = r.s.Subscribe(ctx, snap.Stamp.At)
 	if err != nil {
 		t.Fatal(err)

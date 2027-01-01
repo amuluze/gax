@@ -100,9 +100,6 @@ func TestFileCreateCloseResumeAndReadOnlyK24K31S11(t *testing.T) {
 	if _, err := s.Inbox().SaveDraft(t.Context(), message.DraftState{Text: "keep my draft", Files: []message.Blob{blob}}); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.Config().SetWorkspaceEnabled(t.Context(), sMustSnap(t, s).WorkspaceID, true); err != nil {
-		t.Fatal(err)
-	}
 	snapBefore, err := s.Observer().Snapshot(t.Context())
 	if err != nil {
 		t.Fatal(err)
@@ -133,9 +130,7 @@ func TestFileCreateCloseResumeAndReadOnlyK24K31S11(t *testing.T) {
 	if snapAfter.Draft.Text != "keep my draft" || snapAfter.Synced != snapBefore.Synced {
 		t.Fatalf("draft/synced not preserved: %+v", snapAfter)
 	}
-	if snapAfter.WorkspaceEnabled || !snapAfter.WorkspaceSavedEnabled {
-		t.Fatalf("reopen must not re-authorize workspace: %+v", snapAfter)
-	}
+
 	if oldTokenBeforeClose != "" {
 		if _, err := resumed.Observer().HistoryPage(t.Context(), oldTokenBeforeClose, 2); !errors.Is(err, session.ErrStale) {
 			t.Fatalf("pre-close token on new instance err = %v", err)
@@ -169,7 +164,7 @@ func TestFileCreateCloseResumeAndReadOnlyK24K31S11(t *testing.T) {
 		t.Fatal(err)
 	}
 	roSnap, _ := ro.Observer().Snapshot(t.Context())
-	if !roSnap.ReadOnly || roSnap.Synced != 0 || roSnap.WorkspaceEnabled {
+	if !roSnap.ReadOnly || roSnap.Synced != 0 {
 		t.Fatalf("readonly snapshot %+v", roSnap)
 	}
 	if _, err := ro.Inbox().SaveDraft(t.Context(), message.DraftState{Text: "no"}); !errors.Is(err, session.ErrReadOnly) {
@@ -208,7 +203,7 @@ func TestFileCreateCloseResumeAndReadOnlyK24K31S11(t *testing.T) {
 		t.Fatal(err)
 	}
 	snapRebound, _ := rebound.Observer().Snapshot(t.Context())
-	if snapRebound.CWD != newCWD || snapRebound.WorkspaceEnabled || snapRebound.Leaf != snapBefore.Leaf {
+	if snapRebound.CWD != newCWD || snapRebound.Leaf != snapBefore.Leaf {
 		t.Fatalf("rebound snapshot %+v", snapRebound)
 	}
 	_ = rebound.Close(t.Context())
@@ -279,7 +274,7 @@ func TestFileNavigateBranchForkAndTokensK28S7(t *testing.T) {
 		t.Fatal(err)
 	}
 	branchSnap, _ := branchSess.Observer().Snapshot(t.Context())
-	if branchSess.ID() == s.ID() || branchDraft.Text != "second question" || branchSnap.Draft.Text != "second question" || branchSnap.WorkspaceEnabled {
+	if branchSess.ID() == s.ID() || branchDraft.Text != "second question" || branchSnap.Draft.Text != "second question" {
 		t.Fatalf("branch summary %+v draft %+v", branchSnap, branchDraft)
 	}
 	branchItems := openPages(t, branchSess)

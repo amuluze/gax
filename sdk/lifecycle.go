@@ -120,7 +120,7 @@ func (r *runtime) Rebind(ctx context.Context, id message.SessionID, expectedCWD,
 	}
 	newCWD = filepath.Clean(newCWD)
 	if !r.cfg.Offline {
-		if err := coding.ValidateProjectConfig(newCWD); err != nil {
+		if err := coding.ValidateProjectConfig(r.cfg.GlobalConfig, newCWD); err != nil {
 			return err
 		}
 	} else if filepath.Clean(newCWD) == "." || newCWD == "" {
@@ -136,10 +136,7 @@ func (r *runtime) Rebind(ctx context.Context, id message.SessionID, expectedCWD,
 	}
 	m.CWD = newCWD
 	m.WorkspaceID = coding.CanonicalWorkspaceID(newCWD)
-	m.WorkspaceEnabled = false
 	m.ApprovalMode = ""
-	m.ConfirmedTargetID = ""
-	m.ConfirmedSummaryTargetID = ""
 	_, err = r.cfg.Meta.SaveMeta(ctx, m.MetaCASRevision, m)
 	return busyErr(err)
 }

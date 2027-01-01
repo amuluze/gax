@@ -394,9 +394,9 @@ func TestManifestMetaCASAndListMeta(t *testing.T) {
 	var wg sync.WaitGroup
 	var wins int32
 	var mu sync.Mutex
-	for i := range 8 {
+	for range 8 {
 		wg.Go(func() {
-			_, err := b2.SaveManifest(ctx, crev, journal.Manifest{Session: csid, State: journal.Ready, DenyExecution: i%2 == 0})
+			_, err := b2.SaveManifest(ctx, crev, journal.Manifest{Session: csid, State: journal.Ready})
 			mu.Lock()
 			if err == nil {
 				wins++
@@ -417,28 +417,25 @@ func TestManifestMetaCASAndListMeta(t *testing.T) {
 	m1w.Close()
 	now := time.Date(2026, 12, 30, 8, 9, 10, 123, time.UTC)
 	meta := journal.Meta{
-		Session:                  "s-meta",
-		Position:                 journal.Position{Generation: "gm1", Offset: int64(len(hdr("s-meta", "gm1")))},
-		Leaf:                     "leaf-1",
-		WorkspaceID:              "ws-1",
-		WorkspaceEnabled:         true,
-		ConfirmedTargetID:        "prov/model",
-		ConfirmedSummaryTargetID: "prov/sum",
-		Pending:                  []message.PendingRecord{{InputID: "in1", Prompt: "p1", Order: 3, Text: "hi", Files: []message.Blob{{ID: "b1", MediaType: "text/plain", Size: 2}}}},
-		Restores:                 []message.RestoreBatch{{ID: "rb1", Items: []message.StagedInput{{InputID: "in2", OriginPromptID: "p0", Text: "st", Files: []message.Blob{{ID: "b2", MediaType: "image/png", Size: 4}}, Revision: 2}}}},
-		Archived:                 false,
-		Draft:                    message.DraftState{Text: "draft", Files: []message.Blob{{ID: "b3", Size: 5}}, Revision: 7},
-		Staged:                   []message.StagedInput{{InputID: "in3", Text: "stage", Files: []message.Blob{{ID: "b4", Size: 6}}, Revision: 1}},
-		ModelProvider:            "prov",
-		ModelID:                  "prov/m1",
-		ThinkingLevel:            "high",
-		ThinkingBudgetTokens:     2048,
-		ApprovalMode:             "always-ask",
-		CWD:                      "/work/a",
-		Title:                    "Title A",
-		EntryCount:               5,
-		CreatedAt:                now.Add(-time.Hour),
-		UpdatedAt:                now,
+		Session:              "s-meta",
+		Position:             journal.Position{Generation: "gm1", Offset: int64(len(hdr("s-meta", "gm1")))},
+		Leaf:                 "leaf-1",
+		WorkspaceID:          "ws-1",
+		Pending:              []message.PendingRecord{{InputID: "in1", Prompt: "p1", Order: 3, Text: "hi", Files: []message.Blob{{ID: "b1", MediaType: "text/plain", Size: 2}}}},
+		Restores:             []message.RestoreBatch{{ID: "rb1", Items: []message.StagedInput{{InputID: "in2", OriginPromptID: "p0", Text: "st", Files: []message.Blob{{ID: "b2", MediaType: "image/png", Size: 4}}, Revision: 2}}}},
+		Archived:             false,
+		Draft:                message.DraftState{Text: "draft", Files: []message.Blob{{ID: "b3", Size: 5}}, Revision: 7},
+		Staged:               []message.StagedInput{{InputID: "in3", Text: "stage", Files: []message.Blob{{ID: "b4", Size: 6}}, Revision: 1}},
+		ModelProvider:        "prov",
+		ModelID:              "prov/m1",
+		ThinkingLevel:        "high",
+		ThinkingBudgetTokens: 2048,
+		ApprovalMode:         "always-ask",
+		CWD:                  "/work/a",
+		Title:                "Title A",
+		EntryCount:           5,
+		CreatedAt:            now.Add(-time.Hour),
+		UpdatedAt:            now,
 	}
 	rev, err := b.SaveMeta(ctx, 0, meta)
 	if err != nil || rev != 1 {

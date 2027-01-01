@@ -76,6 +76,11 @@ func openResumed(ctx context.Context, cfg Config, params OpenOptions, onClose fu
 	if err != nil {
 		return nil, err
 	}
+	if params.ApprovalMode != "" {
+		if err := validateMode(params.ApprovalMode); err != nil {
+			return nil, err
+		}
+	}
 	id := params.Resume
 	manifest, err := cfg.Meta.LoadManifest(ctx, id)
 	if err != nil {
@@ -341,12 +346,18 @@ func openResumed(ctx context.Context, cfg Config, params OpenOptions, onClose fu
 	}
 	var policy configPolicy
 	if !cfg.Offline {
-		policy, err = loadConfig(nextMeta.CWD)
+		policy, err = loadConfig(cfg.GlobalConfig, nextMeta.CWD)
 		if err != nil {
 			lease.Close()
 			guard.Close()
 			return nil, err
 		}
+	}
+	// The per-open selection must satisfy the floor of the reopened binding.
+	if err := checkApprovalOverride(params.ApprovalMode, combineFloor(cfg.ApprovalFloor, policy.floor)); err != nil {
+		lease.Close()
+		guard.Close()
+		return nil, err
 	}
 	_, cleanClaims := reconstructJobSummaries(entries, manifest, cfg.Now().UTC(), id)
 	if err := cleanManifestOrphanClaims(ctx, cfg.Meta, id, cleanClaims); err != nil {
@@ -471,12 +482,7 @@ func assembleSession(cfg Config, params OpenOptions, a openAssembly) (*Session, 
 		approvalFloor: combineFloor(cfg.ApprovalFloor, a.policy.floor), configDeny: append([]string(nil), a.policy.denyPaths...),
 		questions: make(map[string]*question), nextOrder: make(map[message.EntryID]uint64), configRevision: 1,
 	}
-	c.approvalMode = stricterApproval(session.ApprovalWrite, c.approvalFloor)
-	if a.meta.ApprovalMode != "" && validMode(session.ApprovalMode(a.meta.ApprovalMode)) {
-		c.approvalMode = stricterApproval(session.ApprovalMode(a.meta.ApprovalMode), c.approvalFloor)
-	}
-	c.confirmedTargetID = a.meta.ConfirmedTargetID
-	c.confirmedSummaryTargetID = a.meta.ConfirmedSummaryTargetID
+	c.initApproval(a.policy.mode, params.ApprovalMode)
 	c.model = session.ModelSelection{Provider: a.meta.ModelProvider, Model: a.meta.ModelID}
 	if c.model.Provider == "" || c.model.Model == "" {
 		c.model = cfg.DefaultModel
@@ -496,12 +502,6 @@ func assembleSession(cfg Config, params OpenOptions, a openAssembly) (*Session, 
 		}
 	}
 	c.refreshModelTargets()
-	if c.model.Provider != "demo" && !c.fromCatalogSelection(c.model.Provider, c.model.Model) && a.meta.ConfirmedTargetID == "" {
-		c.targetConfirmed = false
-	}
-	if a.manifest.DenyExecution {
-		c.revocationPending = true
-	}
 	for k, e := range a.entries {
 		if e.Batch > c.toolBatch {
 			c.toolBatch = e.Batch

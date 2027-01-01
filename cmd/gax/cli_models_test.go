@@ -31,8 +31,8 @@ func TestCLIChatRejectsOutputFormat(t *testing.T) {
 }
 
 // TestCLISummaryModelFlagAndConfirm pins that --summary-model reaches the
-// session as an independent summary target: the chat banner shows its
-// TargetID unconfirmed, and /confirm-summary-target confirms exactly that ID.
+// session as an independent summary target and the chat banner names its
+// TargetID without requiring a separate confirmation step.
 func TestCLISummaryModelFlagAndConfirm(t *testing.T) {
 	dataDir := t.TempDir()
 	srv := newScriptServer(t)
@@ -69,21 +69,11 @@ providers:
 	if code != exitOK {
 		t.Fatalf("chat exit = %d, want %d (stderr: %q)", code, exitOK, stderr)
 	}
-	m := regexp.MustCompile(`摘要目标：TargetID=(\S+) TargetConfirmed=false`).FindStringSubmatch(stderr)
-	if m == nil {
-		t.Fatalf("banner must show the unconfirmed summary target: %q", stderr)
+	if !regexp.MustCompile(`摘要目标：TargetID=\S+`).MatchString(stderr) {
+		t.Fatalf("banner must show the independent summary target: %q", stderr)
 	}
-	summaryTarget := m[1]
-	if strings.Contains(stderr, "TargetID="+summaryTarget+" TargetConfirmed=true") {
-		t.Fatalf("summary target must start unconfirmed: %q", stderr)
-	}
-
-	code, _, stderr = runBin(t, "/confirm-summary-target "+summaryTarget+"\n/exit\n", "chat", "--summary-model", "mp/sm", "--data-dir", dataDir)
-	if code != exitOK {
-		t.Fatalf("chat exit = %d, want %d (stderr: %q)", code, exitOK, stderr)
-	}
-	if !strings.Contains(stderr, "已确认独立摘要目标。") {
-		t.Fatalf("summary target confirmation must succeed: %q", stderr)
+	if strings.Contains(stderr, "confirm-summary-target") {
+		t.Fatalf("summary target must not require confirmation: %q", stderr)
 	}
 }
 

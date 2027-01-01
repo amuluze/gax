@@ -12,14 +12,14 @@ import (
 
 func CanonicalWorkspaceID(cwd string) string { return canonicalWorkspace(cwd) }
 
-func ValidateProjectConfig(cwd string) error {
+func ValidateProjectConfig(globalPath, cwd string) error {
 	if st, err := os.Stat(cwd); err != nil || !st.IsDir() {
 		if err != nil {
 			return err
 		}
 		return session.ErrWorkspaceChanged
 	}
-	_, err := loadConfig(cwd)
+	_, err := loadConfig(globalPath, cwd)
 	return err
 }
 

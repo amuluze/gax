@@ -33,6 +33,11 @@ type TerminalRail struct {
 	lastContentRect   kui.Rect // last painted term content box (inside 12/16 padding), UI thread only
 	resizePostPending bool     // coalesces at most one queued resize per frame, UI thread only
 
+	// OnExit runs on the UI thread once when the shell snapshot first reports
+	// exited. DesktopApp wires it to collapse the rail and drop the workspace
+	// PTY so the next terminal open starts a fresh login shell.
+	OnExit func()
+
 	// Optional theme/scale signals wired by DesktopApp so style closures subscribe
 	// to changes (Draw still reads plain t.pal / t.fontSize updated on UI thread).
 	ThemeModeSig    *kui.Signal[string]
@@ -210,6 +215,14 @@ func (t *TerminalRail) OpenOnUI() {
 	t.ExitedSig.Set(t.snap.Exited)
 	t.StatusChip.Set("login shell")
 	t.FooterSig.Set(termFooterText(t.cwd, t.snap.Cols, t.snap.Rows, t.snap.Exited))
+	if t.snap.Exited {
+		if t.OnExit != nil {
+			t.OnExit()
+			if t.closed.Load() {
+				return
+			}
+		}
+	}
 	go t.refreshWorker(t.sess, t.snap.Revision)
 }
 
@@ -277,6 +290,12 @@ func (t *TerminalRail) applyTermSnapshotOnUI(snap termhost.Snapshot) {
 	t.snap = snap
 	if snap.Exited != t.ExitedSig.Peek() {
 		t.ExitedSig.Set(snap.Exited)
+		if snap.Exited && t.OnExit != nil {
+			t.OnExit()
+			if t.closed.Load() {
+				return
+			}
+		}
 	}
 	if t.StatusChip.Peek() != "login shell" {
 		t.StatusChip.Set("login shell")
@@ -311,21 +330,6 @@ func (t *TerminalRail) terminateWorker(s *termhost.Session) {
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 	_ = s.Terminate(ctx)
-	t.postSnapshotOnUI(s.Snapshot())
-}
-
-// RestartUserShellOnUI restarts an exited shell explicitly on a worker.
-func (t *TerminalRail) RestartUserShellOnUI() {
-	s := t.sess
-	if s == nil {
-		return
-	}
-	go t.restartWorker(s)
-}
-
-func (t *TerminalRail) restartWorker(s *termhost.Session) {
-	err := s.Restart()
-	_ = err
 	t.postSnapshotOnUI(s.Snapshot())
 }
 
@@ -376,24 +380,6 @@ func (t *TerminalRail) BuildNode(onToggleClose func()) *kui.Node {
 			}},
 		)
 		t.gridNode = g
-		// Exit bar (pg-rail-exited): 终端已退出 · 退出码 N + 重新启动 button.
-		kui.Show(t.ExitedSig, func() {
-			row := kui.Row().FillWidth().PadXY(4, 2).Gap(8).Align(kui.AlignCenter)
-			row.Children(func() {
-				code := 0
-				if s := t.sess; s != nil {
-					code = t.snap.ExitCode
-				}
-				et := kui.Text(fmt.Sprintf("终端已退出 · 退出码 %d", code)).FontSize(FontXS).Foreground(func() kui.Color { return t.reactivePaletteOnUI().TextSecondary })
-				_ = et
-				kui.Spacer()
-				rb := kui.Button("重新启动").Height(28).PadXY(10, 0).Radius(RadiusItem).FontSize(FontSM).Key("term-exit-restart")
-				rb.Background(func() kui.Color { return t.reactivePaletteOnUI().BgInput })
-				rb.Foreground(func() kui.Color { return t.reactivePaletteOnUI().TextPrimary })
-				medium(rb)
-				rb.OnClick(func() { t.RestartUserShellOnUI() })
-			})
-		})
 	})
 	return container
 }
@@ -404,7 +390,7 @@ func (t *TerminalRail) onTermKeyOnUI(ev kui.KeyEvent, node *kui.Node) bool {
 		return false
 	}
 	if t.ExitedSig.Peek() {
-		// Exited terminal never writes to the dead PTY (pg-rail-exited disables input).
+		// Exited terminal never writes to the dead PTY; the rail is closing.
 		if ev.Mods&kui.ModCmd != 0 || ev.Key == "Escape" {
 			return false
 		}

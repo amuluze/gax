@@ -432,9 +432,6 @@ func TestG73ManagedProviderOwnedLeaseAndBorrowedNeverClosed(t *testing.T) {
 	}
 	defer sF.Close(context.Background())
 	snap, _ := sF.Observer().Snapshot(ctx)
-	if _, err := sF.Config().ConfirmTarget(ctx, snap.TargetID); err != nil {
-		t.Fatal(err)
-	}
 	rec, err := sF.Control().Submit(ctx, session.Input{ID: "mp-run-1", Route: session.Prompt, Text: "slow first"})
 	if err != nil {
 		t.Fatal(err)
@@ -469,13 +466,10 @@ func TestG73ManagedProviderOwnedLeaseAndBorrowedNeverClosed(t *testing.T) {
 		t.Fatalf("old provider Close count = %d", p0.closeCnt.Load())
 	}
 
-	// Next prompt resolves new binding instance after re-confirming changed target.
+	// Next prompt resolves the new binding instance after the endpoint change.
 	snap2, _ := sF.Observer().Snapshot(ctx)
-	if snap2.TargetConfirmed || snap2.TargetID == snap.TargetID {
-		t.Fatalf("target should need re-confirmation after endpoint change: %+v", snap2)
-	}
-	if _, err := sF.Config().ConfirmTarget(ctx, snap2.TargetID); err != nil {
-		t.Fatal(err)
+	if snap2.TargetID == snap.TargetID {
+		t.Fatalf("target ID should change after endpoint change: %+v", snap2)
 	}
 	res2 := submitAndWait(t, sF, "mp-run-2", "use new binding")
 	if res2.Outcome != session.RunCompleted || !strings.Contains(messagesHistoryText(openPages(t, sF)), "new instance") {

@@ -9,7 +9,6 @@ import (
 	"time"
 
 	"github.com/amu/gax/internal/tools"
-	"github.com/amu/gax/sdk/journal"
 	"github.com/amu/gax/sdk/message"
 	"github.com/amu/gax/sdk/session"
 	"github.com/amu/gax/sdk/tool"
@@ -42,7 +41,7 @@ type toolGate struct {
 
 func approvalModeName(m session.ApprovalMode) session.ApprovalMode {
 	if m == "" {
-		return session.ApprovalWrite
+		return session.ApprovalYolo
 	}
 	return m
 }
@@ -168,29 +167,9 @@ func (c *coordinator) prepareToolGate(r *run, call message.Call, resources []too
 	if effect == 0 {
 		effect = tool.Exec
 	}
-	if effect != tool.Read {
-		if !c.workspaceEnabled || c.revocationPending || c.manifest.DenyExecution {
-			gate.reason = "workspace_disabled"
-			return gate
-		}
-		if !c.verifyWorkspace() {
-			c.workspaceEnabled = false
-			c.revocationPending = true
-			c.workspaceEpoch++
-			c.invalidateQuestions("workspace_disabled")
-			c.enqueueWorkspaceWrite(nil, func(m *journal.Meta) { m.WorkspaceEnabled = false }, func(m *journal.Manifest) { m.DenyExecution = true }, true, func(c *coordinator, err error) {
-				if err != nil {
-					c.saveErr = err
-				}
-				c.publish(session.EventView, session.ViewEvent{Reason: "workspace_changed"})
-			})
-			gate.reason = "workspace_changed"
-			return gate
-		}
-		if c.hasUnresolvedJobs() {
-			gate.reason = "job_unknown"
-			return gate
-		}
+	if effect != tool.Read && c.hasUnresolvedJobs() {
+		gate.reason = "job_unknown"
+		return gate
 	}
 	effectiveMode := stricterApproval(c.approvalMode, c.approvalFloor)
 	needs := modeRequiresConfirm(effectiveMode, effect, reg.Approval.NeedsConfirm || isBashServiceCall(call))
@@ -222,26 +201,6 @@ func (c *coordinator) recheckTool(r *run, call message.Call, resources []tool.Re
 	if tools.SensitivePaths(call, cwd, resources, c.configDeny...) {
 		gate.reason = "sensitive_path"
 		return gate
-	}
-	if effect != tool.Read {
-		if !c.workspaceEnabled || c.revocationPending || c.manifest.DenyExecution {
-			gate.reason = "workspace_disabled"
-			return gate
-		}
-		if !c.verifyWorkspace() {
-			c.workspaceEnabled = false
-			c.revocationPending = true
-			c.workspaceEpoch++
-			c.invalidateQuestions("workspace_disabled")
-			c.enqueueWorkspaceWrite(nil, func(m *journal.Meta) { m.WorkspaceEnabled = false }, func(m *journal.Manifest) { m.DenyExecution = true }, true, func(c *coordinator, err error) {
-				if err != nil {
-					c.saveErr = err
-				}
-				c.publish(session.EventView, session.ViewEvent{Reason: "workspace_changed"})
-			})
-			gate.reason = "workspace_changed"
-			return gate
-		}
 	}
 	if effect != tool.Read && c.hasUnresolvedJobs() {
 		gate.reason = "job_unknown"

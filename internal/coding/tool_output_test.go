@@ -132,15 +132,7 @@ func (p *cancelProvider) Generate(ctx context.Context, _ model.Request, _ func(m
 
 func openToolOutputSession(t *testing.T, cfg Config, interactive bool) *Session {
 	t.Helper()
-	s := openWith(t, cfg, OpenOptions{CWD: t.TempDir(), Interactive: interactive})
-	snap, err := s.Snapshot(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.SetWorkspaceEnabled(t.Context(), snap.WorkspaceID, true); err != nil {
-		t.Fatal(err)
-	}
-	return s
+	return openWith(t, cfg, OpenOptions{CWD: t.TempDir(), Interactive: interactive})
 }
 
 // TestToolOutputSlotCapSpillsToBlob pins the §5.2 per-slot cap: a tool returning
@@ -229,6 +221,7 @@ func TestCompletionBufferStopsDispatchUntilCommitK29(t *testing.T) {
 	p := &queuedProvider{}
 	cfg := scriptedConfig(journal.NewMemory(), p, []tool.Registration{toolRegistration(exec, tool.Exec)})
 	cfg.ApprovalTimeout = time.Minute
+	cfg.ApprovalFloor = session.ApprovalWrite
 	cfg.MaxToolConcurrencyPerSession = 8
 	s := openToolOutputSession(t, cfg, true)
 	p.push(callsFinal("cmd", "run_cmd", 5), textFinal("done"))

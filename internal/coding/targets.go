@@ -36,31 +36,14 @@ func (c *coordinator) targetIDFor(provider, modelID string) string {
 	return provider + "/" + modelID
 }
 
-// refreshModelTargets recomputes effective TargetIDs and confirmation booleans
-// from persisted Confirmed*IDs against the live route snapshot.
+// refreshModelTargets recomputes effective TargetIDs from the live route
+// snapshot; targets are informational identity descriptors, not authorization.
 func (c *coordinator) refreshModelTargets() {
 	c.model.TargetID = c.targetIDFor(c.model.Provider, c.model.Model)
-	if c.model.Provider == "demo" {
-		c.targetConfirmed = true
-	} else if fromCat := c.fromCatalogSelection(c.model.Provider, c.model.Model); fromCat {
-		// Catalog-backed network target: explicit confirmation of exact TargetID required.
-		c.targetConfirmed = c.confirmedTargetID != "" && c.confirmedTargetID == c.model.TargetID
-	} else {
-		c.targetConfirmed = c.confirmedTargetID == "" || c.confirmedTargetID == c.model.TargetID
-	}
-
 	if c.summarySameAsMain {
 		c.summaryTarget = c.model
 	} else {
 		c.summaryTarget.TargetID = c.targetIDFor(c.summaryTarget.Provider, c.summaryTarget.Model)
-	}
-	switch {
-	case c.summaryTarget.Provider == "demo":
-		c.summaryConfirmed = true
-	case c.summarySameAsMain || (c.summaryTarget.Provider == c.model.Provider && c.summaryTarget.Model == c.model.Model):
-		c.summaryConfirmed = c.targetConfirmed
-	default:
-		c.summaryConfirmed = c.confirmedSummaryTargetID != "" && c.confirmedSummaryTargetID == c.summaryTarget.TargetID
 	}
 	sel := c.model
 	c.s.lastModel.Store(&sel)

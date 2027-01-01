@@ -103,7 +103,7 @@ func (s *Session) generateWithRecovery(ctx context.Context, r *run, gen uint64, 
 			ok, err := call(cctx, s, func(c *coordinator) (bool, error) {
 				c.refreshModelTargets()
 				return c.active == r && !r.ending && r.policy == 0 && !s.Disposed() &&
-					c.targetConfirmed && c.model.TargetID == targetID &&
+					c.model.TargetID == targetID &&
 					c.targetIDFor(c.model.Provider, c.model.Model) == targetID, nil
 			})
 			if err != nil || !ok {
@@ -214,7 +214,7 @@ func (s *Session) generateWithRecovery(ctx context.Context, r *run, gen uint64, 
 					cctx, cancel := context.WithTimeout(ctx, 5*time.Second)
 					newTurn, rerr := call(cctx, s, func(c *coordinator) (loopTurn, error) {
 						c.refreshModelTargets()
-						if c.model.TargetID != targetID || !c.targetConfirmed {
+						if c.model.TargetID != targetID {
 							return loopTurn{}, session.ErrConflict
 						}
 						msgs, e := projectHistory(c.history, c.stamp.View.Leaf)

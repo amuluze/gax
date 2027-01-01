@@ -298,9 +298,6 @@ func TestSnapshotRecoveryDuringStreamAndDraftK17(t *testing.T) {
 		t.Fatal(err)
 	}
 	snap, _ := s.Snapshot(ctx)
-	if _, err := s.SetWorkspaceEnabled(ctx, snap.WorkspaceID, true); err != nil {
-		t.Fatal(err)
-	}
 	blob, err := s.PutAttachment(ctx, "text/plain", strings.NewReader("file body"))
 	if err != nil {
 		t.Fatal(err)
@@ -322,8 +319,8 @@ func TestSnapshotRecoveryDuringStreamAndDraftK17(t *testing.T) {
 	if snap.Model.Provider != "test" || snap.Thinking.Level != "high" || snap.Thinking.BudgetTokens != 300 || snap.ApprovalMode != session.ApprovalAlwaysAsk {
 		t.Fatal(snap.Model, snap.Thinking, snap.ApprovalMode)
 	}
-	if snap.WorkspaceEnabled != true || snap.Draft.Text != "draft" || len(snap.Draft.Files) != 1 || snap.Draft.Files[0] != blob {
-		t.Fatal(snap.WorkspaceEnabled, snap.Draft)
+	if snap.Draft.Text != "draft" || len(snap.Draft.Files) != 1 || snap.Draft.Files[0] != blob {
+		t.Fatal(snap.Draft)
 	}
 	if len(snap.Pending) != 1 || snap.Pending[0].Receipt.ID != "steer" || snap.Pending[0].Claimed || len(snap.Streams) != 1 {
 		t.Fatal(snap.Pending, snap.Streams)
@@ -590,9 +587,6 @@ func TestSnapshotStreamPreviewKeepsReasoningAndTextBlocks(t *testing.T) {
 	cfg := scriptedConfig(journal.NewMemory(), provider, nil)
 	s := openWith(t, cfg, OpenOptions{CWD: "/logical"})
 	snap, _ := s.Snapshot(ctx)
-	if _, err := s.SetWorkspaceEnabled(ctx, snap.WorkspaceID, true); err != nil {
-		t.Fatal(err)
-	}
 	r, err := s.Submit(ctx, session.Input{ID: "p", Route: session.Prompt, Text: "hello"})
 	if err != nil {
 		t.Fatal(err)

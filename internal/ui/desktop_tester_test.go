@@ -176,24 +176,12 @@ func TestDesktopFullLoopWithTester(t *testing.T) {
 	pumpTesterUntil(t, tester, "controller initial snapshot baseline", func() bool {
 		return ctrl != nil && ctrl.SnapSig.Peek().Stamp.At.Instance != ""
 	})
-	if !tester.HasText("读写自动") && !tester.HasTextContaining("读写自动") {
-		// Approval select label check below uses ApprovalLabel.
-	}
 	if tester.FindKey("btn-toggle-rail") == nil || tester.FindKey("btn-open-settings") == nil {
 		t.Fatal("expected toolbar icon buttons present")
 	}
-
-	// 1) Enable workspace via UI banner buttons.
-	if !tester.ClickKey("btn-open-enable-workspace") {
-		t.Fatal("btn-open-enable-workspace not clickable")
+	if tester.FindKey("btn-open-enable-workspace") != nil || tester.FindKey("btn-confirm-target") != nil {
+		t.Fatal("explicit authorization banners must not render")
 	}
-	tester.Pump()
-	if !tester.ClickKey("btn-enable-workspace") {
-		t.Fatal("btn-enable-workspace not clickable")
-	}
-	pumpTesterUntil(t, tester, "workspace enabled via UI click", func() bool {
-		return ctrl.SnapSig.Peek().WorkspaceEnabled
-	})
 
 	// Set approval mode to always-ask for approval flow.
 	ctrl.SetApprovalMode(session.ApprovalAlwaysAsk)

@@ -1,10 +1,7 @@
 package ui
 
 import (
-	"strings"
-
 	"github.com/amu/gax/sdk/message"
-	"github.com/amu/gax/sdk/session"
 	kui "github.com/amuluze/kite/ui"
 )
 
@@ -242,102 +239,6 @@ func (a *DesktopApp) buildSessionDialogs() {
 						kui.Text("当前没有待发或暂存的输入。").FontSize(a.fs(FontXS)).
 							Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
 					})
-				})
-			})
-		})
-	})
-
-	// 首次启用工程操作 480 modal (pg-first-run-mode).
-	eOpen, eClose := dialogBoolBridge(
-		func() bool {
-			_ = a.ActiveIDSig.Get()
-			ctrl := a.ActiveCtrl()
-			return ctrl != nil && ctrl.EnableDialogSig.Get()
-		},
-		func(v bool) {
-			if !v {
-				if ctrl := a.ActiveCtrl(); ctrl != nil {
-					ctrl.EnableDialogSig.Set(false)
-				}
-			}
-		},
-	)
-	eHost := kui.Column().Width(0).Height(0).Key("enable-dialog-host")
-	eHost.Dialog(eOpen, kui.DialogOptions{Title: "", Width: 480, CloseOnScrim: false, OnClose: eClose}, func() {
-		ctrl := a.ActiveCtrl()
-		if ctrl == nil {
-			return
-		}
-		closeModal := func() { ctrl.EnableDialogSig.Set(false) }
-		box := kui.Column().FillWidth().Pad(4).Gap(12).Key("pg-first-run-mode")
-		box.Children(func() {
-			a.modalHeader("启用工程操作", closeModal, "btn-close-enable-modal")
-
-			kui.Text(func() string {
-				cwd := ctrl.SnapSig.Get().CWD
-				return "本次打开会话期间，允许 gax 在「" + cwd + "」修改文件和运行命令？请核对本会话的审批规则。"
-			}).FontSize(a.fs(FontXS)).Width(440).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
-
-			card := kui.Column().FillWidth().Background(func() kui.Color { return a.activePaletteOnUI().BgCard }).Radius(RadiusCard).PadXY(16, 14).Gap(12)
-			card.Children(func() {
-				mf := kui.Column().FillWidth().Gap(4)
-				mf.Children(func() {
-					kui.Text("审批模式").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
-					modeSig := kui.NewSignal(ApprovalLabel(ctrl.SnapSig.Get().ApprovalMode))
-					a.modalSelect(ApprovalOptionLabels, modeSig)
-					kui.Watch(modeSig.Get, func(v, _ string) {
-						if m := ApprovalModeForLabel(v); m != "" && m != ctrl.SnapSig.Peek().ApprovalMode {
-							ctrl.SetApprovalMode(m)
-						}
-					})
-					kui.Text("可在 设置 → 常规 中随时修改。").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
-				})
-				a.subtleDivider()
-
-				imp := kui.Column().FillWidth().Gap(6)
-				imp.Children(func() {
-					r1 := kui.Row().FillWidth().Align(kui.AlignCenter).Gap(8)
-					r1.Children(func() {
-						lucideIcon("file-search", 13, func() kui.Color { return a.activePaletteOnUI().Accent })
-						kui.Text("读取和搜索工作区文件").FontSize(a.fs(FontSM)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
-					})
-					r2 := kui.Row().FillWidth().Align(kui.AlignCenter).Gap(8)
-					r2.Children(func() {
-						lucideIcon("file-pen", 13, func() kui.Color { return a.activePaletteOnUI().Accent })
-						kui.Text(func() string {
-							if ctrl.SnapSig.Get().ApprovalMode == session.ApprovalAlwaysAsk {
-								return "创建、编辑和写入文件（每次写入前会请求确认）"
-							}
-							return "创建、编辑和写入文件"
-						}).FontSize(a.fs(FontSM)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
-					})
-					r3 := kui.Row().FillWidth().Align(kui.AlignCenter).Gap(8)
-					r3.Children(func() {
-						lucideIcon("square-terminal", 13, func() kui.Color { return a.activePaletteOnUI().Accent })
-						kui.Text(func() string {
-							switch ctrl.SnapSig.Get().ApprovalMode {
-							case session.ApprovalYolo:
-								return "运行 shell 命令与测试（全部自动模式下不逐次确认）"
-							default:
-								return "运行 shell 命令与测试（每次执行前会请求确认）"
-							}
-						}).FontSize(a.fs(FontSM)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
-					})
-				})
-			})
-
-			kui.Text("项目中的脚本与扩展不会随本次启用自动获得信任。").FontSize(a.fs(FontXS)).Width(440).
-				Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
-
-			kui.Show(func() bool { return strings.HasPrefix(ctrl.ActionErrSig.Get(), "工作区启用失败") }, func() {
-				kui.Text(func() string { return ctrl.ActionErrSig.Get() }).FontSize(a.fs(FontXS)).
-					Foreground(func() kui.Color { return a.activePaletteOnUI().DiffRed })
-			})
-			rightButtonsRow(func() {
-				a.secBtn(func() string { return "取消" }, "btn-cancel-enable-workspace", closeModal)
-				a.priBtn(func() string { return "启用并继续" }, "btn-enable-workspace", func() {
-					closeModal()
-					ctrl.EnableWorkspace(true)
 				})
 			})
 		})

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -748,73 +749,9 @@ func buildSessionView(a *DesktopApp, ctrl *SessionController) {
 				}
 				wsRow := kui.Row().Gap(6)
 				wsRow.Children(func() {
-					kui.Show(func() bool { return ctrl.SnapSig.Get().WorkspaceEnabled }, func() {
-						a.secBtn(func() string { return "停用工程操作" }, "menu-disable-workspace", func() {
-							ctrl.ShowSessionMenuSig.Set(false)
-							ctrl.EnableWorkspace(false)
-						}).FontSize(a.fs(FontXS)).Height(26).Width(260)
-					})
-					kui.Show(func() bool { return !ctrl.SnapSig.Get().WorkspaceEnabled }, func() {
-						a.secBtn(func() string { return "启用工程操作…" }, "menu-enable-workspace", func() {
-							ctrl.ShowSessionMenuSig.Set(false)
-							ctrl.EnableDialogSig.Set(true)
-						}).FontSize(a.fs(FontXS)).Height(26).Width(260)
-					})
 					a.secBtn(func() string { return "关闭菜单" }, "menu-close", func() {
 						ctrl.ShowSessionMenuSig.Set(false)
 					}).FontSize(a.fs(FontXS)).Height(26).Width(260)
-				})
-			})
-		})
-
-		// Workspace not enabled banner -> opens first-run modal via EnableDialogSig.
-		kui.Show(func() bool {
-			s := ctrl.SnapSig.Get()
-			return !s.ReadOnly && !s.WorkspaceEnabled && !sessionLoadBlocked(a)
-		}, func() {
-			centeredChatColumn(a, 0, func() { buildEnableWorkspaceBanner(a, ctrl) })
-		})
-
-		// Target confirmation banners (main request and summary target).
-		kui.Show(func() bool {
-			s := ctrl.SnapSig.Get()
-			return !s.TargetConfirmed || (s.SummaryTargetID != "" && s.SummaryTargetID != s.TargetID && !s.SummaryTargetConfirmed)
-		}, func() {
-			centeredChatColumn(a, 0, func() {
-				box := kui.Column().FillWidth().MarginXY(0, 4).Background(func() kui.Color { return a.activePaletteOnUI().WarnSoft }).PadXY(12, 8).Gap(6).Radius(RadiusItem)
-				box.Children(func() {
-					kui.Show(func() bool { return !ctrl.SnapSig.Get().TargetConfirmed }, func() {
-						r := kui.Row().FillWidth().Gap(8).Align(kui.AlignCenter)
-						r.Children(func() {
-							col := kui.Column().Grow(1).Gap(2).MinWidth(0)
-							col.Children(func() {
-								t := kui.Text(func() string {
-									if ctrl.SnapSig.Get().TargetChanged {
-										return "发送目标已变化，确认前不会发送"
-									}
-									return "发送目标待确认，确认前不会发送"
-								}).FontSize(a.fs(FontSM)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
-								semibold(t)
-								kui.Wrap(func() string { return targetDescriptorText(a, ctrl.SnapSig.Get(), false) }).FillWidth().FontSize(a.fs(FontXS)).Monospace().LineHeight(17).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
-							})
-							a.secBtn(func() string { return "确认发送目标" }, "btn-confirm-target", func() { ctrl.ConfirmTarget(false) }).NoShrink()
-						})
-					})
-					kui.Show(func() bool {
-						s := ctrl.SnapSig.Get()
-						return s.SummaryTargetID != "" && s.SummaryTargetID != s.TargetID && !s.SummaryTargetConfirmed
-					}, func() {
-						r := kui.Row().FillWidth().Gap(8).Align(kui.AlignCenter)
-						r.Children(func() {
-							col := kui.Column().Grow(1).Gap(2).MinWidth(0)
-							col.Children(func() {
-								t := kui.Text("独立摘要目标需要确认 · 摘要将把历史内容发送到这里").FontSize(a.fs(FontSM)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
-								medium(t)
-								kui.Wrap(func() string { return targetDescriptorText(a, ctrl.SnapSig.Get(), true) }).FillWidth().FontSize(a.fs(FontXS)).Monospace().LineHeight(17).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
-							})
-							a.secBtn(func() string { return "确认摘要目标" }, "btn-confirm-summary-target", func() { ctrl.ConfirmTarget(true) }).NoShrink()
-						})
-					})
 				})
 			})
 		})
@@ -852,9 +789,40 @@ func buildSessionView(a *DesktopApp, ctrl *SessionController) {
 		})
 
 		// Message scroll area (always mounted so height is preserved while loading).
+		// The transcript is a measured-height virtual list: only rows around the
+		// viewport mount and lay out, row heights are remembered by key, and
+		// streaming text grows in place through reactive markdown bindings.
+		// The scroll/rendering area itself spans the session card edges; each row
+		// centers its content in the chat column, aligned with the composer card.
 		// Follow the newest transcript content (sticky bottom) unless the user
 		// scrolls up; scrolling back to the bottom re-arms follow.
-		msgs := kui.Scroll().FillWidth().Grow(1).Shrink(1).Basis(kui.Px(0)).MinHeight(0).Key("messages-scroll").ScrollToBottom()
+		kui.Row().FillWidth().Justify(kui.JustifyCenter).Children(func() {
+			kui.Column().Width(func() float64 { return chatContentWidth(a) }).Key("chat-column")
+		})
+		// Row identities only change when a stream block appears or ends;
+		// text deltas keep the same row keys and repair markdown in place.
+		streamKeys := kui.NewMemoFunc(func() []streamRowKey {
+			return streamRows(ctrl.StreamsSig.Get())
+		}, slices.Equal)
+		msgs := kui.MeasuredList(
+			func() []transcriptRow {
+				return buildTranscriptRows(a, ctrl, streamKeys.Get())
+			},
+			func(r transcriptRow) string { return r.Key },
+			func(row kui.ListRow[transcriptRow]) {
+				buildTranscriptRow(a, ctrl, row.Item())
+			},
+		).
+			FillWidth().Grow(1).Shrink(1).Basis(kui.Px(0)).MinHeight(0).
+			// The transcript is a clickable focus target for keyboard scrolling,
+			// but hovering must not paint a full-area hover background over it.
+			Background(kui.ColorClear).
+			Key("messages-scroll").
+			RowGap(12).
+			PadXY(0, 16).
+			Overscan(4).
+			EstimateRowHeight(64).
+			ScrollToBottom()
 		msgs.Focusable(true)
 		msgs.OnClick(func() { msgs.Focus() })
 		msgs.OnKey(messagesScrollKeys(msgs))
@@ -864,114 +832,6 @@ func buildSessionView(a *DesktopApp, ctrl *SessionController) {
 			if inFlight {
 				msgs.ScrollToBottom()
 			}
-		})
-		msgs.Children(func() {
-			wrap := kui.Row().FillWidth().Justify(kui.JustifyCenter).PadXY(24, 16)
-			wrap.Children(func() {
-				chat := kui.Column().Width(func() float64 { return chatContentWidth(a) }).Gap(12).Key("chat-column")
-				chat.Children(func() {
-					kui.Show(func() bool { return a.LoadStateSig.Get() == "loading" }, func() {
-						kui.Text("正在载入会话…").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary }).Key("ld-loading")
-					})
-					kui.Show(func() bool { return a.LoadStateSig.Get() == "failed" }, func() {
-						card := kui.Column().FillWidth().Background(func() kui.Color { return a.activePaletteOnUI().BgCard }).Radius(RadiusItem).PadXY(12, 10).Gap(8).Key("load-error")
-						card.Children(func() {
-							r := kui.Row().FillWidth().Gap(8).Align(kui.AlignCenter)
-							r.Children(func() {
-								t := kui.Text("无法载入会话").FontSize(a.fs(FontMD)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
-								semibold(t)
-								kui.Spacer()
-								b := a.secBtn(func() string { return "重试载入" }, "btn-retry-load", func() { a.RetryLoadSessionOnUI() })
-								b.PadXY(10, 0)
-							})
-							kui.Wrap(func() string {
-								if e := strings.TrimSpace(a.LoadErrorSig.Get()); e != "" {
-									return e
-								}
-								return "历史记录不连续，无法确认最新消息。请检查本地数据后重试。"
-							}).FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
-						})
-					})
-
-					kui.Show(func() bool { return a.LoadStateSig.Get() == "" }, func() {
-						kui.Each(func() []chatItem {
-							return orderedTimelineItemsWithReasoning(ctrl.HistSig.Get(), ctrl.CardsSig.Get(), ctrl.ReasoningSig.Get())
-						}, func(c chatItem) string { return c.Key }, func(c chatItem) {
-							if c.Kind == "tool" {
-								buildToolCardMeta(a, ctrl, c.Card, c.ToolName, c.Args)
-								return
-							}
-							if c.Kind == "toolgroup" {
-								buildToolGroupNode(a, ctrl, c)
-								return
-							}
-							buildChatItemNode(a, ctrl, c)
-						})
-
-						// Live stream rows keyed by stable identity (run/turn/attempt/block/kind).
-						// Text updates ride reactive bindings, so fragments repair only changed
-						// Markdown blocks instead of rebuilding the row node each time.
-						kui.Each(func() []streamRowKey {
-							return streamRows(ctrl.StreamsSig.Get())
-						}, func(id streamRowKey) string {
-							return streamKey(id.Run, id.Turn, id.Attempt, id.Block, id.Kind)
-						}, func(id streamRowKey) {
-							buildStreamNode(a, ctrl, id)
-						})
-
-						// Failed stream previews (instance-local only): one card per
-						// attempt, with reasoning and answer blocks stacked instead of
-						// duplicate "未完成预览" cards.
-						kui.Show(func() bool {
-							for _, sp := range ctrl.FailedSig.Get() {
-								if strings.TrimSpace(sp.Text) != "" {
-									return true
-								}
-							}
-							return false
-						}, func() {
-							box := kui.Column().FillWidth().Background(func() kui.Color { return a.activePaletteOnUI().BgInput }).
-								Radius(RadiusItem).PadXY(10, 8).Gap(4).Key("failed-stream-preview")
-							box.Children(func() {
-								t := kui.Text("未完成预览").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
-								medium(t)
-								kui.Each(ctrl.FailedSig, func(sp session.StreamPreview) string {
-									return streamKey(sp.Run, sp.Turn, sp.Attempt, sp.Block, sp.Kind) + "/failed"
-								}, func(sp session.StreamPreview) {
-									if strings.TrimSpace(sp.Text) == "" {
-										return
-									}
-									block := kui.Column().FillWidth().Gap(1).
-										Key("failed-stream-block-" + streamKey(sp.Run, sp.Turn, sp.Attempt, sp.Block, sp.Kind))
-									block.Children(func() {
-										if streamKind(sp.Kind) == "reasoning" {
-											kui.Text("思考过程（未完成）").FontSize(a.fs(FontXS)).
-												Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
-											kui.Wrap(sp.Text).FontSize(a.fs(FontSM)).FillWidth().
-												Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
-											return
-										}
-										kui.Text(sp.Text).FontSize(a.fs(FontMD)).
-											Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
-									})
-								})
-							})
-						})
-
-						// Queued inputs not yet delivered (steer / unclaimed prompt):
-						// shown in the transcript so a submitted message never vanishes
-						// between the composer and history.
-						kui.Each(func() []queuedItem {
-							return queuedTranscriptItems(ctrl.HistSig.Get(), ctrl.SnapSig.Get())
-						}, func(q queuedItem) string { return q.Key }, func(q queuedItem) {
-							buildQueuedItemNode(a, ctrl, q)
-						})
-
-						// End-of-run hint line.
-						buildRunHint(a, ctrl)
-					})
-				})
-			})
 		})
 
 		// Approval cards (centered to chat width, always outside scroll for direct access).
@@ -1100,53 +960,6 @@ func buildRunHint(a *DesktopApp, ctrl *SessionController) {
 	})
 }
 
-func buildEnableWorkspaceBanner(a *DesktopApp, ctrl *SessionController) {
-	box := kui.Row().FillWidth().MarginXY(0, 4).PadXY(12, 8).Gap(8).Background(func() kui.Color { return a.activePaletteOnUI().BgCard }).Radius(RadiusItem).Align(kui.AlignCenter).Key("workspace-enable-banner")
-	box.Children(func() {
-		col := kui.Column().Grow(1).Gap(2).MinWidth(0)
-		col.Children(func() {
-			line := kui.Row().FillWidth().Gap(6).Align(kui.AlignCenter)
-			line.Children(func() {
-				t := kui.Text("工程操作未启用").FontSize(a.fs(FontSM)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary }).NoShrink()
-				medium(t)
-				kui.Text(func() string { return ctrl.SnapSig.Get().CWD }).FontSize(a.fs(FontXS)).Monospace().Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary }).MaxLines(1, true).Ellipsis("…").Grow(1).MinWidth(0)
-			})
-			kui.Wrap("仅支持只读对话；启用后才能修改文件或运行命令，执行前仍按审批规则确认。").FontSize(a.fs(FontXS)).LineHeight(17).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
-		})
-		b := a.secBtn(func() string { return "启用工程操作" }, "btn-open-enable-workspace", func() {
-			ctrl.EnableDialogSig.Set(true)
-		}).NoShrink()
-		b.PadXY(10, 0)
-	})
-}
-
-func targetDescriptorText(a *DesktopApp, s session.Snapshot, summary bool) string {
-	ref := s.Model
-	tid := s.TargetID
-	if summary {
-		tid = s.SummaryTargetID
-	}
-	v := a.catState.ViewSig.Get()
-	proto, ep, cred := "", "", ""
-	for _, p := range v.Providers {
-		for _, m := range p.Models {
-			match := m.TargetID != "" && m.TargetID == tid
-			if !match && !summary && p.Spec.ID == ref.Provider && m.ModelID == ref.Model {
-				match = true
-			}
-			if match {
-				proto = p.Spec.APIType
-				ep = p.Spec.Endpoint
-				cred = "none"
-				if p.Spec.EnvVar != "" {
-					cred = "env:" + p.Spec.EnvVar
-				}
-			}
-		}
-	}
-	return "协议 " + proto + " · Endpoint " + ep + " · 凭据来源 " + cred + " · TargetID " + tid
-}
-
 func questionStillCurrent(ctrl *SessionController, id string) bool {
 	for _, q := range ctrl.QuestionsSig.Get() {
 		if q.ID == id {
@@ -1239,28 +1052,63 @@ func buildJobsPanel(a *DesktopApp, ctrl *SessionController) {
 	container := kui.Column().FillWidth().Gap(8).Key("jobs-panel")
 	container.Children(func() {
 		renderGroup := func(service bool) {
-			jobs := ctrl.JobsSig.Get()
-			var filtered []session.JobSummary
-			for _, j := range jobs {
-				if j.Service == service {
-					filtered = append(filtered, j)
+			kui.Show(func() bool {
+				for _, j := range ctrl.JobsSig.Get() {
+					if j.Service == service {
+						return true
+					}
 				}
-			}
-			if len(filtered) == 0 {
-				return
-			}
-			title := "后台作业"
-			if service {
-				title = "并行服务（服务可与其他操作同时修改文件。停止任务不会终止服务。）"
-			}
-			box := kui.Column().FillWidth().Gap(4)
-			box.Children(func() {
-				t := kui.Text(title).FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
-				semibold(t)
-				for _, j := range filtered {
-					jj := j
-					buildJobRow(a, ctrl, jj)
+				return false
+			}, func() {
+				title := "后台作业"
+				icon := "square-terminal"
+				if service {
+					title = "并行服务"
+					icon = "plug"
 				}
+				card := kui.Column().FillWidth().
+					Background(func() kui.Color { return a.activePaletteOnUI().BgCard }).
+					Radius(RadiusItem).PadXY(12, 8).Gap(8)
+				if service {
+					card.Key("jobs-group-service")
+				} else {
+					card.Key("jobs-group")
+				}
+				card.Children(func() {
+					head := kui.Row().FillWidth().Gap(8).Align(kui.AlignCenter)
+					head.Children(func() {
+						lucideIcon(icon, 13, func() kui.Color { return a.activePaletteOnUI().Accent })
+						t := kui.Text(title).FontSize(a.fs(FontSM)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
+						semibold(t)
+						kui.Text(func() string {
+							n := 0
+							for _, j := range ctrl.JobsSig.Get() {
+								if j.Service == service {
+									n++
+								}
+							}
+							return fmt.Sprintf("%d 项", n)
+						}).FontSize(a.fs(Font2XS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+						kui.Spacer()
+					})
+					if service {
+						kui.Wrap("服务可与其他操作同时修改文件。停止任务不会终止服务。").
+							FontSize(a.fs(Font2XS)).LineHeight(15).FillWidth().
+							Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+					}
+					kui.Each(func() []session.JobSummary {
+						jobs := ctrl.JobsSig.Get()
+						out := make([]session.JobSummary, 0, len(jobs))
+						for _, j := range jobs {
+							if j.Service == service {
+								out = append(out, j)
+							}
+						}
+						return out
+					}, func(j session.JobSummary) string { return string(j.ID) }, func(j session.JobSummary) {
+						buildJobRow(a, ctrl, j)
+					})
+				})
 			})
 		}
 		renderGroup(false)
@@ -1280,18 +1128,37 @@ func buildJobRow(a *DesktopApp, ctrl *SessionController, j session.JobSummary) {
 	unknown := j.State == session.JobUnknown || j.NeedsReview
 	st := JobStatusLabel(j)
 	keySuffix := string(j.ID)
-	box := kui.Column().FillWidth().Background(func() kui.Color { return a.activePaletteOnUI().BgCard }).Radius(RadiusItem).PadXY(12, 8).Gap(4)
+	row := kui.Column().FillWidth().Gap(6)
 	if unknown {
-		box.Key("job-unknown-" + keySuffix)
+		row.Key("job-unknown-" + keySuffix)
 	}
-	box.Children(func() {
-		r := kui.Row().Gap(8).Align(kui.AlignCenter)
-		r.Children(func() {
-			kui.Text(j.Command).FontSize(a.fs(FontSM)).Monospace().MaxLines(1, true).Ellipsis("…").Grow(1).MinWidth(0).Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
+	miniBtn := func(label, key string, fn func()) *kui.Node {
+		b := a.secBtn(func() string { return label }, key, fn)
+		b.Height(24).PadXY(8, 0).FontSize(a.fs(Font2XS))
+		return b
+	}
+	row.Children(func() {
+		head := kui.Row().FillWidth().Gap(8).Align(kui.AlignCenter)
+		head.Children(func() {
+			if unknown {
+				lucideIcon("triangle-exclamation-point", 13, func() kui.Color { return a.activePaletteOnUI().Warn })
+			}
+			kui.Text(j.Command).FontSize(a.fs(FontSM)).Monospace().
+				MaxLines(1, true).Ellipsis("…").Grow(1).MinWidth(0).
+				Tooltip(j.Command).
+				Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
 			a.staticChip(st, jobChipTone(j, unknown))
+			if !unknown {
+				if !ctrl.SnapSig.Get().ReadOnly && (j.State == session.JobRunning || j.State == session.JobStarting) {
+					miniBtn("终止作业", "cancel-job-"+keySuffix, func() { ctrl.CancelJob(j.ID) })
+				}
+				miniBtn("查看输出", "job-output-"+keySuffix, func() { ctrl.ReadJobOutput(j.ID) })
+			}
 		})
 		if unknown {
-			kui.Text("请先检查进程是否已退出；只记录核实，不会终止进程。受阻的冲突操作需核实后才放行。").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+			kui.Wrap("请先检查进程是否已退出；只记录核实，不会终止进程。受阻的冲突操作需核实后才放行。").
+				FontSize(a.fs(FontXS)).LineHeight(16).FillWidth().
+				Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
 			if ctrl.SnapSig.Get().ReadOnly {
 				kui.Text("只读查看，不能记录作业核实。").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
 				return
@@ -1308,21 +1175,26 @@ func buildJobRow(a *DesktopApp, ctrl *SessionController, j session.JobSummary) {
 			})
 			return
 		}
-		r3 := kui.Row().Gap(8).Align(kui.AlignCenter)
-		r3.Children(func() {
-			if !ctrl.SnapSig.Get().ReadOnly && (j.State == session.JobRunning || j.State == session.JobStarting) {
-				a.secBtn(func() string { return "终止作业" }, "cancel-job-"+keySuffix, func() { ctrl.CancelJob(j.ID) }).FontSize(a.fs(FontXS)).Height(26).PadXY(10, 0)
-			}
-			b := a.secBtn(func() string { return "查看输出" }, "job-output-"+keySuffix, func() { ctrl.ReadJobOutput(j.ID) })
-			b.FontSize(a.fs(FontXS)).Height(26).PadXY(10, 0)
-			kui.Show(func() bool { return ctrl.JobGapSig.Get()[j.ID] }, func() {
-				kui.Text("输出存在缺口（较早输出已截断）").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().Warn })
-			})
+		kui.Show(func() bool { return ctrl.JobGapSig.Get()[j.ID] }, func() {
+			kui.Text("输出存在缺口（较早输出已截断）").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().Warn })
 		})
 		kui.Show(func() bool { return ctrl.JobOutSig.Get()[j.ID] != "" }, func() {
-			out := kui.Column().FillWidth().Background(func() kui.Color { return a.activePaletteOnUI().BgInput }).Radius(RadiusItem).PadXY(10, 6)
+			out := kui.Column().FillWidth().Background(func() kui.Color { return a.activePaletteOnUI().BgInput }).
+				Radius(RadiusControl).PadXY(10, 8)
 			out.Children(func() {
-				kui.Text(func() string { return ctrl.JobOutSig.Get()[j.ID] }).FontSize(a.fs(FontXS)).Monospace().Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+				sc := kui.Scroll().FillWidth().Height(func() float64 {
+					txt := ctrl.JobOutSig.Get()[j.ID]
+					n := strings.Count(strings.TrimSuffix(txt, "\n"), "\n") + 1
+					if n > 8 {
+						n = 8
+					}
+					return float64(n)*18 + 4
+				})
+				sc.Children(func() {
+					kui.Wrap(func() string { return ctrl.JobOutSig.Get()[j.ID] }).
+						FillWidth().FontSize(a.fs(FontXS)).Monospace().LineHeight(18).
+						Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+				})
 			})
 		})
 	})

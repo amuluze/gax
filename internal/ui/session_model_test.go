@@ -248,7 +248,7 @@ func newBaseController(t *testing.T, inst string, seq uint64) (*fakePoster, *fak
 	t.Helper()
 	st := baseStamp(inst, seq, "gen1", 1, "L1", 1)
 	obs := &fakeObs{
-		snap:      session.Snapshot{View: st.View, Stamp: st, State: session.StateIdle, TargetConfirmed: true, TargetID: "p/m"},
+		snap:      session.Snapshot{View: st.View, Stamp: st, State: session.StateIdle, TargetID: "p/m"},
 		histEntry: map[message.EntryID]session.HistoryItem{},
 	}
 	sess := &fakeSess{id: "s1", obs: obs, ctrl: &fakeCtrl{}, jobs: &fakeJobs{}}
@@ -263,7 +263,7 @@ func newBaseController(t *testing.T, inst string, seq uint64) (*fakePoster, *fak
 func TestK18GapDirect(t *testing.T) {
 	st := baseStamp("i1", 5, "gen1", 1, "L1", 1)
 	sub1 := newFakeSub()
-	obs := &fakeObs{snap: session.Snapshot{View: st.View, Stamp: st, State: session.StateIdle, TargetConfirmed: true}, curSub: sub1, histEntry: map[message.EntryID]session.HistoryItem{}}
+	obs := &fakeObs{snap: session.Snapshot{View: st.View, Stamp: st, State: session.StateIdle}, curSub: sub1, histEntry: map[message.EntryID]session.HistoryItem{}}
 	sess := &fakeSess{id: "s1", obs: obs, ctrl: &fakeCtrl{}, jobs: &fakeJobs{}}
 	fp := &fakePoster{}
 	ctrl := NewSessionController(sess, NewUIDelivery(fp.post, "snapshot"), nil)
@@ -301,7 +301,7 @@ func TestK18GapDirect(t *testing.T) {
 
 func TestK38BlockVersionDedupForeignViewAndFailedStreamsLifecycle(t *testing.T) {
 	st := baseStamp("i1", 10, "gen1", 1, "L1", 1)
-	snap := session.Snapshot{View: st.View, Stamp: st, State: session.StateRunning, TargetConfirmed: true,
+	snap := session.Snapshot{View: st.View, Stamp: st, State: session.StateRunning,
 		FailedStreams: []session.StreamPreview{{Run: "r0", Block: 0, Kind: "text", Text: "failed-instance-preview", Version: 1}},
 	}
 	sub := newFakeSub()
@@ -355,7 +355,7 @@ func TestK38BlockVersionDedupForeignViewAndFailedStreamsLifecycle(t *testing.T) 
 
 func TestK44ReferenceHoldsSubsequentApprovalAtBarrier(t *testing.T) {
 	st := baseStamp("i1", 20, "gen1", 1, "L1", 1)
-	snap := session.Snapshot{View: st.View, Stamp: st, State: session.StateRunning, TargetConfirmed: true}
+	snap := session.Snapshot{View: st.View, Stamp: st, State: session.StateRunning}
 	sub := newFakeSub()
 	gate := make(chan struct{})
 	obs := &fakeObs{snap: snap, curSub: sub, snapGate: gate, histEntry: map[message.EntryID]session.HistoryItem{}}
@@ -583,7 +583,7 @@ func TestLongSessionTranscriptKeepsNewestEntries(t *testing.T) {
 	leaf := entries[total-1].ID
 	st := baseStamp("i1", 5, "gen1", 1, leaf, total)
 	obs := &fakeObs{
-		snap:      session.Snapshot{View: st.View, Stamp: st, State: session.StateIdle, TargetConfirmed: true, TargetID: "p/m"},
+		snap:      session.Snapshot{View: st.View, Stamp: st, State: session.StateIdle, TargetID: "p/m"},
 		histEntry: map[message.EntryID]session.HistoryItem{},
 	}
 	// Kernel semantics: token "" is the oldest page, Next walks forward.
@@ -715,7 +715,7 @@ func TestHistoryEntryFetchFailureFallsBackToFullRefresh(t *testing.T) {
 	leaf := entries[total-2].ID
 	st := baseStamp("i1", 5, "gen1", 1, leaf, total-1)
 	obs := &fakeObs{
-		snap:      session.Snapshot{View: st.View, Stamp: st, State: session.StateIdle, TargetConfirmed: true},
+		snap:      session.Snapshot{View: st.View, Stamp: st, State: session.StateIdle},
 		histEntry: map[message.EntryID]session.HistoryItem{}, // HistoryEntry always fails
 	}
 	// The kernel already holds the newest entry, but the baseline snapshot is at

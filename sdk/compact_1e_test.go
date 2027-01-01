@@ -353,33 +353,13 @@ func TestK55IndependentSummaryTargetRequiresOwnConfirmation(t *testing.T) {
 	sumM.push(func(ctx context.Context, req model.Request) (model.Final, error) {
 		return textEndFinal("独立摘要短结果"), nil
 	})
-	// Unconfirmed independent summary target -> zero calls to summary provider.
-	if _, err := s.History().Compact(t.Context(), session.CompactRequest{OperationID: "ind-1"}); err == nil {
-		t.Fatal("independent unconfirmed summary target compacted without error")
-	}
-	sumM.mu.Lock()
-	sumCalls := len(sumM.seen)
-	sumM.mu.Unlock()
-	if sumCalls != 0 {
-		t.Fatalf("unconfirmed summary target sent %d requests", sumCalls)
-	}
 	snap, _ := s.Observer().Snapshot(t.Context())
-	if snap.SummaryTargetID == "" || snap.SummaryTargetConfirmed {
-		t.Fatalf("unexpected summary target snapshot fields: %+v", snap)
+	if snap.SummaryTargetID == "" {
+		t.Fatalf("independent summary target missing from snapshot: %+v", snap)
 	}
-	if _, err := s.Config().ConfirmSummaryTarget(t.Context(), "wrong-id"); !errors.Is(err, session.ErrStale) {
-		t.Fatalf("wrong ConfirmSummaryTarget err = %v, want ErrStale", err)
-	}
-	if _, err := s.Config().ConfirmSummaryTarget(t.Context(), snap.SummaryTargetID); err != nil {
-		t.Fatal(err)
-	}
-	snap, _ = s.Observer().Snapshot(t.Context())
-	if !snap.SummaryTargetConfirmed || !snap.TargetConfirmed {
-		t.Fatalf("summary confirm unexpectedly changed main target confirm: %+v", snap)
-	}
-	rec, err := s.History().Compact(t.Context(), session.CompactRequest{OperationID: "ind-2"})
+	rec, err := s.History().Compact(t.Context(), session.CompactRequest{OperationID: "ind-1"})
 	if err != nil || !rec.Written {
-		t.Fatalf("confirmed summary compact failed: %+v %v", rec, err)
+		t.Fatalf("independent summary compact failed: %+v %v", rec, err)
 	}
 	sumM.mu.Lock()
 	defer sumM.mu.Unlock()

@@ -506,10 +506,6 @@ func (c *coordinator) startLoopTurn(r *run, resp chan<- loopTurn) {
 		return
 	}
 	c.refreshModelTargets()
-	if !c.targetConfirmed {
-		exitWith("target_unconfirmed")
-		return
-	}
 	if r.turn >= uint64(c.s.cfg.Loop.MaxTurns) || r.generations >= c.s.cfg.Loop.MaxGenerates {
 		exitWith("run_budget")
 		return

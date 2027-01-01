@@ -72,15 +72,12 @@ func TestS10DesktopWorkspaceRepairReopenAndRebind(t *testing.T) {
 	ctrl := app.ActiveCtrl()
 	pumpTesterUntil(t, tester, "s10 session baseline", func() bool { return ctrl.SnapSig.Peek().Stamp.At.Instance != "" })
 
-	if _, err := sess.Config().SetWorkspaceEnabled(t.Context(), ctrl.SnapSig.Peek().WorkspaceID, true); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := sess.Config().SetApprovalMode(t.Context(), session.ApprovalYolo); err != nil {
 		t.Fatal(err)
 	}
 	ctrl.RetryLoadOnUI()
-	pumpTesterUntil(t, tester, "workspace enabled for s10", func() bool {
-		return ctrl.SnapSig.Peek().WorkspaceEnabled && ctrl.SnapSig.Peek().ApprovalMode == session.ApprovalYolo
+	pumpTesterUntil(t, tester, "approval mode yolo for s10", func() bool {
+		return ctrl.SnapSig.Peek().ApprovalMode == session.ApprovalYolo
 	})
 
 	ctrl.OnDraftEdited("修复 Add 函数失败测试")
@@ -200,11 +197,6 @@ func TestS10DesktopWorkspaceRepairReopenAndRebind(t *testing.T) {
 		gotAbs, _ := filepath.EvalSymlinks(gotCWD)
 		return gotAbs != "" && gotAbs == wantAbs
 	})
-	ctrlAfter := app.ActiveCtrl()
-	snapAfter := ctrlAfter.SnapSig.Peek()
-	if snapAfter.WorkspaceEnabled {
-		t.Fatal("after Rebind workspace must require re-authorization (WorkspaceEnabled=false)")
-	}
 	if prov.calls() != callsBeforeRebind {
 		t.Fatal("after Rebind no model request may auto-continue")
 	}

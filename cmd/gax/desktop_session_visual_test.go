@@ -603,19 +603,6 @@ func runSessionVisualScenario(
 	}); err != nil {
 		return err
 	}
-	if err := uiStep(func() {
-		ctrl := desktop.ActiveCtrl()
-		ctrl.EnableWorkspace(true)
-		ctrl.ConfirmTarget(false)
-	}); err != nil {
-		return err
-	}
-	if err := waitUntil("workspace and target enabled/confirmed", 10*time.Second, func() bool {
-		s := desktop.ActiveCtrl().SnapSig.Peek()
-		return s.WorkspaceEnabled && s.TargetConfirmed
-	}); err != nil {
-		return err
-	}
 
 	// 1-2. Waiting for first token, then live reasoning stream.
 	g1a := make(chan struct{})

@@ -189,7 +189,7 @@ func TestPaletteDialogFocusAndKeyboardNavigation(t *testing.T) {
 	}
 }
 
-func TestSessionDialogsFirstRunAndQueue(t *testing.T) {
+func TestSessionDialogsQueueModal(t *testing.T) {
 	r, dataDir := newUITestRuntime(t, &uiScriptProvider{}, nil)
 	var app *DesktopApp
 	tester := kui.NewTester(func() {
@@ -208,20 +208,6 @@ func TestSessionDialogsFirstRunAndQueue(t *testing.T) {
 	pumpTesterUntil(t, tester, "controller baseline snapshot", func() bool {
 		return ctrl.SnapSig.Peek().Stamp.At.Instance != ""
 	})
-
-	ctrl.EnableDialogSig.Set(true)
-	tester.Pump()
-	if tester.FindKey("pg-first-run-mode") == nil || !tester.HasText("启用工程操作") {
-		t.Fatal("first-run enable dialog should render")
-	}
-	if tester.FindKey("btn-enable-workspace") == nil {
-		t.Fatal("enable confirm button missing")
-	}
-	tester.Engine().HandleKey(kui.KeyEvent{Key: "Escape"})
-	tester.Pump()
-	if ctrl.EnableDialogSig.Peek() {
-		t.Fatal("Esc should sync EnableDialogSig back to false")
-	}
 
 	ctrl.ShowPendingPanelSig.Set(true)
 	tester.Pump()

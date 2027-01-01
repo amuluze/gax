@@ -74,19 +74,6 @@ func (c *coordinator) compactMaxOutput(modelID string) int {
 	return out
 }
 
-func (c *coordinator) summaryRouteReady() error {
-	if c.summarySameAsMain || (c.summaryTarget.Provider == c.model.Provider && c.summaryTarget.Model == c.model.Model) {
-		if !c.targetConfirmed {
-			return fmt.Errorf("%w: target_unconfirmed", session.ErrConflict)
-		}
-		return nil
-	}
-	if !c.summaryConfirmed {
-		return fmt.Errorf("%w: summary_target_unconfirmed", session.ErrConflict)
-	}
-	return nil
-}
-
 func (c *coordinator) makeCompactState(id string, manual bool, runID message.RunID) *compactState {
 	wctx, cancel := context.WithCancel(context.Background())
 	return &compactState{
@@ -113,12 +100,6 @@ func (c *coordinator) applyCompactPlan(cs *compactState, plan compact.Plan, prov
 // errors so callers can deliver honest receipts.
 func (c *coordinator) buildCompactPlan(keepRecentTurns int) (compact.Plan, model.Provider, string, error) {
 	c.refreshModelTargets()
-	if err := c.summaryRouteReady(); err != nil {
-		return compact.Plan{}, nil, "target_unconfirmed", err
-	}
-	if c.summarySameAsMain {
-		c.summaryConfirmed = c.targetConfirmed
-	}
 	entries := historyEntriesFor(c.history)
 	protected := make(map[message.EntryID]bool)
 	for _, id := range c.unconsumedJobNotesOnPath() {
@@ -179,9 +160,6 @@ func (s *Session) Compact(ctx context.Context, req session.CompactRequest) (sess
 				return compactCall{}, fmt.Errorf("%w: stopping_rejects_compact", session.ErrBusy)
 			}
 			c.refreshModelTargets()
-			if err := c.summaryRouteReady(); err != nil {
-				return compactCall{}, err
-			}
 			cs := c.makeCompactState(opID, true, c.active.id)
 			cs.pending = true
 			c.compact = cs
@@ -363,9 +341,6 @@ func (s *Session) prepareInlineCompact(ctx context.Context, r *run) (*compactSta
 			return nil, session.ErrBusy
 		}
 		c.refreshModelTargets()
-		if !c.targetConfirmed {
-			return nil, fmt.Errorf("%w: target_unconfirmed", session.ErrConflict)
-		}
 		plan, prov, reason, err := c.buildCompactPlan(1)
 		if reason == "insufficient_history" {
 			return nil, compact.ErrNoCut
@@ -468,10 +443,6 @@ func (c *coordinator) finishCompact(cs *compactState) {
 	c.refreshModelTargets()
 	if c.summaryTarget.TargetID != cs.summaryTargetID {
 		c.completeCompact(cs, session.CompactReceipt{Written: false, Reason: "target_changed"}, nil)
-		return
-	}
-	if err := c.summaryRouteReady(); err != nil {
-		c.completeCompact(cs, session.CompactReceipt{Written: false, Reason: "target_unconfirmed"}, nil)
 		return
 	}
 	entries := historyEntriesFor(c.history)

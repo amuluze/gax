@@ -249,11 +249,7 @@ func (s *Session) Export(ctx context.Context, req session.ExportRequest) (sessio
 		if err := writeExportFile(tmp, "history.jsonl", data, 0o600); err != nil {
 			return session.ExportResult{}, err
 		}
-		metaCopy := capture.meta
-		metaCopy.WorkspaceEnabled = false
-		metaCopy.ConfirmedTargetID = ""
-		metaCopy.ConfirmedSummaryTargetID = ""
-		if err := writeExportJSON(tmp, "state.json", exportMetaStateOf(metaCopy)); err != nil {
+		if err := writeExportJSON(tmp, "state.json", exportMetaStateOf(capture.meta)); err != nil {
 			return session.ExportResult{}, err
 		}
 		res.Entries = len(entries)
@@ -269,7 +265,6 @@ func (s *Session) Export(ctx context.Context, req session.ExportRequest) (sessio
 				return session.ExportResult{}, err
 			}
 		}
-		res.Lossy = []string{"WorkspaceEnabled, target confirmations, and authorization claims reset; native JSONL retained"}
 		if err := writeExportJSON(tmp, "manifest.json", map[string]any{
 			"format": "gax-export/1", "mode": "backup", "entries": res.Entries,
 			"point": res.Point, "lossy": res.Lossy, "containsOpaque": res.ContainsOpaque, "blobs": len(blobs),
@@ -339,37 +334,33 @@ type exportPositionDisk struct {
 }
 
 type exportMetaDisk struct {
-	Session                  message.SessionID       `json:"session"`
-	MetaCASRevision          uint64                  `json:"metaRevision"`
-	Position                 exportPositionDisk      `json:"position"`
-	Leaf                     message.EntryID         `json:"leafID"`
-	WorkspaceID              string                  `json:"workspaceID"`
-	WorkspaceEnabled         bool                    `json:"workspaceEnabled"`
-	ConfirmedTargetID        string                  `json:"confirmedTargetID"`
-	ConfirmedSummaryTargetID string                  `json:"confirmedSummaryTargetID"`
-	Pending                  []message.PendingRecord `json:"pending"`
-	Restores                 []message.RestoreBatch  `json:"restores"`
-	Archived                 bool                    `json:"archived"`
-	Draft                    message.DraftState      `json:"draft"`
-	Staged                   []message.StagedInput   `json:"staged"`
-	ModelProvider            string                  `json:"modelProvider"`
-	ModelID                  string                  `json:"modelId"`
-	ThinkingLevel            string                  `json:"thinkingLevel"`
-	ThinkingBudgetTokens     int                     `json:"thinkingBudgetTokens"`
-	ApprovalMode             string                  `json:"approvalMode"`
-	CWD                      string                  `json:"cwd"`
-	Title                    string                  `json:"title"`
-	EntryCount               int                     `json:"entryCount"`
-	CreatedAt                time.Time               `json:"createdAt"`
-	UpdatedAt                time.Time               `json:"updatedAt"`
+	Session              message.SessionID       `json:"session"`
+	MetaCASRevision      uint64                  `json:"metaRevision"`
+	Position             exportPositionDisk      `json:"position"`
+	Leaf                 message.EntryID         `json:"leafID"`
+	WorkspaceID          string                  `json:"workspaceID"`
+	Pending              []message.PendingRecord `json:"pending"`
+	Restores             []message.RestoreBatch  `json:"restores"`
+	Archived             bool                    `json:"archived"`
+	Draft                message.DraftState      `json:"draft"`
+	Staged               []message.StagedInput   `json:"staged"`
+	ModelProvider        string                  `json:"modelProvider"`
+	ModelID              string                  `json:"modelId"`
+	ThinkingLevel        string                  `json:"thinkingLevel"`
+	ThinkingBudgetTokens int                     `json:"thinkingBudgetTokens"`
+	ApprovalMode         string                  `json:"approvalMode"`
+	CWD                  string                  `json:"cwd"`
+	Title                string                  `json:"title"`
+	EntryCount           int                     `json:"entryCount"`
+	CreatedAt            time.Time               `json:"createdAt"`
+	UpdatedAt            time.Time               `json:"updatedAt"`
 }
 
 func exportMetaStateOf(m journal.Meta) exportMetaDisk {
 	return exportMetaDisk{
 		Session: m.Session, MetaCASRevision: m.MetaCASRevision,
 		Position: exportPositionDisk{Generation: m.Position.Generation, Offset: m.Position.Offset},
-		Leaf:     m.Leaf, WorkspaceID: m.WorkspaceID, WorkspaceEnabled: m.WorkspaceEnabled,
-		ConfirmedTargetID: m.ConfirmedTargetID, ConfirmedSummaryTargetID: m.ConfirmedSummaryTargetID,
+		Leaf:     m.Leaf, WorkspaceID: m.WorkspaceID,
 		Pending: m.Pending, Restores: m.Restores, Archived: m.Archived, Draft: m.Draft, Staged: m.Staged,
 		ModelProvider: m.ModelProvider, ModelID: m.ModelID, ThinkingLevel: m.ThinkingLevel,
 		ThinkingBudgetTokens: m.ThinkingBudgetTokens, ApprovalMode: m.ApprovalMode,

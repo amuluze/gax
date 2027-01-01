@@ -31,6 +31,10 @@ type SessionController struct {
 	obs   session.Observer
 	d     *UIDelivery
 	onNew func(s session.Session, background bool)
+	// SaveDefaultApproval persists the user-layer default for new sessions;
+	// the app binds Runtime.SetDefaultApprovalMode, unit tests without a
+	// runtime leave it nil.
+	SaveDefaultApproval func(context.Context, session.ApprovalMode) error
 
 	// Kite signals (read by view bindings on UI thread; written only on UI thread).
 	SnapSig      *kui.Signal[session.Snapshot]
@@ -66,7 +70,6 @@ type SessionController struct {
 	TreeDraftActionSig      *kui.Signal[string]
 	TreeModeSig             *kui.Signal[string]
 	ShowSessionMenuSig      *kui.Signal[bool]
-	EnableDialogSig         *kui.Signal[bool]
 	VerifChoiceSig          *kui.Signal[string]
 	VerifChoiceKeySig       *kui.Signal[string]
 	VerifBusySig            *kui.Signal[bool]
@@ -179,7 +182,6 @@ func NewSessionController(sess session.Session, d *UIDelivery, onNew func(s sess
 		TreeDraftActionSig:      newSignal("preserve"),
 		TreeModeSig:             newSignal("navigate"),
 		ShowSessionMenuSig:      newSignal(false),
-		EnableDialogSig:         newSignal(false),
 		VerifChoiceSig:          newSignal(""),
 		VerifChoiceKeySig:       newSignal(""),
 		VerifBusySig:            newSignal(false),
@@ -424,13 +426,6 @@ func (c *SessionController) maybeAutoSubmitAfterLoadOnUI() {
 	c.autoSubmitFiles = nil
 	if c.snap.Stamp.At.Instance == "" {
 		return // first load will retry this once the snapshot is known
-	}
-	if !c.snap.TargetConfirmed {
-		if len(paths) > 0 {
-			c.AttachImages(paths)
-		}
-		c.ActionErrSig.Set("发送目标未确认，请先确认发送目标。")
-		return
 	}
 	if len(paths) > 0 {
 		c.AttachImagesThenSubmit(paths)
@@ -1237,7 +1232,7 @@ func (c *SessionController) applyOneEventOnUI(ev session.Event) {
 			c.refreshSnapshotOnUI()
 			return
 		}
-		if ve.Reason == "navigate" || ve.Reason == "compact" || ve.Reason == "workspace_changed" || ve.Reason == "target_changed" {
+		if ve.Reason == "navigate" || ve.Reason == "compact" {
 			c.FailedSig.Set([]session.StreamPreview{})
 			c.blocks = map[string]session.StreamPreview{}
 			c.StreamsSig.Set([]session.StreamPreview{})
@@ -1655,12 +1650,6 @@ func (c *SessionController) SubmitDraft(continueRun bool) {
 	if c.SubmitInFlightSig.Peek() || c.CancellingAdmissionSig.Peek() {
 		return
 	}
-	if s := c.snap; s.Stamp.At.Instance != "" && !s.TargetConfirmed {
-		// Keep the draft and never let an unconfirmed target reach admission/run:
-		// the target banner is the explicit confirmation surface.
-		c.ActionErrSig.Set("发送目标未确认，请先确认发送目标。")
-		return
-	}
 	rawDraft := c.DraftSig.Peek()
 	text := strings.TrimSpace(rawDraft)
 	if text == "" && !continueRun && len(c.PendingFilesSig.Peek()) == 0 {
@@ -1948,33 +1937,26 @@ func (c *SessionController) Respond(requestID, decision string) {
 	})
 }
 
-func (c *SessionController) ConfirmTarget(summary bool) {
-	id := c.snap.TargetID
-	if summary {
-		id = c.snap.SummaryTargetID
-	}
-	go c.simpleOpWorker("确认目标失败：", func(ctx context.Context) error {
-		if summary {
-			_, err := c.sess.Config().ConfirmSummaryTarget(ctx, id)
-			return err
-		}
-		_, err := c.sess.Config().ConfirmTarget(ctx, id)
-		return err
-	}, func() { c.refreshSnapshotOnUI() })
-}
-
-func (c *SessionController) EnableWorkspace(enabled bool) {
-	wid := c.snap.WorkspaceID
-	go c.simpleOpWorker("工作区启用失败：", func(ctx context.Context) error {
-		_, err := c.sess.Config().SetWorkspaceEnabled(ctx, wid, enabled)
-		return err
-	}, func() { c.refreshSnapshotOnUI() })
-}
-
 func (c *SessionController) SetApprovalMode(mode session.ApprovalMode) {
 	go c.simpleOpWorker("保存审批模式失败：", func(ctx context.Context) error {
 		_, err := c.sess.Config().SetApprovalMode(ctx, mode)
 		return err
+	}, func() { c.refreshSnapshotOnUI() })
+}
+
+// SetApprovalModeDefault applies mode to this session and, once that is
+// durable, persists it as the default for new sessions (Settings → 常规 →
+// 审批模式). A failure of the second step keeps the session change and
+// reports the error.
+func (c *SessionController) SetApprovalModeDefault(mode session.ApprovalMode) {
+	go c.simpleOpWorker("保存审批模式失败：", func(ctx context.Context) error {
+		if _, err := c.sess.Config().SetApprovalMode(ctx, mode); err != nil {
+			return err
+		}
+		if c.SaveDefaultApproval == nil {
+			return nil
+		}
+		return c.SaveDefaultApproval(ctx, mode)
 	}, func() { c.refreshSnapshotOnUI() })
 }
 

@@ -12,6 +12,7 @@ import (
 	"github.com/amu/gax/internal/termhost"
 	"github.com/amu/gax/sdk/message"
 	"github.com/amu/gax/sdk/model"
+	"github.com/amu/gax/sdk/session"
 	kui "github.com/amuluze/kite/ui"
 )
 
@@ -224,6 +225,35 @@ func (a *DesktopApp) settingsRow(title, desc string, control func()) {
 	})
 }
 
+// approvalModeDesc describes one approval tier for the Settings row; the write
+// text is the desktop.md §5.4 copy.
+func approvalModeDesc(m session.ApprovalMode) string {
+	switch m {
+	case session.ApprovalAlwaysAsk:
+		return "写入与执行命令前都请求确认。"
+	case session.ApprovalYolo:
+		return "读取、写入与执行全部自动；硬拒绝与项目下限仍然生效。"
+	default:
+		return "读取与写入自动允许；执行命令前请求确认。"
+	}
+}
+
+// approvalSettingsRow is the 审批模式 row: the description follows the shown
+// tier and a hint states that a change also becomes the default for new
+// sessions (the per-session override stays in the first-run dialog).
+func (a *DesktopApp) approvalSettingsRow(desc func() string, control func()) {
+	r := kui.Row().FillWidth().PadXY(0, 10).Gap(16).Align(kui.AlignCenter)
+	r.Children(func() {
+		lc := kui.Column().Grow(1).Gap(2)
+		lc.Children(func() {
+			medium(kui.Text("审批模式").FontSize(a.fs(FontMD)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary }))
+			kui.Text(desc).FontSize(a.fs(FontXS)).LineHeight(16).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+			kui.Text("修改同时设为新会话的默认档位。").FontSize(a.fs(FontXS)).LineHeight(16).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+		})
+		control()
+	})
+}
+
 // valueBox renders a 180x30 (or custom width) bg-input r6 value display box.
 func (a *DesktopApp) valueBox(width float64, text func() string, mono bool, trailing string) *kui.Node {
 	b := kui.Row().Width(width).Height(30).NoShrink().Background(func() kui.Color { return a.activePaletteOnUI().BgInput }).
@@ -392,12 +422,11 @@ func (a *DesktopApp) buildGeneralSettingsTab() {
 			})
 			a.settingsDivider()
 			ctrl := a.ActiveCtrl()
-			apDesc := "读取与写入自动允许；执行命令前请求确认。"
 			if ctrl != nil {
 				apLabel := kui.NewSignal(ApprovalLabel(ctrl.SnapSig.Peek().ApprovalMode))
 				kui.Watch(apLabel.Get, func(v, _ string) {
 					if m := ApprovalModeForLabel(v); m != "" && m != ctrl.SnapSig.Peek().ApprovalMode {
-						ctrl.SetApprovalMode(m)
+						ctrl.SetApprovalModeDefault(m)
 					}
 				})
 				kui.Watch(func() string { return ApprovalLabel(ctrl.SnapSig.Get().ApprovalMode) }, func(lbl string, _ string) {
@@ -405,7 +434,9 @@ func (a *DesktopApp) buildGeneralSettingsTab() {
 						apLabel.Set(lbl)
 					}
 				})
-				a.settingsRow("审批模式", apDesc, func() {
+				a.approvalSettingsRow(func() string {
+					return approvalModeDesc(ctrl.SnapSig.Get().ApprovalMode)
+				}, func() {
 					a.dropdownControl(180, func() string { return apLabel.Get() }, false, apOpen, "select-approval-mode", func(close func()) {
 						for _, lbl := range ApprovalOptionLabels {
 							l := lbl
@@ -416,30 +447,9 @@ func (a *DesktopApp) buildGeneralSettingsTab() {
 						}
 					})
 				})
-				a.settingsDivider()
-				a.settingsRow("工程操作", "按会话启用文件与命令工具授权。", func() {
-					st := kui.Row().Gap(10).Align(kui.AlignCenter)
-					st.Children(func() {
-						kui.Text(func() string {
-							s := ctrl.SnapSig.Get()
-							if s.WorkspaceEnabled {
-								return "工作区已启用"
-							}
-							return "工作区未启用"
-						}).FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
-						a.secBtn(func() string {
-							if ctrl.SnapSig.Get().WorkspaceEnabled {
-								return "停用本次工程操作"
-							}
-							return "启用工程操作"
-						}, "btn-toggle-workspace", func() {
-							ctrl.EnableWorkspace(!ctrl.SnapSig.Peek().WorkspaceEnabled)
-						})
-					})
-				})
 			} else {
-				a.settingsRow("审批模式", apDesc, func() {
-					a.valueBox(180, func() string { return "读写自动" }, false, "chevron-down")
+				a.approvalSettingsRow(func() string { return approvalModeDesc(session.ApprovalYolo) }, func() {
+					a.valueBox(180, func() string { return "全部自动" }, false, "chevron-down")
 				})
 			}
 		})
@@ -1162,7 +1172,7 @@ func (a *DesktopApp) buildAboutSettingsTab() {
 	brand.Children(func() {
 		r := kui.Row().Gap(8).Align(kui.AlignCenter)
 		r.Children(func() {
-			kui.Column().Width(18).Height(18).Radius(RadiusControl).Background(func() kui.Color { return a.activePaletteOnUI().Accent })
+			brandMark(20, func() kui.Color { return a.activePaletteOnUI().Accent })
 			kui.Text("gax").FontSize(a.fs(Font2XL)).Bold().Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
 		})
 		ver := kui.Row().PadXY(8, 2).Radius(RadiusPill).Background(func() kui.Color { return a.activePaletteOnUI().BgInput })

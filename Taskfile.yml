@@ -5,6 +5,7 @@ vars:
   DESKTOP_BIN: gax-desktop
   APP_PATH: dist/gax.app
   APP_ID: com.amu.gax
+  APP_ICON: assets/icon.icns
   APP_VERSION: 0.1.0
 
 tasks:
@@ -28,7 +29,7 @@ tasks:
   build:app:
     desc: Package the macOS .app bundle with ad-hoc signing
     cmds:
-      - go run github.com/amuluze/kite/cmd/kite build -dir . -o {{.APP_PATH}} -name gax -id {{.APP_ID}} -version {{.APP_VERSION}} -tags desktop -sign - -ldflags "-X github.com/amu/gax/internal/ui.Version={{.APP_VERSION}}" ./cmd/gax
+      - go run github.com/amuluze/kite/cmd/kite build -dir . -o {{.APP_PATH}} -name gax -id {{.APP_ID}} -version {{.APP_VERSION}} -icon {{.APP_ICON}} -tags desktop -sign - -ldflags "-X github.com/amu/gax/internal/ui.Version={{.APP_VERSION}}" ./cmd/gax
 
   test:
     desc: Run the full test suite with the race detector

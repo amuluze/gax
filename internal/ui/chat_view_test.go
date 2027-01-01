@@ -50,20 +50,14 @@ func newChatViewTestEnv(t *testing.T, prov model.Provider, tools []tool.Registra
 	return &chatViewTestEnv{r: r, sess: sess, app: app, ctrl: ctrl, tester: tester, cwd: cwd}
 }
 
-func (e *chatViewTestEnv) enableWorkspaceAndMode(t *testing.T, mode session.ApprovalMode) {
+func (e *chatViewTestEnv) applyApprovalMode(t *testing.T, mode session.ApprovalMode) {
 	t.Helper()
-	if e.ctrl.SnapSig.Peek().State != session.StateRunning {
-		if _, err := e.sess.Config().SetWorkspaceEnabled(context.Background(), e.ctrl.SnapSig.Peek().WorkspaceID, true); err != nil {
-			t.Fatal(err)
-		}
-	}
 	if _, err := e.sess.Config().SetApprovalMode(context.Background(), mode); err != nil {
 		t.Fatal(err)
 	}
 	e.ctrl.RetryLoadOnUI()
-	pumpTesterUntil(t, e.tester, "workspace enabled and approval mode applied", func() bool {
-		s := e.ctrl.SnapSig.Peek()
-		return s.WorkspaceEnabled && s.ApprovalMode == mode
+	pumpTesterUntil(t, e.tester, "approval mode applied", func() bool {
+		return e.ctrl.SnapSig.Peek().ApprovalMode == mode
 	})
 }
 
@@ -193,7 +187,7 @@ func TestChatInterleavedTimelineAndBubbleLayout(t *testing.T) {
 	})
 
 	env := newChatViewTestEnv(t, prov, nil)
-	env.enableWorkspaceAndMode(t, session.ApprovalWrite)
+	env.applyApprovalMode(t, session.ApprovalWrite)
 	if err := os.WriteFile(filepath.Join(env.cwd, "note.txt"), []byte("hello world"), 0o644); err != nil {
 		t.Fatal(err)
 	}
@@ -270,23 +264,9 @@ func TestVerificationTwoStepRecordsOnlyOnSaveK39(t *testing.T) {
 	env := newChatViewTestEnv(t, prov, []tool.Registration{flakyReg})
 	ctrl, tst := env.ctrl, env.tester
 
-	if !tst.HasText("仅支持只读对话；启用后才能修改文件或运行命令，执行前仍按审批规则确认。") {
-		t.Fatalf("workspace enable banner missing explanation; texts=%v", tst.Texts())
+	if tst.HasTextContaining("工程操作未启用") || tst.FindKey("btn-open-enable-workspace") != nil {
+		t.Fatalf("workspace authorization banner must not render; texts=%v", tst.Texts())
 	}
-	// Banner button opens first-run modal via EnableDialogSig (not inline form).
-	if !tst.ClickKey("btn-open-enable-workspace") {
-		t.Fatal("btn-open-enable-workspace not clickable")
-	}
-	tst.Pump()
-	if !ctrl.EnableDialogSig.Peek() {
-		t.Fatal("btn-open-enable-workspace must set EnableDialogSig=true")
-	}
-	pumpTesterUntil(t, tst, "enable modal button visible", func() bool { return tst.FindKey("btn-enable-workspace") != nil })
-	if !tst.ClickKey("btn-enable-workspace") {
-		t.Fatal("btn-enable-workspace not clickable in modal")
-	}
-	pumpTesterUntil(t, tst, "workspace enabled via modal", func() bool { return ctrl.SnapSig.Peek().WorkspaceEnabled && ctrl.EnableDialogSig.Peek() == false })
-
 	if _, err := env.sess.Config().SetApprovalMode(context.Background(), session.ApprovalWrite); err != nil {
 		t.Fatal(err)
 	}
@@ -379,7 +359,7 @@ func TestComposerPrimaryCircleIconStates(t *testing.T) {
 	})
 
 	env := newChatViewTestEnv(t, prov, nil)
-	env.enableWorkspaceAndMode(t, session.ApprovalWrite)
+	env.applyApprovalMode(t, session.ApprovalWrite)
 	ctrl, tst := env.ctrl, env.tester
 
 	send := tst.FindKey("btn-primary-send")
@@ -419,75 +399,50 @@ func TestComposerPrimaryCircleIconStates(t *testing.T) {
 	})
 }
 
-func TestSubmitDraftRequiresConfirmedTarget(t *testing.T) {
-	env := newChatViewTestEnv(t, &uiScriptProvider{}, nil)
+func TestSubmitDraftNeedsNoTargetConfirmation(t *testing.T) {
+	prov := &uiScriptProvider{}
+	env := newChatViewTestEnv(t, prov, nil)
 	ctrl, tst := env.ctrl, env.tester
-	snap := ctrl.SnapSig.Peek()
-	if snap.Stamp.At.Instance == "" {
-		t.Fatal("baseline snapshot missing")
+	if tst.HasTextContaining("发送目标待确认") || tst.FindKey("btn-confirm-target") != nil {
+		t.Fatalf("target confirmation banner must not render; texts=%v", tst.Texts())
 	}
-	snap.TargetConfirmed = false
-	snap.TargetChanged = false
-	ctrl.snap = snap
-	ctrl.SnapSig.Set(snap)
-	tst.Pump()
-	if !tst.HasText("发送目标待确认，确认前不会发送") || tst.HasText("发送目标已变化，确认前不会发送") {
-		t.Fatalf("first-use target copy wrong; texts=%v", tst.Texts())
-	}
-	snap.TargetChanged = true
-	ctrl.snap = snap
-	ctrl.SnapSig.Set(snap)
-	tst.Pump()
-	if !tst.HasText("发送目标已变化，确认前不会发送") || tst.HasText("发送目标待确认，确认前不会发送") {
-		t.Fatalf("changed target copy wrong; texts=%v", tst.Texts())
-	}
-	snap.TargetChanged = false
-	ctrl.snap = snap
-	ctrl.SnapSig.Set(snap)
-	tst.Pump()
-
-	ctrl.OnDraftEdited("先别发出去")
+	prov.push(func(ctx context.Context, req model.Request, emit func(model.Delta) error) (model.Final, error) {
+		return uiTextFinal("已回复"), nil
+	})
+	ctrl.OnDraftEdited("直接发送")
 	ctrl.SubmitDraft(false)
-	tst.Pump()
-	if ctrl.SubmitInFlightSig.Peek() {
-		t.Fatal("unconfirmed target must not enter submit in-flight")
+	pumpTesterUntil(t, tst, "submit runs without target confirmation", func() bool {
+		s := ctrl.SnapSig.Peek()
+		return s.State == session.StateIdle && s.LastRun != nil && s.LastRun.Outcome == session.RunCompleted
+	})
+	if got := ctrl.ActionErrSig.Peek(); got != "" {
+		t.Fatalf("unexpected action error: %q", got)
 	}
-	if got := ctrl.ActionErrSig.Peek(); got != "发送目标未确认，请先确认发送目标。" {
-		t.Fatalf("unconfirmed target notice = %q", got)
-	}
-	for _, h := range ctrl.HistSig.Peek() {
-		if h.Message != nil {
-			for _, p := range h.Message.Parts {
-				if _, ok := p.(message.Text); ok && p.(message.Text) == "先别发出去" {
-					t.Fatal("unconfirmed submit must not put draft text into history")
-				}
-			}
-		}
-	}
+	// The completed snapshot and the history event arrive on separate posts;
+	// keep pumping until the transcript projection carries the submitted text.
+	pumpTesterUntil(t, tst, "submitted text projected into history", func() bool {
+		return histHasText(ctrl, "直接发送")
+	})
 }
 
-func TestAutoSubmitAfterBaselineRequiresConfirmedTarget(t *testing.T) {
-	env := newChatViewTestEnv(t, &uiScriptProvider{}, nil)
+func TestAutoSubmitAfterBaselineNeedsNoTargetConfirmation(t *testing.T) {
+	prov := &uiScriptProvider{}
+	env := newChatViewTestEnv(t, prov, nil)
 	ctrl, tst := env.ctrl, env.tester
-	snap := ctrl.SnapSig.Peek()
-	if snap.Stamp.At.Instance == "" {
+	if ctrl.SnapSig.Peek().Stamp.At.Instance == "" {
 		t.Fatal("baseline snapshot missing")
 	}
-	snap.TargetConfirmed = false
-	ctrl.snap = snap
-	ctrl.SnapSig.Set(snap)
-	tst.Pump()
-
+	prov.push(func(ctx context.Context, req model.Request, emit func(model.Delta) error) (model.Final, error) {
+		return uiTextFinal("自动发送回复"), nil
+	})
+	ctrl.OnDraftEdited("待自动发送")
 	ctrl.AutoSubmitWhenReadyOnUI(nil)
-	tst.Pump()
-	if ctrl.SubmitInFlightSig.Peek() {
-		t.Fatal("pending new-chat handoff must not auto-submit an unconfirmed target")
-	}
-	if got := ctrl.ActionErrSig.Peek(); got != "发送目标未确认，请先确认发送目标。" {
-		t.Fatalf("pending new-chat handoff notice = %q", got)
-	}
-	if got := ctrl.DraftSig.Peek(); got != "" {
-		t.Fatalf("draft should remain editable after skipped auto-submit, got %q", got)
+	pumpTesterUntil(t, tst, "auto submit runs without target confirmation", func() bool {
+		s := ctrl.SnapSig.Peek()
+		return s.State == session.StateIdle && s.LastRun != nil && s.LastRun.Outcome == session.RunCompleted
+	})
+	if got := ctrl.ActionErrSig.Peek(); got != "" {
+		t.Fatalf("unexpected action error after auto-submit: %q", got)
 	}
 }
 
@@ -1060,7 +1015,7 @@ func TestRunHintShowsActivityPhase(t *testing.T) {
 		return uiTextFinal("完成"), nil
 	})
 	env := newChatViewTestEnv(t, prov, nil)
-	env.enableWorkspaceAndMode(t, session.ApprovalWrite)
+	env.applyApprovalMode(t, session.ApprovalWrite)
 	env.ctrl.OnDraftEdited("跑一下")
 	env.tester.Pump()
 	if !env.tester.ClickKey("btn-primary-send") {
@@ -1133,17 +1088,20 @@ func TestMessagesScrollKeysAndSubmitRearmFollow(t *testing.T) {
 		t.Fatalf("Up did not scroll back: %v -> %v", down, got)
 	}
 
-	// End re-arms follow: later content growth keeps the newest entry in view.
+	// End re-arms follow: it reaches the current measured end (virtual rows
+	// above the viewport are estimated until measured) and later content growth
+	// keeps the newest entry in view.
 	env.tester.Press("End")
-	if got := ms.ScrollOffset(); got != maxOff {
-		t.Fatalf("End offset = %v, want %v", got, maxOff)
+	atEnd := ms.ScrollOffset()
+	if atEnd <= 0 || !env.tester.HasTextContaining("段落 29") {
+		t.Fatalf("End did not jump to newest content: offset=%v", atEnd)
 	}
 	items = append(items, mkItems(30, 32)...)
 	env.ctrl.HistSig.Set(items)
 	env.tester.Pump()
 	grown := ms.ScrollOffset()
-	if grown <= maxOff {
-		t.Fatalf("End did not re-arm follow: %v -> %v", maxOff, grown)
+	if grown <= atEnd {
+		t.Fatalf("End did not re-arm follow: %v -> %v", atEnd, grown)
 	}
 
 	// A submission re-arms follow even when the user had scrolled up.

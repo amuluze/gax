@@ -813,6 +813,7 @@ func (a *DesktopApp) attachSessionOnUI(sess session.Session, selectTab bool) {
 		a.attachSessionOnUI(s2, !bg)
 	})
 	ctrl.onRunChanged = func() { a.refreshListsOnUI() }
+	ctrl.SaveDefaultApproval = a.rt.SetDefaultApprovalMode
 	a.sessions[id] = ctrl
 	a.dels[id] = d
 	a.tabIDs = append(a.tabIDs, id)
@@ -979,8 +980,26 @@ func (a *DesktopApp) ensureRailOnUI(cwd string) *TerminalRail {
 	r.FontScalePctSig = a.FontScalePctSig
 	r.IsDarkFn = func() bool { return a.activePaletteOnUI().Dark }
 	r.fontSize = FontXS * (float64(a.FontScalePctSig.Peek()) / 100.0)
+	r.OnExit = func() { a.terminalRailExitedOnUI(cwd, r) }
 	a.rails[cwd] = r
 	return r
+}
+
+// terminalRailExitedOnUI closes the terminal rail when its user shell exits
+// (typing exit, crash, or explicit terminate). The workspace PTY is dropped so
+// the next terminal open starts a fresh login shell instead of showing a dead
+// screen with a restart button.
+func (a *DesktopApp) terminalRailExitedOnUI(cwd string, r *TerminalRail) {
+	if cur, ok := a.rails[cwd]; ok && cur == r {
+		delete(a.rails, cwd)
+	}
+	if ctrl := a.ActiveCtrl(); ctrl != nil && ctrl.SnapSig.Peek().CWD == cwd && a.RailOpenSig.Peek() {
+		a.RailOpenSig.Set(false)
+	}
+	r.CloseOnUI()
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	_ = a.pool.RemoveWorkspace(ctx, cwd)
 }
 
 // ActiveRail returns active workspace's TerminalRail (nil when no active session).

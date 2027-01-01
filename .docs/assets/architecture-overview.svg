@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 860" width="1000" height="860" role="img" aria-labelledby="gax-arch-title gax-arch-desc" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif">
   <title id="gax-arch-title">gax 总体架构与运行时所有权</title>
-  <desc id="gax-arch-desc">从宿主经 sdk 装配根读到会话内核和外部资源。C 串行裁决接收与停止但不等盘；工作区每次打开重新授权。文件发布须先同步再引用，模型凭据按实际绑定解析，Agent 失联作业不自动接管。用户终端独立运行。</desc>
+  <desc id="gax-arch-desc">从宿主经 sdk 装配根读到会话内核和外部资源。C 串行裁决接收与停止但不等盘；新会话缺省审批 yolo（保留硬拒绝与项目下限）。文件发布须先同步再引用，模型凭据按实际绑定解析，Agent 失联作业不自动接管。用户终端独立运行。</desc>
   <defs>
     <marker id="gax-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#315570"/>
@@ -15,7 +15,7 @@
   <rect x="0" y="0" width="1000" height="860" fill="#FFFFFF" data-node="false"/>
 
   <text x="24" y="32" font-size="20" font-weight="600" fill="#1F2933">gax 总体架构与运行时所有权</text>
-  <text x="24" y="54" font-size="12" fill="#52606D">架构 v4.22 / Go 内核 v2.21 · sdk 唯一装配根 · 实现与四态验收见实现批次 v2.22 §2–3</text>
+  <text x="24" y="54" font-size="12" fill="#52606D">架构 v5.1 / Go 内核 v3.0 · sdk 唯一装配根 · 实现与四态验收见实现批次 v3.0 §2–3</text>
 
   <g id="gax-legend" data-text-role="aux">
     <line x1="694" y1="28" x2="726" y2="28" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-arrow)"/>
@@ -97,7 +97,7 @@
   <rect id="tools" data-node="true" x="694" y="322" width="270" height="110" rx="6" fill="#FFFFFF" stroke="#8FA6BF" stroke-width="1.2"/>
   <text x="706" y="344" font-size="14" font-weight="600" fill="#1F2933">internal/tools · 工具注册与内置文件工具</text>
   <text x="706" y="363" font-size="11.5" fill="#3E4C59">6 内置工具 + Registration 扩展</text>
-  <text x="706" y="382" font-size="11.5" fill="#3E4C59">每次打开重新授权 · 撤权立即阻断</text>
+  <text x="706" y="382" font-size="11.5" fill="#3E4C59">审批策略与硬拒绝 · 逐次服务确认</text>
   <text x="706" y="401" font-size="11.5" fill="#3E4C59">跨会话资源锁 · 写或执行前同步声明</text>
   <text x="706" y="420" font-size="11.5" fill="#3E4C59">逐槽入队 · 结果全同步才再请求模型</text>
 

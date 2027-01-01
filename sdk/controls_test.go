@@ -26,15 +26,12 @@ func TestOfflineControls(t *testing.T) {
 		t.Fatal(err)
 	}
 	snap, err := s.Observer().Snapshot(ctx)
-	if err != nil || snap.WorkspaceID == "" || snap.WorkspaceEnabled || snap.ApprovalMode != session.ApprovalWrite || snap.ApprovalFloor != session.ApprovalYolo {
+	if err != nil || snap.WorkspaceID == "" || snap.ApprovalMode != session.ApprovalYolo || snap.ApprovalFloor != session.ApprovalYolo {
 		t.Fatal(snap, err)
 	}
 	cfg := s.Config()
-	rev, err := cfg.SetWorkspaceEnabled(ctx, snap.WorkspaceID, true)
-	if err != nil || rev <= snap.ConfigRevision {
-		t.Fatal(rev, err)
-	}
-	if rev, err = cfg.SetThinking(ctx, model.ThinkingConfig{Level: "high", BudgetTokens: 512}); err != nil || rev <= 1 {
+	rev, err := cfg.SetThinking(ctx, model.ThinkingConfig{Level: "high", BudgetTokens: 512})
+	if err != nil || rev <= 1 {
 		t.Fatal(rev, err)
 	}
 	if rev, err = cfg.SetApprovalMode(ctx, session.ApprovalAlwaysAsk); err != nil {
@@ -44,19 +41,13 @@ func TestOfflineControls(t *testing.T) {
 		t.Fatal(rev, err)
 	}
 	if rev, err = cfg.SetModel(ctx, session.ModelSelection{Provider: "demo", Model: "offline", TargetID: "demo/offline"}); err != nil {
-		t.Fatalf("SetModel explicit confirmed target: %v", err)
-	}
-	if rev, err = cfg.ConfirmTarget(ctx, "demo/offline"); err != nil {
-		t.Fatal(err)
-	}
-	if rev, err = cfg.ConfirmSummaryTarget(ctx, "demo/offline"); err != nil {
-		t.Fatal(err)
+		t.Fatalf("SetModel: %v", err)
 	}
 	if _, err = cfg.Reload(ctx, session.ReloadConfig); !errors.Is(err, session.ErrUnsupported) {
 		t.Fatalf("reload scope not implemented in 1B: %v", err)
 	}
 	snap, err = s.Observer().Snapshot(ctx)
-	if err != nil || !snap.WorkspaceEnabled || !snap.WorkspaceSavedEnabled || snap.Thinking.Level != "high" || snap.ApprovalMode != session.ApprovalYolo || !snap.TargetConfirmed || !snap.SummaryTargetConfirmed || snap.ConfigRevision != rev {
+	if err != nil || snap.Thinking.Level != "high" || snap.ApprovalMode != session.ApprovalYolo || snap.ConfigRevision != rev {
 		t.Fatal(snap, err)
 	}
 

@@ -3,7 +3,6 @@ package coding
 import (
 	"context"
 	"errors"
-	"os"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -185,17 +184,14 @@ func TestWorkspaceAndWriteApprovalK34S3(t *testing.T) {
 	cfg.ApprovalFloor = session.ApprovalWrite
 	s := openWith(t, cfg, OpenOptions{CWD: dir, Interactive: false})
 	snap, err := s.Snapshot(ctx)
-	if err != nil || snap.WorkspaceID == "" || snap.WorkspaceEnabled || snap.ApprovalMode != session.ApprovalWrite || snap.ApprovalFloor != session.ApprovalWrite {
+	if err != nil || snap.WorkspaceID == "" || snap.ApprovalMode != session.ApprovalWrite || snap.ApprovalFloor != session.ApprovalWrite {
 		t.Fatal(snap, err)
 	}
 	if _, err := s.SetApprovalMode(ctx, session.ApprovalYolo); !errors.Is(err, session.ErrConflict) {
 		t.Fatal(err)
 	}
-	if _, err := s.SetWorkspaceEnabled(ctx, "wrong", true); !errors.Is(err, session.ErrWorkspaceChanged) {
-		t.Fatal(err)
-	}
-	// Non-read tools are denied before workspace authorization, even with
-	// Interactive=false and the default write mode.
+	// No workspace-enable gate: under the write tier, write tools run directly
+	// even with Interactive=false.
 	args := `{"path":"` + filepath.Join(dir, "a.txt") + `"}`
 	p.push(callFinal("c0", "write_file", args), textFinal("done"))
 	r, err := s.Submit(ctx, session.Input{ID: "p0", Route: session.Prompt, Text: "write"})
@@ -206,32 +202,8 @@ func TestWorkspaceAndWriteApprovalK34S3(t *testing.T) {
 		t.Fatal(res, err)
 	}
 	_, _ = s.WaitForSettled(ctx)
-	if write.calls.Load() != 0 {
-		t.Fatal("tool ran before workspace enable")
-	}
-	res := lastToolResult(t, s)
-	if res.Status != message.ResultDenied || res.Text != "workspace_disabled" {
-		t.Fatal(res)
-	}
-	// Explicit authorization is durable and visible.
-	if _, err := s.SetWorkspaceEnabled(ctx, snap.WorkspaceID, true); err != nil {
-		t.Fatal(err)
-	}
-	snap, _ = s.Snapshot(ctx)
-	if !snap.WorkspaceEnabled || !snap.WorkspaceSavedEnabled || snap.RevocationPending {
-		t.Fatal(snap.WorkspaceEnabled, snap.WorkspaceSavedEnabled, snap.RevocationPending)
-	}
-	p.push(callFinal("c1", "write_file", args), textFinal("done"))
-	r, err = s.Submit(ctx, session.Input{ID: "p1", Route: session.Prompt, Text: "write"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res, err := s.WaitRun(ctx, r.Run); err != nil || res.Outcome != session.RunCompleted {
-		t.Fatal(res, err)
-	}
-	_, _ = s.WaitForSettled(ctx)
 	if write.calls.Load() != 1 {
-		t.Fatal("write tool did not run after enable")
+		t.Fatal("write tool did not run under the write tier")
 	}
 	if res := lastToolResult(t, s); res.Status != message.ResultOK || res.Text != "executed write_file" {
 		t.Fatal(res)
@@ -272,14 +244,10 @@ func TestApprovalQuestionsAndModesS3(t *testing.T) {
 	cfg := scriptedConfig(b, p, []tool.Registration{toolRegistration(write, tool.Write)})
 	cfg.ApprovalFloor = session.ApprovalYolo
 	s := openWith(t, cfg, OpenOptions{CWD: dir, Interactive: true})
-	snap, _ := s.Snapshot(ctx)
-	if _, err := s.SetWorkspaceEnabled(ctx, snap.WorkspaceID, true); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := s.SetApprovalMode(ctx, session.ApprovalAlwaysAsk); err != nil {
 		t.Fatal(err)
 	}
-	snap, _ = s.Snapshot(ctx)
+	snap, _ := s.Snapshot(ctx)
 	if snap.ApprovalMode != session.ApprovalAlwaysAsk {
 		t.Fatal(snap.ApprovalMode)
 	}
@@ -360,35 +328,6 @@ func TestApprovalQuestionsAndModesS3(t *testing.T) {
 	if res := lastToolResult(t, s); res.Status != message.ResultDenied || res.Text != "sensitive_path" {
 		t.Fatal(res)
 	}
-	// Revocation invalidates a pending approval before execution.
-	if _, err := s.SetApprovalMode(ctx, session.ApprovalAlwaysAsk); err != nil {
-		t.Fatal(err)
-	}
-	snap, _ = s.Snapshot(ctx)
-	p.push(callFinal("c4", "write_file", args), textFinal("done"))
-	r, err = s.Submit(ctx, session.Input{ID: "p4", Route: session.Prompt, Text: "revoke"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	q, sub3 := waitQuestion(t, s, snap.Stamp.At)
-	defer sub3.Close()
-	if _, err := s.SetWorkspaceEnabled(ctx, snap.WorkspaceID, false); err != nil {
-		t.Fatal(err)
-	}
-	if err := s.Respond(ctx, session.Response{RequestID: q.ID, Decision: "allow"}); !errors.Is(err, session.ErrStale) {
-		t.Fatal(err)
-	}
-	if res, err := s.WaitRun(ctx, r.Run); err != nil || res.Outcome != session.RunCompleted {
-		t.Fatal(res, err)
-	}
-	_, _ = s.WaitForSettled(ctx)
-	if write.calls.Load() != 1 {
-		t.Fatal("tool executed after revocation")
-	}
-	snap, _ = s.Snapshot(ctx)
-	if snap.WorkspaceEnabled || snap.WorkspaceSavedEnabled || snap.RevocationPending {
-		t.Fatal(snap.WorkspaceEnabled, snap.WorkspaceSavedEnabled, snap.RevocationPending)
-	}
 }
 
 func TestApprovalBodyRedactsSecrets(t *testing.T) {
@@ -412,16 +351,12 @@ func TestApprovalTimeoutAndForcedConfirmS3(t *testing.T) {
 	cfg := scriptedConfig(b, p, []tool.Registration{toolRegistration(write, tool.Write)})
 	cfg.NewTimer = func(time.Duration) <-chan time.Time { return timer }
 	s := openWith(t, cfg, OpenOptions{CWD: dir, Interactive: true})
-	snap, _ := s.Snapshot(ctx)
-	if _, err := s.SetWorkspaceEnabled(ctx, snap.WorkspaceID, true); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := s.SetApprovalMode(ctx, session.ApprovalYolo); err != nil {
 		t.Fatal(err)
 	}
 	args := `{"path":"` + filepath.Join(dir, "a.txt") + `"}`
 	// NeedsConfirm requires approval even under yolo.
-	snap, _ = s.Snapshot(ctx)
+	snap, _ := s.Snapshot(ctx)
 	p.push(callFinal("c1", "forced", args), textFinal("done"))
 	r, err := s.Submit(ctx, session.Input{ID: "p1", Route: session.Prompt, Text: "go"})
 	if err != nil {
@@ -460,10 +395,6 @@ func TestInteractiveFalseNeedsConfirmK07S3(t *testing.T) {
 	cfg := scriptedConfig(b, p, []tool.Registration{toolRegistration(write, tool.Write)})
 	cfg.ApprovalFloor = session.ApprovalAlwaysAsk
 	s := openWith(t, cfg, OpenOptions{CWD: dir, Interactive: false})
-	snap, _ := s.Snapshot(ctx)
-	if _, err := s.SetWorkspaceEnabled(ctx, snap.WorkspaceID, true); err != nil {
-		t.Fatal(err)
-	}
 	// floor is always-ask; non-interactive host cannot approve.
 	args := `{"path":"` + filepath.Join(dir, "a.txt") + `"}`
 	p.push(callFinal("c1", "write_file", args), textFinal("done"))
@@ -480,146 +411,13 @@ func TestInteractiveFalseNeedsConfirmK07S3(t *testing.T) {
 	}
 }
 
-type failManifestStore struct {
-	journal.MemoryBackend
-	failManifest atomic.Bool
-}
-
-func (b *failManifestStore) SaveManifest(ctx context.Context, expected uint64, m journal.Manifest) (uint64, error) {
-	if b.failManifest.Swap(false) {
-		return 0, errors.New("injected SaveManifest failure")
-	}
-	return b.MemoryBackend.SaveManifest(ctx, expected, m)
-}
-
-func TestRevocationFailureAndDirectoryReplacementK34S3(t *testing.T) {
-	ctx := t.Context()
-	dir := t.TempDir()
-	base := journal.NewMemory()
-	b := &failManifestStore{MemoryBackend: base}
-	write := &countingTool{name: "write_file"}
-	p := &queuedProvider{}
-	cfg := scriptedConfig(b, p, []tool.Registration{toolRegistration(write, tool.Write)})
-	s := openWith(t, cfg, OpenOptions{CWD: dir, Interactive: false})
-	snap, _ := s.Snapshot(ctx)
-	id := snap.WorkspaceID
-	if _, err := s.SetWorkspaceEnabled(ctx, id, true); err != nil {
-		t.Fatal(err)
-	}
-	b.failManifest.Store(true)
-	if _, err := s.SetWorkspaceEnabled(ctx, id, false); err == nil {
-		t.Fatal("expected revocation persist failure")
-	}
-	snap, _ = s.Snapshot(ctx)
-	if snap.WorkspaceEnabled || !snap.RevocationPending || !snap.WorkspaceSavedEnabled {
-		t.Fatal(snap.WorkspaceEnabled, snap.RevocationPending, snap.WorkspaceSavedEnabled)
-	}
-	args := `{"path":"` + filepath.Join(dir, "a.txt") + `"}`
-	p.push(callFinal("c1", "write_file", args), textFinal("done"))
-	r, err := s.Submit(ctx, session.Input{ID: "p1", Route: session.Prompt, Text: "deny"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.WaitRun(ctx, r.Run); err != nil {
-		t.Fatal(err)
-	}
-	_, _ = s.WaitForSettled(ctx)
-	if write.calls.Load() != 0 || lastToolResult(t, s).Status != message.ResultDenied {
-		t.Fatal(write.calls.Load(), lastToolResult(t, s))
-	}
-	if _, err := s.SetWorkspaceEnabled(ctx, id, true); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.WaitForSettled(ctx); err != nil {
-		t.Fatal(err)
-	}
-
-	// Replacing the bound directory invalidates that identity.
-	old := dir + ".old"
-	if err := os.Rename(dir, old); err != nil {
-		t.Fatal(err)
-	}
-	if err := os.Mkdir(dir, 0o700); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() {
-		_ = os.RemoveAll(dir)
-		_ = os.Rename(old, dir)
-	})
-	p.push(callFinal("c2", "write_file", args), textFinal("done"))
-	r, err = s.Submit(ctx, session.Input{ID: "p2", Route: session.Prompt, Text: "changed"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res, err := s.WaitRun(ctx, r.Run); err != nil || res.Outcome != session.RunCompleted {
-		t.Fatal(res, err)
-	}
-	_, _ = s.WaitForSettled(ctx)
-	if write.calls.Load() != 0 {
-		t.Fatal("tool executed after workspace replacement")
-	}
-	if res := lastToolResult(t, s); res.Status != message.ResultDenied || res.Text != "workspace_changed" {
-		t.Fatal(res)
-	}
-	if _, err := s.SetWorkspaceEnabled(ctx, id, true); !errors.Is(err, session.ErrWorkspaceChanged) {
-		t.Fatal(err)
-	}
-}
-
-func TestRevocationMetaFailureRecoversAfterManifestMarker(t *testing.T) {
-	ctx := t.Context()
-	dir := t.TempDir()
-	base := journal.NewMemory()
-	b := &failMetaStore{MemoryBackend: base}
-	write := &countingTool{name: "write_file"}
-	p := &queuedProvider{}
-	cfg := scriptedConfig(b, p, []tool.Registration{toolRegistration(write, tool.Write)})
-	s := openWith(t, cfg, OpenOptions{CWD: dir, Interactive: false})
-	snap, _ := s.Snapshot(ctx)
-	id := snap.WorkspaceID
-	if _, err := s.SetWorkspaceEnabled(ctx, id, true); err != nil {
-		t.Fatal(err)
-	}
-	// Manifest DenyExecution is written first; Meta clear fails afterwards.
-	b.fail.Store(true)
-	if _, err := s.SetWorkspaceEnabled(ctx, id, false); err == nil {
-		t.Fatal("expected Meta failure after manifest marker")
-	}
-	snap, _ = s.Snapshot(ctx)
-	if snap.WorkspaceEnabled || !snap.WorkspaceSavedEnabled || !snap.RevocationPending {
-		t.Fatal(snap.WorkspaceEnabled, snap.WorkspaceSavedEnabled, snap.RevocationPending)
-	}
-	// The confirmed manifest revision must advance even though Meta failed;
-	// otherwise a later explicit enable would CAS against a stale revision.
-	if _, err := s.SetWorkspaceEnabled(ctx, id, true); err != nil {
-		t.Fatal("reenable failed after partial revocation:", err)
-	}
-	snap, _ = s.Snapshot(ctx)
-	if !snap.WorkspaceEnabled || !snap.WorkspaceSavedEnabled || snap.RevocationPending {
-		t.Fatal(snap.WorkspaceEnabled, snap.WorkspaceSavedEnabled, snap.RevocationPending)
-	}
-	// The cleared permission really persisted and causes fail-closed behavior
-	// on another attempt to execute while a revocation fence exists.
-	p.push(callFinal("c1", "write_file", `{"path":"`+filepath.Join(dir, "a.txt")+`"}`), textFinal("done"))
-	r, err := s.Submit(ctx, session.Input{ID: "p", Route: session.Prompt, Text: "run"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	if res, err := s.WaitRun(ctx, r.Run); err != nil || res.Outcome != session.RunCompleted {
-		t.Fatal(res, err)
-	}
-	_, _ = s.WaitForSettled(ctx)
-	if write.calls.Load() != 1 {
-		t.Fatal(write.calls.Load())
-	}
-}
-
 func TestNoProgressStopsRepeatedDeniedBatches(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
 	write := &countingTool{name: "write_file"}
 	p := &queuedProvider{}
 	cfg := scriptedConfig(journal.NewMemory(), p, []tool.Registration{toolRegistration(write, tool.Write)})
+	cfg.ApprovalFloor = session.ApprovalAlwaysAsk
 	cfg.MaxNoProgress = 3
 	s := openWith(t, cfg, OpenOptions{CWD: dir, Interactive: false})
 	args := `{"path":"` + filepath.Join(dir, "a.txt") + `"}`
@@ -651,10 +449,6 @@ func TestToolErrorAfterSideEffectIsUnknown(t *testing.T) {
 	p := &queuedProvider{}
 	cfg := scriptedConfig(journal.NewMemory(), p, []tool.Registration{toolRegistration(bad, tool.Write)})
 	s := openWith(t, cfg, OpenOptions{CWD: dir, Interactive: false})
-	snap, _ := s.Snapshot(ctx)
-	if _, err := s.SetWorkspaceEnabled(ctx, snap.WorkspaceID, true); err != nil {
-		t.Fatal(err)
-	}
 	args := `{"path":"` + filepath.Join(dir, "a.txt") + `"}`
 	p.push(callFinal("c1", "write_file", args), textFinal("done"))
 	r, err := s.Submit(ctx, session.Input{ID: "p1", Route: session.Prompt, Text: "go"})

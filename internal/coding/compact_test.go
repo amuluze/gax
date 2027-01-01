@@ -265,9 +265,6 @@ func TestCompactDeferredByToolsRunsBeforeNextModelTurn(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err := s.SetWorkspaceEnabled(ctx, snap.WorkspaceID, true); err != nil {
-		t.Fatal(err)
-	}
 
 	// Two prior complete turns so keep-recent-2 still leaves a safe cut while
 	// the active tool turn is being closed.

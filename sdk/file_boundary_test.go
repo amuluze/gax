@@ -126,7 +126,7 @@ func TestFileForkVerificationAndBranchAttachmentBlobsK39K53K59(t *testing.T) {
 		t.Fatal(err)
 	}
 	fs, _ := forked.Observer().Snapshot(t.Context())
-	if fs.Draft.Text != "" || fs.WorkspaceEnabled || fs.Leaf != snap.Leaf {
+	if fs.Draft.Text != "" || fs.Leaf != snap.Leaf {
 		t.Fatalf("point fork draft/auth/leaf: %+v", fs)
 	}
 	branchSess, branchDraft, err := s.Tree().Branch(t.Context(), session.Cut{View: snap.View, Entry: u.ID})

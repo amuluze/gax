@@ -310,8 +310,13 @@ func TestFileRebindConfigFailureAndExportModesK24K34K62S11(t *testing.T) {
 	if err := json.Unmarshal(stateRaw, &stateFields); err != nil {
 		t.Fatal(err)
 	}
-	if stateFields["workspaceEnabled"] != false || stateFields["confirmedTargetID"] != "" || stateFields["confirmedSummaryTargetID"] != "" {
-		t.Fatalf("backup state auth not cleared: %s", stateRaw)
+	for _, removed := range []string{"workspaceEnabled", "confirmedTargetID", "confirmedSummaryTargetID"} {
+		if _, ok := stateFields[removed]; ok {
+			t.Fatalf("backup state still carries removed gate field %q: %s", removed, stateRaw)
+		}
+	}
+	if stateFields["workspaceID"] == "" {
+		t.Fatalf("backup state lost workspaceID: %s", stateRaw)
 	}
 	rescueDir := filepath.Join(t.TempDir(), "rescue-out")
 	rs, err := s.History().Export(t.Context(), session.ExportRequest{Mode: "rescue", TargetDir: rescueDir})
@@ -351,7 +356,7 @@ func TestFileRebindConfigFailureAndExportModesK24K34K62S11(t *testing.T) {
 		t.Fatal(err)
 	}
 	roSnap, _ := roCheck.Observer().Snapshot(t.Context())
-	if roSnap.CWD != newDir || roSnap.WorkspaceEnabled {
+	if roSnap.CWD != newDir {
 		t.Fatalf("rebound Meta snapshot %+v", roSnap)
 	}
 	_ = roCheck.Close(t.Context())

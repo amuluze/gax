@@ -183,11 +183,7 @@ func TestToolSlotWaitsWhileWriteQueuePaused(t *testing.T) {
 	cfg := scriptedConfig(journal.NewMemory(), gp, []tool.Registration{probeRegistration(probe)})
 	s := openWith(t, cfg, OpenOptions{CWD: t.TempDir()})
 
-	snap, err := s.Snapshot(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.SetWorkspaceEnabled(ctx, snap.WorkspaceID, true); err != nil {
+	if _, err := s.Snapshot(ctx); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.Submit(ctx, session.Input{ID: "p1", Route: session.Prompt, Text: "go"}); err != nil {

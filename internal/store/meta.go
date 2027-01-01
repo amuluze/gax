@@ -169,37 +169,33 @@ type positionDisk struct {
 }
 
 type metaDisk struct {
-	Session                  message.SessionID       `json:"session"`
-	MetaCASRevision          uint64                  `json:"metaRevision"`
-	Position                 positionDisk            `json:"position"`
-	Leaf                     message.EntryID         `json:"leafID"`
-	WorkspaceID              string                  `json:"workspaceID"`
-	WorkspaceEnabled         bool                    `json:"workspaceEnabled"`
-	ConfirmedTargetID        string                  `json:"confirmedTargetID"`
-	ConfirmedSummaryTargetID string                  `json:"confirmedSummaryTargetID"`
-	Pending                  []message.PendingRecord `json:"pending"`
-	Restores                 []message.RestoreBatch  `json:"restores"`
-	Archived                 bool                    `json:"archived"`
-	Draft                    message.DraftState      `json:"draft"`
-	Staged                   []message.StagedInput   `json:"staged"`
-	ModelProvider            string                  `json:"modelProvider"`
-	ModelID                  string                  `json:"modelId"`
-	ThinkingLevel            string                  `json:"thinkingLevel"`
-	ThinkingBudgetTokens     int                     `json:"thinkingBudgetTokens"`
-	ApprovalMode             string                  `json:"approvalMode"`
-	CWD                      string                  `json:"cwd"`
-	Title                    string                  `json:"title"`
-	EntryCount               int                     `json:"entryCount"`
-	CreatedAt                time.Time               `json:"createdAt"`
-	UpdatedAt                time.Time               `json:"updatedAt"`
+	Session              message.SessionID       `json:"session"`
+	MetaCASRevision      uint64                  `json:"metaRevision"`
+	Position             positionDisk            `json:"position"`
+	Leaf                 message.EntryID         `json:"leafID"`
+	WorkspaceID          string                  `json:"workspaceID"`
+	Pending              []message.PendingRecord `json:"pending"`
+	Restores             []message.RestoreBatch  `json:"restores"`
+	Archived             bool                    `json:"archived"`
+	Draft                message.DraftState      `json:"draft"`
+	Staged               []message.StagedInput   `json:"staged"`
+	ModelProvider        string                  `json:"modelProvider"`
+	ModelID              string                  `json:"modelId"`
+	ThinkingLevel        string                  `json:"thinkingLevel"`
+	ThinkingBudgetTokens int                     `json:"thinkingBudgetTokens"`
+	ApprovalMode         string                  `json:"approvalMode"`
+	CWD                  string                  `json:"cwd"`
+	Title                string                  `json:"title"`
+	EntryCount           int                     `json:"entryCount"`
+	CreatedAt            time.Time               `json:"createdAt"`
+	UpdatedAt            time.Time               `json:"updatedAt"`
 }
 
 func toDiskMeta(m journal.Meta) metaDisk {
 	return metaDisk{
 		Session: m.Session, MetaCASRevision: m.MetaCASRevision,
 		Position: positionDisk{Generation: m.Position.Generation, Offset: m.Position.Offset},
-		Leaf:     m.Leaf, WorkspaceID: m.WorkspaceID, WorkspaceEnabled: m.WorkspaceEnabled,
-		ConfirmedTargetID: m.ConfirmedTargetID, ConfirmedSummaryTargetID: m.ConfirmedSummaryTargetID,
+		Leaf:     m.Leaf, WorkspaceID: m.WorkspaceID,
 		Pending: m.Pending, Restores: m.Restores, Archived: m.Archived, Draft: m.Draft, Staged: m.Staged,
 		ModelProvider: m.ModelProvider, ModelID: m.ModelID, ThinkingLevel: m.ThinkingLevel,
 		ThinkingBudgetTokens: m.ThinkingBudgetTokens, ApprovalMode: m.ApprovalMode,
@@ -211,8 +207,7 @@ func fromDiskMeta(d metaDisk) journal.Meta {
 	return journal.Meta{
 		Session: d.Session, MetaCASRevision: d.MetaCASRevision,
 		Position: journal.Position{Generation: d.Position.Generation, Offset: d.Position.Offset},
-		Leaf:     d.Leaf, WorkspaceID: d.WorkspaceID, WorkspaceEnabled: d.WorkspaceEnabled,
-		ConfirmedTargetID: d.ConfirmedTargetID, ConfirmedSummaryTargetID: d.ConfirmedSummaryTargetID,
+		Leaf:     d.Leaf, WorkspaceID: d.WorkspaceID,
 		Pending: d.Pending, Restores: d.Restores, Archived: d.Archived, Draft: d.Draft, Staged: d.Staged,
 		ModelProvider: d.ModelProvider, ModelID: d.ModelID, ThinkingLevel: d.ThinkingLevel,
 		ThinkingBudgetTokens: d.ThinkingBudgetTokens, ApprovalMode: d.ApprovalMode,

@@ -1,11 +1,11 @@
-# gax 架构图 v2.21（精简核心）
+# gax 架构图 v3.0（精简核心）
 
-> 图形索引 · 2027-01-01。依据 [架构设计 v4.22](architecture.md)、[Go 内核设计 v2.21](go-kernel.md) 与 [实现批次拆分 v2.22](batches.md) 整理，不新增行为裁决；与正文冲突时以架构正文为准。桌面基线为 Kite（`github.com/amuluze/kite` 模块钉版 `v1.5.3-0.20261230152923-4b631661e9a8`，基线 API `v1.5.2`）。图示为设计约束，覆盖 G01–G99；图中状态说明对应设计冻结时点；当前离线实现与验收范围见[批次 §2.2](batches.md)。本版（v2.21）同步验收矩阵 v1.2、模型密钥本地加密 SQLite 存储切片（`<DataDir>/gax.db` / AES-256-GCM / 去环境变量与系统凭据库 / KeyState / SaveProviderKey）及深度架构图 G94–G99 状态。
+> 图形索引 · 2027-01-01。依据 [架构设计 v5.1](architecture.md)、[Go 内核设计 v3.0](go-kernel.md) 与 [实现批次拆分 v3.0](batches.md) 整理，不新增行为裁决；与正文冲突时以架构正文为准。桌面基线为 Kite（`github.com/amuluze/kite` 模块钉版 `v1.5.3-0.20261230152923-4b631661e9a8`，基线 API `v1.5.2`）。图示为设计约束，覆盖 G01–G99；图中状态说明对应设计冻结时点；当前离线实现与验收范围见[批次 §2.2](batches.md)。本版（v3.0）同步架构 v5.0 / 内核 v3.0（拆除显式授权闸门：移除工作区启用/撤权、目标与摘要确认，缺省审批 `yolo`，保留硬拒绝、项目下限与服务逐次确认）、批次 v3.0 与验收矩阵 v1.3；v2.22 同步架构 v4.23 / 内核 v2.22（新建会话审批档位分层默认与显式覆盖）；v2.21 同步验收矩阵 v1.2、模型密钥本地加密 SQLite 存储切片（`<DataDir>/gax.db` / AES-256-GCM / 去环境变量与系统凭据库 / KeyState / SaveProviderKey）及深度架构图 G94–G99 状态。
 
 - [跨层总览图](assets/architecture-overview.svg)：沿宿主 → SDK → 内核读到文件、网络和子进程，区分会话状态、实际发送目标与进程归属。
 - [深度架构图](assets/architecture-deep-dive.svg)：沿内核箭头 ①–④ 追踪认领、停止与逐槽证据，再看下方的启动、提交和重开顺序。窄屏可打开原图放大。
 
-四个边界的读图入口：**授权**看 §2–3 的实际目标与 §5 的本次工作区授权；**数据**看 §5 的可见证据和 §6 的发布、回读与导出；**进程**看 §1 的输出归属和 §5 的失联处置；**事务**看 §4 的接收竞态与 §6 的跨存储可见性。下文 G76–G91 逐项标出对应门禁 K48–K63。
+四个边界的读图入口：**授权**看 §2–3 的实际目标与 §5 的审批策略与工作区绑定；**数据**看 §5 的可见证据和 §6 的发布、回读与导出；**进程**看 §1 的输出归属和 §5 的失联处置；**事务**看 §4 的接收竞态与 §6 的跨存储可见性。下文 G76–G91 逐项标出对应门禁 K48–K63。
 
 ## 0. 阅读导航
 
@@ -209,9 +209,9 @@ flowchart TB
 - 一个 Run 同时至多一个 L；进入 `waiting` 时 L 退出并报告 `LoopExit{reason, turn}`，续跑由 C 用同一 `RunID`、新 `loopGen`、Turn 起点与已确认消息引用重启。有限作业按 `JobID + seq` 去重；仅 `OriginRun` 仍在 `running / waiting` 且当前路径包含 `OriginLeaf` 时，`note(job_result)` 才可进模型或唤醒。停止、空闲、换分支或换 Run 只记旁路，不跨 Run 接管；旧作业旁路挂 `OriginLeaf`，`advance=false`。
 - 作业完成、记入历史与投递分开。可见 note 以 `EntryID` 待投递，发送前可见尾或集合变化就重建；摘要、失败或进入重试都不消费。仍有待投递项不能自然结束，停止优先。服务从不进入等待条件。
 - 默认每 Run 最多 64 Turn、128 次 Generate（含摘要和重试）、总计 100 万 token（未知时估算并预留），等待不耗额度。连续三批相同且失败、被拒或无进展的工具调用以 `failed(no_progress)` 结束，预算耗尽为 `failed(run_budget)`，仅显式 Continue 续行。
-- `MaxAttempts=1` 只约束单次底层调用，不证明 `Replayable`。每个逻辑请求固定协议、端点和凭据来源，发送前重验；仅安全时重试，`ErrorContextOverflow` 最多触发一次安全压缩恢复。目标变化即使同名也阻断发送，按 `Snapshot.TargetID / TargetConfirmed` 显示并由用户 `Config.ConfirmTarget(ctx, expectedTargetID)` 确认，不暴露密钥。
+- `MaxAttempts=1` 只约束单次底层调用，不证明 `Replayable`。每个逻辑请求固定协议、端点和凭据来源，发送前重验；仅安全时重试，`ErrorContextOverflow` 最多触发一次安全压缩恢复。目标变化即使同名也阻断发送，按 `Snapshot.TargetID` 展示并在每次出网前复核，不暴露密钥。
 - 手动压缩只允许空闲启动，与新 Run 和树操作互斥，`waiting` 拒绝。用 `CompactRequest.OperationID` 对齐 `Snapshot.CompactID`，调用上下文只控制等待；`History.CancelCompact(ctx,id)` 精确取消，关闭也取消。
-- 累积摘要（G83 / K55）把上次有效摘要和新增可覆盖段一起送入摘要请求，`coversUpTo` 只沿当前祖先链的合法切点单调前移，不跨过未投递输入或 note，不递归压缩。默认同目标共用确认；`OpenOptions.SummaryModel` 另选目标时展示 `Snapshot.SummaryTargetID / SummaryTargetConfirmed`，须先 `Config.ConfirmSummaryTarget(ctx, expectedTargetID)`，不能借用主目标确认。
+- 累积摘要（G83 / K55）把上次有效摘要和新增可覆盖段一起送入摘要请求，`coversUpTo` 只沿当前祖先链的合法切点单调前移，不跨过未投递输入或 note，不递归压缩。默认与主请求共用目标；`OpenOptions.SummaryModel` 另选目标时按 `Snapshot.SummaryTargetID` 复核并展示，无需单独确认。
 - C 依次校验、转移状态、生成意图、非阻塞派发、核对回执作用域。正文按会话用 32 MiB LRU，索引精简，退役认领并限制热回执数量，仍须精确幂等。
 - C 的状态组件共用单写者，身份表区分会话实例、Run、Loop、请求与票据。每 Runtime 最多 16 个活动 Run、32 个作业（每会话 4 个）、8 个隔离的不合作回调；回调退出才释放额度。限额不足时不放行新工作。
 
@@ -260,12 +260,12 @@ flowchart TB
     F{"含 Call 的模型输出"} -- StopLength --> X["整批仅预览：output_truncated<br/>不建槽、不执行、不伪造结果；显式 Continue"]
     F -- 正常工具调用 --> A["追加助手声明：batchId，A=0、B=1"]
     A --> B["建槽：Effect / Resources / Depender<br/>审批和依赖等待不占执行名额"]
-    B -- 写入或执行 --> G{"本次打开已授权且通过策略与审批？"}
+    B -- 写入或执行 --> G{"通过审批策略与硬拒绝？"}
     G -- 否 --> DEN["记录 denied，不执行"]
     DEN --> E
     G -- 是 --> S["W 同步助手声明"]
-    S -- 已同步 --> V{"复核本次授权、审批与资源门禁"}
-    V -- 已撤权 --> DEN
+    S -- 已同步 --> V{"复核审批、敏感路径与资源门禁"}
+    V -- 被拒绝 --> DEN
     V -- 通过 --> C["复核敏感路径后执行，bash 另过启动门<br/>UI 按完成顺序更新"]
     B -- 只读且资源门禁通过 --> C
     C --> D["例：B 先完成，立即追加 toolResult 1<br/>A 后完成，再追加 toolResult 0；各接当时的叶"]
@@ -277,8 +277,8 @@ flowchart TB
 ```
 
 - `Append` 入队不等于 `Synced`。C 不等盘，执行方等同步回执；`Progress.SideEffectStarted` 标明副作用是否已经开始。结果未同步就崩溃不能断言结果已保存。槽输出上限 8 MiB，每会话为完成回执预留 32 MiB。
-- **授权与撤权（G85 / K57）**：工作区绑定规范 CWD 与目录文件身份。`Snapshot.WorkspaceSavedEnabled` 只是已保存偏好，`WorkspaceEnabled` 才是本实例有效授权；每次打开默认禁用非只读操作，须以 `Config.SetWorkspaceEnabled(ctx, expectedWorkspaceID, enabled)` 明示启用，与模型目标确认无关。撤权立即阻断新副作用、作废排队审批，先持久化独立拒绝标记 `Manifest.DenyExecution` 再清 Meta 中的偏好；失败显示 `RevocationPending` 且保持阻断。即使写标记前崩溃，重开也不恢复授权。改绑、目录身份替换重置，复制不继承。
-- 授权不绕过硬拒绝与 `ApprovalFloor`。所有读取入口（含 grep、glob）统一检查敏感路径，Agent 清理环境中的 `BASH_ENV` 和密钥变量。
+- **审批策略与工作区绑定（G85 / K57）**：工作区绑定规范 CWD 与目录文件身份，`Snapshot.WorkspaceID` 标识当前绑定；无工作区启用/撤权闸门与目标确认步骤，打开会话即按分层默认 `approval_mode`（缺省 `yolo`）裁决。改绑或目录身份替换使原可写绑定失效（`ErrWorkspaceChanged`），`Runtime.Rebind` 要求关闭、旧 CWD 匹配与新 `.gax/config.yml` 合法并清除已存审批选择；复制只携带目标目录身份。
+- 策略不绕过硬拒绝与 `ApprovalFloor`；并行服务仍逐次确认，`yolo` 不豁免。所有读取入口（含 grep、glob）统一检查敏感路径，Agent 清理环境中的 `BASH_ENV` 和密钥变量。
 - Runtime 内跨会话共用工作区门禁。已知文件操作持共享锁并按规范路径有序取读写锁；未知写或执行默认独占，未知读与写、执行互斥。等待可取消。有限 bash 超时移交不释放锁，有限后台最长 30 分钟，届时终止，退出才解锁。
 - `bash mode=service` 用独立进程；须逐次交互说明并确认并发写风险，yolo 不豁免，非交互拒绝，项目可禁止。不得自动升级或接管未跟踪子进程。服务与用户 PTY 都可能并发改盘，不能靠长期占锁隔离，操作前须复核磁盘；服务仍受配额和清理约束，`JobSummary.Service` 标识，仅记旁路，不阻塞 Run 终结、不唤醒、不注入。
 - **外部竞争（G80 / K52）**：协作写者持锁；覆盖前保留可恢复的原内容和拟写证据，紧邻 rename 复核内容摘要与父目录身份。已知变化不覆盖，效果无法判定时报 `unknown`，不向外部编辑器承诺可移植的原子 CAS。
@@ -300,7 +300,7 @@ flowchart TB
 
 - 前台持久 bash **每条命令**、有限后台和服务均过启动门；已有 Shell 也须在放行命令前完成前两次同步，失败不放行。`kind=job` 生命周期旁路记录 `JobID`、启动 nonce、PID/PGID、进程出生及系统启动身份、来源和服务标志，不进模型，与有限作业的 `note(job_result)` 分开。
 - 每次启动配随父进程存活的看护，管道 EOF 时尽力清理受控进程组，不常驻，不保证回收脱离组的后代。重开仅凭 PID 不发信号；缺终态项列入 `Snapshot.Jobs`，不自动接管、执行、唤醒或杀进程。未核清前拒绝冲突副作用及归档、删除、改绑。只读仅展示；`Jobs.ResolveUnknown(ctx, id, note)` 记录人工核实，不控制进程。
-- CLI 用 `gax chat --resume <id>` 恢复，须每次以 `--enable-workspace` 显式启用，`--yolo` 不授权。交互命令：`/approve <id>`、`/deny <id>`、`/restore <id> staged|merge`、`/jobs`、`/cancel <job-id>`、`/resolve-job <id> <说明>`、`/confirm-target <id>`、`/confirm-summary-target <id>`、`/cancel-compact <id>`、`/flush`。退出码 0 成功、1 任务失败、2 配置或输入错误、130 已停止。
+- CLI 用 `gax chat --resume <id>` 按 ID 恢复，默认按分层 `approval_mode`（缺省 `yolo`）裁决，无启用/目标确认步骤。交互命令：`/approve <id>`、`/deny <id>`、`/restore <id> staged|merge`、`/jobs`、`/cancel <job-id>`、`/resolve-job <id> <说明>`、`/cancel-compact <id>`、`/flush`。退出码 0 成功、1 任务失败、2 参数/配置/输入错误、130 已停止。
 
 ## 6. 持久化与重开拓扑
 
@@ -343,8 +343,8 @@ flowchart TB
 - 所有 `SaveMeta` 按会话单飞异步执行；字段意图按 FIFO 在派发时基于最近确认的 Meta 重建，成功才提交，失败使依赖意图失败，写入结果不明先对账。C 下发后立即返回信箱循环；导航由优先槽 `metaSaved` 成功回执提交内存叶。`pendingNav` 期间新 Run `Submit` 回执 `Rejected(nav_in_progress)`，并发 `Navigate` / `SaveDraft` 返回 `Busy`；`Close` 终态写排在队尾。
 - 会话目录扁平化为 `~/.gax/sessions/<session-id>/`（无工作区维度），租约锁文件固定为 `history.lease`（不随 `history.jsonl` rename）；`Meta.CWD` 记录工作区；`BlobStore` 按会话隔离，所有读者（含已打开的 Blob 流）持独立于写租约的共享删除保护。删除需独占并先立墓碑，再跨存储清理，部分失败可幂等重试。未挂接对象须固定保护，仅在关闭或显式 `Runtime.CollectBlobs(ctx,id)` 取得独占后离线标记清扫。
 - `History.RecordVerification(ctx, session.Verification{ID,Target,Conclusion,Text})` 只针对 `unknown` 的 toolResult 条目 ID，结论为 `applied / not_applied / partial`。追加私有旁路 note（`advance=false`），随目标复制，不改原结果、不进模型。
-- 只读 Resume 按会话 ID 打开，即使 CWD 缺失也不创建目录、不执行副作用。可写打开的工作区不符返回 `ErrWorkspaceChanged`；显式确认后仅在会话关闭且可独占写时用 `Runtime.Rebind(ctx, sessionID, expectedCWD, newCWD)` 改绑，重置授权并重载项目，不自动执行。
+- 只读 Resume 按会话 ID 打开，即使 CWD 缺失也不创建目录、不执行副作用。可写打开的工作区不符返回 `ErrWorkspaceChanged`；显式确认后仅在会话关闭且可独占写时用 `Runtime.Rebind(ctx, sessionID, expectedCWD, newCWD)` 改绑，清除已存审批选择并重载项目，不自动执行。
 - 目录删除（G46）：`RemoveProvider / RemoveModel` 接受 `CatalogImpact.Token`（`model.ImpactToken`），绑定目标、`CatalogRevision`、已排序的受影响会话 ID 和默认项。提交时持稳定的 `models.yml.lock` 重验，跨 Runtime / 进程串行化目录写和文件会话引用变更（持久选择、新建、删除、分支、分叉）；不承诺对任意外部编辑器的原子 CAS。
 - **换代修复**：脏尾先复制为 `history.corrupt-<ts>.jsonl` 留证，再把截至最后一个已验证完整 LF 的前缀写入 `Replace` 新副本，绝不原地截断原件。崩溃重开未配对缺失项一律补 `status=unknown, synthetic=true`，随新代锚点一次替换；只读仅在内存虚拟配对。不合成 `canceled/denied`，已持久化的真实结果原样保留，`exec_start` 不参与补配判定；进程归属另按 §5 的 `kind=job` 恢复。
 - **保存与导出（G90 / K62）**：`Session.Flush(ctx)` 等待捕获的日志前缀同步和对应 Meta 意图确认，返回 `session.SavePoint` 与错误，不关闭会话。`History.Export` 按 `ExportRequest.Mode` 导出：默认 `share` 脱敏；显式 `backup` 含私有内容，要求已同步且一致的日志与 Meta；`rescue` 可带内存尾部，用清单标明水位和缺失项。授权不可移植，导出成功不代表源会话已保存。
-- 会话模型与审批恢复（G31）：`state.json` 持久化 `modelProvider / modelId / thinkingLevel / thinkingBudgetTokens / approvalMode`（对应 `Meta` 同名字段），随单飞 `SaveMeta` 同一 CAS 写入；模型恢复优先级为 `OpenOptions.Model` > `Meta` > `Catalog` 全局默认，审批受项目配置只收紧上限约束。`SetModel/SetThinking/SetApprovalMode` 在落盘回执提交点生效（C 不等盘），`Navigate` 不改选择，`Branch`/`Fork` 复制选择；`meta_change` 固定 `advance=false` 旁路，只作展示不作恢复来源。所选模型停用/删除后会话照常打开查看历史，下次模型请求明确提示改选、不静默换模型。
+- 会话模型与审批恢复（G31）：`state.json` 持久化 `modelProvider / modelId / thinkingLevel / thinkingBudgetTokens / approvalMode`（对应 `Meta` 同名字段），随单飞 `SaveMeta` 同一 CAS 写入；模型恢复优先级为 `OpenOptions.Model` > `Meta` > `Catalog` 全局默认；审批优先级为 `OpenOptions.ApprovalMode`（新建落盘、恢复仅本次）> `Meta` > 分层默认 `approval_mode`（项目只收紧），再与项目配置只收紧的下限取严，未存选择的会话在 `Reload(ReloadConfig)` 时跟随新默认。`SetModel/SetThinking/SetApprovalMode` 在落盘回执提交点生效（C 不等盘），`Navigate` 不改选择，`Branch`/`Fork` 复制已存选择并继承本次覆盖；`meta_change` 固定 `advance=false` 旁路，只作展示不作恢复来源。所选模型停用/删除后会话照常打开查看历史，下次模型请求明确提示改选、不静默换模型。

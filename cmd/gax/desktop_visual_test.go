@@ -478,7 +478,7 @@ func runVisualCaptureChild() error {
 			return
 		}
 		// Enable workspace via controller public action on UI thread and submit a prompt on UI thread.
-		_ = uiStep(func() { desktop.ActiveCtrl().EnableWorkspace(true) })
+
 		time.Sleep(200 * time.Millisecond)
 		_ = uiStep(func() {
 			ctrl := desktop.ActiveCtrl()

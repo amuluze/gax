@@ -1,197 +1,81 @@
 package coding
 
 import (
-	"context"
-	"errors"
-	"sync"
+	"path/filepath"
 	"testing"
 
 	"github.com/amu/gax/sdk/journal"
 	"github.com/amu/gax/sdk/message"
 	"github.com/amu/gax/sdk/session"
+	"github.com/amu/gax/sdk/tool"
 )
 
-type metaGateCall struct {
-	meta    journal.Meta
-	release chan struct{}
-}
-
-type gateMetaStore struct {
-	journal.MemoryBackend
-	mu    sync.Mutex
-	match func(journal.Meta) bool
-	calls chan metaGateCall
-}
-
-func (g *gateMetaStore) arm(match func(journal.Meta) bool) {
-	g.mu.Lock()
-	g.match = match
-	g.mu.Unlock()
-}
-
-func (g *gateMetaStore) SaveMeta(ctx context.Context, expected uint64, m journal.Meta) (uint64, error) {
-	g.mu.Lock()
-	match := g.match
-	g.mu.Unlock()
-	if match != nil && match(m) {
-		call := metaGateCall{meta: m, release: make(chan struct{})}
-		g.calls <- call
-		<-call.release
-	}
-	return g.MemoryBackend.SaveMeta(ctx, expected, m)
-}
-
-func TestK57LateEnableCannotOverrideQueuedRevocation(t *testing.T) {
+// K57: explicit workspace authorization and target confirmation are removed.
+// A new session opens with the yolo approval default, so write tools run with
+// no enable/confirm step; approval floor and hard denies still bind.
+func TestK57NewSessionDefaultsYoloWithoutAuthorizationGates(t *testing.T) {
 	ctx := t.Context()
 	dir := t.TempDir()
-	g := &gateMetaStore{MemoryBackend: journal.NewMemory(), calls: make(chan metaGateCall)}
-	s := openWith(t, scriptedConfig(g, &queuedProvider{}, nil), OpenOptions{CWD: dir})
-	snap, _ := s.Snapshot(ctx)
-	id := snap.WorkspaceID
-	sub, err := s.Subscribe(ctx, snap.Stamp.At)
+	write := &countingTool{name: "write_file"}
+	p := &queuedProvider{}
+	cfg := scriptedConfig(journal.NewMemory(), p, []tool.Registration{toolRegistration(write, tool.Write)})
+	s := openWith(t, cfg, OpenOptions{CWD: dir, Interactive: false})
+	snap, err := s.Snapshot(ctx)
+	if err != nil || snap.ApprovalMode != session.ApprovalYolo || snap.ApprovalFloor != session.ApprovalYolo || snap.WorkspaceID == "" {
+		t.Fatalf("new session snapshot = %+v err=%v", snap, err)
+	}
+	args := `{"path":"` + filepath.Join(dir, "a.txt") + `"}`
+	p.push(callFinal("c1", "write_file", args), textFinal("done"))
+	r, err := s.Submit(ctx, session.Input{ID: "p1", Route: session.Prompt, Text: "write"})
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer sub.Close()
-
-	// Block the enable write before its Meta CAS lands.
-	g.arm(func(journal.Meta) bool { return true })
-	enableDone := make(chan error, 1)
-	go func() {
-		_, err := s.SetWorkspaceEnabled(ctx, id, true)
-		enableDone <- err
-	}()
-	call1 := <-g.calls
-	if !call1.meta.WorkspaceEnabled {
-		t.Fatal("expected blocked enable write")
+	if res, err := s.WaitRun(ctx, r.Run); err != nil || res.Outcome != session.RunCompleted {
+		t.Fatal(res, err)
 	}
-
-	// Request revocation while the enable is still persisting. Its immediate
-	// event publishes the fail-closed state.
-	disableDone := make(chan error, 1)
-	go func() {
-		_, err := s.SetWorkspaceEnabled(ctx, id, false)
-		disableDone <- err
-	}()
-	waitViewReason(t, sub, "workspace_changed")
-	snapNow, _ := s.Snapshot(ctx)
-	if snapNow.WorkspaceEnabled || !snapNow.RevocationPending {
-		t.Fatalf("revocation did not immediately freeze: %+v", snapNow)
+	_, _ = s.WaitForSettled(ctx)
+	if write.calls.Load() != 1 || lastToolResult(t, s).Status != message.ResultOK {
+		t.Fatalf("write tool did not run on a fresh session: calls=%d result=%+v", write.calls.Load(), lastToolResult(t, s))
 	}
-
-	close(call1.release)
-	if err := <-enableDone; !errors.Is(err, session.ErrConflict) {
-		t.Fatalf("late enable result err = %v, want ErrConflict", err)
-	}
-	call2 := <-g.calls
-	if call2.meta.WorkspaceEnabled {
-		t.Fatal("expected queued revocation write")
-	}
-	snapMid, _ := s.Snapshot(ctx)
-	if snapMid.WorkspaceEnabled || !snapMid.RevocationPending {
-		t.Fatalf("late enable reopened execution while revocation pending: %+v", snapMid)
-	}
-	close(call2.release)
-	if err := <-disableDone; err != nil {
+	// Hard deny still wins under the yolo default.
+	bad := `{"path":"` + filepath.Join(dir, ".env") + `"}`
+	p.push(callFinal("c2", "write_file", bad), textFinal("done"))
+	r, err = s.Submit(ctx, session.Input{ID: "p2", Route: session.Prompt, Text: "secret"})
+	if err != nil {
 		t.Fatal(err)
 	}
-	snapAfter, _ := s.Snapshot(ctx)
-	if snapAfter.WorkspaceEnabled || snapAfter.RevocationPending || snapAfter.WorkspaceSavedEnabled {
-		t.Fatalf("revocation did not settle: %+v", snapAfter)
+	if res, err := s.WaitRun(ctx, r.Run); err != nil || res.Outcome != session.RunCompleted {
+		t.Fatal(res, err)
 	}
-
-	// After the revocation fully settles, an explicit new enable works.
-	g.arm(nil)
-	if _, err := s.SetWorkspaceEnabled(ctx, id, true); err != nil {
-		t.Fatalf("explicit re-enable failed: %v", err)
-	}
-	snapRe, _ := s.Snapshot(ctx)
-	if !snapRe.WorkspaceEnabled || snapRe.RevocationPending {
-		t.Fatalf("explicit re-enable not effective: %+v", snapRe)
+	_, _ = s.WaitForSettled(ctx)
+	if write.calls.Load() != 1 || lastToolResult(t, s).Text != "sensitive_path" {
+		t.Fatalf("hard deny under yolo: calls=%d result=%+v", write.calls.Load(), lastToolResult(t, s))
 	}
 }
 
-func waitViewReason(t *testing.T, sub session.Subscription, reason string) {
-	t.Helper()
-	for {
-		ev, err := sub.Next(context.Background())
-		if err != nil {
-			t.Fatal(err)
-		}
-		if v, ok := ev.Payload.(session.ViewEvent); ok && v.Reason == reason {
-			return
-		}
+func TestK57ApprovalFloorStillClampsDefault(t *testing.T) {
+	ctx := t.Context()
+	dir := t.TempDir()
+	write := &countingTool{name: "write_file"}
+	p := &queuedProvider{}
+	cfg := scriptedConfig(journal.NewMemory(), p, []tool.Registration{toolRegistration(write, tool.Write)})
+	cfg.ApprovalFloor = session.ApprovalAlwaysAsk
+	s := openWith(t, cfg, OpenOptions{CWD: dir, Interactive: false})
+	snap, err := s.Snapshot(ctx)
+	if err != nil || snap.ApprovalMode != session.ApprovalAlwaysAsk || snap.ApprovalFloor != session.ApprovalAlwaysAsk {
+		t.Fatalf("floor did not clamp yolo default: %+v err=%v", snap, err)
 	}
-}
-
-func TestK57FenceClearFailureReopensFailClosed(t *testing.T) {
-	for _, mode := range []string{"manifest", "meta"} {
-		t.Run(mode, func(t *testing.T) {
-			ctx := t.Context()
-			dir := t.TempDir()
-			base := journal.NewMemory()
-			var cfg Config
-			var failManifest func(bool)
-			var failMeta func(bool)
-			if mode == "manifest" {
-				b := &failManifestStore{MemoryBackend: base}
-				failManifest = func(v bool) { b.failManifest.Store(v) }
-				cfg = scriptedConfig(b, &queuedProvider{}, nil)
-			} else {
-				b := &failMetaStore{MemoryBackend: base}
-				failMeta = func(v bool) { b.fail.Store(v) }
-				cfg = scriptedConfig(b, &queuedProvider{}, nil)
-			}
-			s := openWith(t, cfg, OpenOptions{CWD: dir})
-			snap, _ := s.Snapshot(ctx)
-			id := snap.WorkspaceID
-			if _, err := s.SetWorkspaceEnabled(ctx, id, true); err != nil {
-				t.Fatal(err)
-			}
-			if _, err := s.SetWorkspaceEnabled(ctx, id, false); err != nil {
-				t.Fatal(err)
-			}
-			if mode == "manifest" {
-				failManifest(true)
-			} else {
-				failMeta(true)
-			}
-			if _, err := s.SetWorkspaceEnabled(ctx, id, true); err == nil {
-				t.Fatalf("re-enable with %s failure succeeded", mode)
-			}
-			afterFail, _ := s.Snapshot(ctx)
-			if afterFail.WorkspaceEnabled {
-				t.Fatalf("failed re-enable reported enabled: %+v", afterFail)
-			}
-			sid := s.ID()
-			if err := s.Close(ctx); err == nil {
-				t.Fatalf("Close did not surface %s failure", mode)
-			}
-			if mode == "manifest" {
-				failManifest(false)
-			} else {
-				failMeta(false)
-			}
-			// Reopen through the same wrapped store: the persisted fence/meta
-			// must keep execution disabled until an explicit enable succeeds.
-			cfg2 := cfg
-			cfg2.NewID = cfg.NewID // remain deterministic
-			re, err := Open(ctx, cfg2, OpenOptions{CWD: dir, Resume: sid}, func(message.SessionID) {})
-			if err != nil {
-				t.Fatal(err)
-			}
-			defer re.Close(context.Background())
-			reSnap, _ := re.Snapshot(ctx)
-			if reSnap.WorkspaceEnabled {
-				t.Fatalf("reopen enabled after failed fence clear: %+v", reSnap)
-			}
-			if _, err := re.SetWorkspaceEnabled(ctx, reSnap.WorkspaceID, true); err != nil {
-				t.Fatalf("explicit re-enable after reopen failed: %v", err)
-			}
-			reAfter, _ := re.Snapshot(ctx)
-			if !reAfter.WorkspaceEnabled || reAfter.RevocationPending {
-				t.Fatalf("reopen re-enable not effective: %+v", reAfter)
-			}
-		})
+	args := `{"path":"` + filepath.Join(dir, "a.txt") + `"}`
+	p.push(callFinal("c1", "write_file", args), textFinal("done"))
+	r, err := s.Submit(ctx, session.Input{ID: "p1", Route: session.Prompt, Text: "write"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if res, err := s.WaitRun(ctx, r.Run); err != nil || res.Outcome != session.RunCompleted {
+		t.Fatal(res, err)
+	}
+	_, _ = s.WaitForSettled(ctx)
+	if write.calls.Load() != 0 || lastToolResult(t, s).Text != "interactive_required" {
+		t.Fatalf("floor always-ask must require approval: calls=%d result=%+v", write.calls.Load(), lastToolResult(t, s))
 	}
 }

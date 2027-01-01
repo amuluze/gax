@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1858" width="1080" height="1858" role="img" aria-labelledby="gax-dd-title gax-dd-desc" font-family="system-ui, -apple-system, 'PingFang SC', 'Microsoft YaHei', sans-serif">
   <title id="gax-dd-title">gax 深度架构图：分层装配、C/L/W 三执行者内核与证据边界</title>
-  <desc id="gax-dd-desc">展示宿主和 sdk 装配、单会话执行内核、文件与网络端口、双 Shell 隔离。主 Loop 在 internal/coding 的 run goroutine 认领输入，协调者 C 裁决停止，写者 W 同步工具证据。下方按授权、数据、进程、事务列出撤权、发布、放行和取消的先后顺序。实现与验收状态见批次 §2–3。</desc>
+  <desc id="gax-dd-desc">展示宿主和 sdk 装配、单会话执行内核、文件与网络端口、双 Shell 隔离。主 Loop 在 internal/coding 的 run goroutine 认领输入，协调者 C 裁决停止，写者 W 同步工具证据。下方按授权、数据、进程、事务列出门禁、发布、放行和取消的先后顺序。实现与验收状态见批次 §2–3。</desc>
   <defs>
     <marker id="gax-dd-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
       <path d="M 0 0 L 10 5 L 0 10 z" fill="#315570"/>
@@ -16,7 +16,7 @@
 
   <!-- 标题 -->
   <text x="24" y="38" font-size="26" font-weight="700" fill="#232A2B">gax 深度架构图：分层装配、C/L/W 三执行者内核与证据边界</text>
-  <text x="24" y="66" font-size="15" fill="#535957">依据架构设计 v4.22 · Go 内核 v2.21 · 实现批次 v2.22 ｜ Kite 模块钉版 v1.5.3-0.20261230152923-4b631661e9a8（基线 API v1.5.2）</text>
+  <text x="24" y="66" font-size="15" fill="#535957">依据架构设计 v5.1 · Go 内核 v3.0 · 实现批次 v3.0 ｜ Kite 模块钉版 v1.5.3-0.20261230152923-4b631661e9a8（基线 API v1.5.2）</text>
 
   <!-- ① 宿主与公开 SDK -->
   <rect x="24" y="84" width="1032" height="256" rx="10" fill="#F2F3EF" stroke="#D8D9D1" data-node="false"/>
@@ -93,7 +93,7 @@
   <text x="746" y="463" font-size="19" font-weight="700" fill="#232A2B">工具批次与审批 · internal/coding（工具定义在 internal/tools）</text>
   <text x="746" y="486" font-size="14.5" font-weight="600" fill="#315570">槽调度 · 审批 · 有界并发</text>
   <text x="746" y="510" font-size="16" fill="#232A2B">6 内置 + Registration</text>
-  <text x="746" y="533" font-size="16" fill="#232A2B">工作区授权 · 审批下限 · 硬拒绝</text>
+  <text x="746" y="533" font-size="16" fill="#232A2B">审批策略 · 工作区绑定 · 硬拒绝</text>
   <text x="746" y="556" font-size="16" fill="#232A2B">跨会话工作区门禁与路径锁</text>
   <text x="746" y="579" font-size="16" fill="#232A2B">StopLength 整批不建槽</text>
   <text x="746" y="608" font-size="19" font-weight="700" fill="#2E6B4E" data-text-role="key">写入或执行前同步声明</text>
@@ -114,7 +114,7 @@
   <rect id="compact" data-node="true" x="382" y="636" width="316" height="86" rx="6" fill="#FFFEFA" stroke="#B9C4CF" stroke-width="1.2"/>
   <text x="396" y="662" font-size="18" font-weight="600" fill="#232A2B">internal/compact</text>
   <text x="396" y="686" font-size="15.5" fill="#232A2B">累积上次摘要 · 不跨未投递项</text>
-  <text x="396" y="708" font-size="14.5" fill="#535957">异目标须另行确认 · 不递归压缩</text>
+  <text x="396" y="708" font-size="14.5" fill="#535957">异目标按身份复核 · 不递归压缩</text>
 
   <rect id="jobs" data-node="true" x="724" y="636" width="316" height="86" rx="6" fill="#FFFEFA" stroke="#B9C4CF" stroke-width="1.2"/>
   <text x="738" y="662" font-size="18" font-weight="600" fill="#232A2B">internal/jobs（C 持有）</text>
@@ -227,7 +227,7 @@
     <rect x="24" y="1590" width="1032" height="174" rx="10" fill="#EDF1F3" stroke="#D8D9D1" data-node="false"/>
     <text x="40" y="1618" font-size="19" font-weight="700" fill="#232A2B" data-text-role="key">四个边界：哪些步骤不能颠倒？</text>
     <text x="40" y="1649" font-size="16" font-weight="700" fill="#315570">授权</text>
-    <text x="102" y="1649" font-size="15" fill="#232A2B">工作区每次打开重新授权；撤权立即阻断 → 持久化拒绝标记 → 清除偏好。模型按实际目标另行确认。</text>
+    <text x="102" y="1649" font-size="15" fill="#232A2B">缺省审批 yolo；硬拒绝、项目下限与并行服务逐次确认仍生效。实际路由出网前复核。</text>
     <text x="40" y="1679" font-size="16" font-weight="700" fill="#315570">数据</text>
     <text x="102" y="1679" font-size="15" fill="#232A2B">Blob 校验 → 文件同步 → 原子发布 → 目录同步 → 才可引用。脏尾先备份，只在 Replace 新副本中剔除。</text>
     <text x="40" y="1709" font-size="16" font-weight="700" fill="#315570">进程</text>
@@ -238,7 +238,7 @@
 
   <!-- 页脚 -->
   <text x="24" y="1790" font-size="14.5" fill="#3E4C59">0 冻结契约 ｜ 1A 内存闭环 → 1B 控制与观察 → 1C 文件恢复 → 1D 工具与作业 → 1E 模型与目录 → 1F 扩展与 CLI ｜ 2 桌面 → 3 插件</text>
-  <text x="24" y="1814" font-size="14.5" font-weight="600" fill="#92580A">G01–G99 是设计裁决（G94–G99 已实现，见内核 §8.2 与批次 §3.3.3）；K01–K63 / S1–S12 已验子集见批次 §2–3 与验收矩阵 v1.2，未覆盖项与真机验收仍为未执行。</text>
+  <text x="24" y="1814" font-size="14.5" font-weight="600" fill="#92580A">G01–G99 是设计裁决（G94–G99 已实现，见内核 §8.2 与批次 §3.3.3）；K01–K63 / S1–S12 已验子集见批次 §2–3 与验收矩阵 v1.3，未覆盖项与真机验收仍为未执行。</text>
 
   <g data-text-role="aux" data-connector="false">
     <line x1="24" y1="1840" x2="58" y2="1840" stroke="#315570" stroke-width="1.8" marker-end="url(#gax-dd-arrow)"/>

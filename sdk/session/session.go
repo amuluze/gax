@@ -176,9 +176,6 @@ const (
 )
 
 type ConfigControl interface {
-	SetWorkspaceEnabled(ctx context.Context, expectedWorkspaceID string, enabled bool) (ConfigRevision, error)
-	ConfirmTarget(ctx context.Context, expectedTargetID string) (ConfigRevision, error)
-	ConfirmSummaryTarget(ctx context.Context, expectedTargetID string) (ConfigRevision, error)
 	SetModel(context.Context, ModelSelection) (ConfigRevision, error)
 	SetThinking(context.Context, model.ThinkingConfig) (ConfigRevision, error)
 	SetApprovalMode(context.Context, ApprovalMode) (ConfigRevision, error)

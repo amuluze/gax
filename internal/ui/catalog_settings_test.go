@@ -354,7 +354,7 @@ func TestLabelsAndSafeContinueStates(t *testing.T) {
 			t.Fatalf("ToolStatusInfo(%s) = %q want %q", st, l, want)
 		}
 	}
-	base := session.Snapshot{State: session.StateIdle, TargetConfirmed: true, LastRun: &session.RunResult{Outcome: session.RunFailed, Reason: "run_budget"}}
+	base := session.Snapshot{State: session.StateIdle, LastRun: &session.RunResult{Outcome: session.RunFailed, Reason: "run_budget"}}
 	if ok, _ := SafeContinue(base, 0); !ok {
 		t.Fatal("run_budget in safe idle state should allow explicit continue")
 	}

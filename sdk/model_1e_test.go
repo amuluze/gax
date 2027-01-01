@@ -167,10 +167,6 @@ func TestK37CustomProtocolAndSnakeCaseModelsFile(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer sess.Close(context.Background())
-	snap, _ := sess.Observer().Snapshot(ctx)
-	if _, err := sess.Config().ConfirmTarget(ctx, snap.TargetID); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := sess.Config().SetThinking(ctx, model.ThinkingConfig{Level: "medium", BudgetTokens: 333}); err != nil {
 		t.Fatal(err)
 	}
@@ -266,29 +262,8 @@ func TestK43CatalogTargetConfirmationAndEndpointChangeAnthropicE2E(t *testing.T)
 	if snap.Model.Provider != "anth" || snap.Model.Model != "claude-test" {
 		t.Fatalf("new session did not pick catalog DefaultModel: %+v", snap.Model)
 	}
-	if snap.TargetConfirmed || snap.TargetChanged || snap.TargetID == "" || snap.TargetID == "anth/claude-test" {
-		t.Fatalf("catalog target should start unconfirmed with binding-derived TargetID: %+v", snap)
-	}
-	// Unconfirmed -> zero network sends.
-	rec, err := sess.Control().Submit(ctx, session.Input{ID: "u1", Route: session.Prompt, Text: "unconfirmed prompt"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ur, _ := sess.Control().WaitRun(ctx, rec.Run)
-	if ur.Outcome != session.RunFailed || ur.Reason != "target_unconfirmed" {
-		t.Fatalf("expected target_unconfirmed failure, got %+v", ur)
-	}
-	mu.Lock()
-	if len(bodies1) != 0 {
-		t.Fatalf("unconfirmed target sent %d HTTP requests", len(bodies1))
-	}
-	mu.Unlock()
-	// Stale confirmation rejected.
-	if _, err := sess.Config().ConfirmTarget(ctx, "stale-id"); !errors.Is(err, session.ErrStale) {
-		t.Fatalf("stale ConfirmTarget err = %v", err)
-	}
-	if _, err := sess.Config().ConfirmTarget(ctx, snap.TargetID); err != nil {
-		t.Fatal(err)
+	if snap.TargetID == "" || snap.TargetID == "anth/claude-test" {
+		t.Fatalf("catalog target should carry a binding-derived TargetID: %+v", snap)
 	}
 	if _, err := sess.Config().SetThinking(ctx, model.ThinkingConfig{Level: "low", BudgetTokens: 1400}); err != nil {
 		t.Fatal(err)
@@ -311,39 +286,21 @@ func TestK43CatalogTargetConfirmationAndEndpointChangeAnthropicE2E(t *testing.T)
 		t.Fatalf("thinking budget not passed to anthropic wire: %v", wire1["thinking"])
 	}
 
-	// Endpoint change on same provider/model invalidates confirmation and TargetID.
+	// Endpoint change on same provider/model changes the binding-derived TargetID.
 	revNow := catRevision(t, cat)
 	if _, err := cat.SaveProvider(ctx, model.ProviderSpec{ID: "anth", Name: "Anth", APIType: "anthropic", Endpoint: srv2.URL, EnvVar: "GAX_1E_TEST_KEY"}, revNow); err != nil {
 		t.Fatal(err)
 	}
 	snap2, _ := sess.Observer().Snapshot(ctx)
-	if snap2.TargetID == snap.TargetID || snap2.TargetConfirmed || !snap2.TargetChanged {
-		t.Fatalf("endpoint change must change TargetID and invalidate confirmation: %+v", snap2)
-	}
-	if _, err := sess.Config().ConfirmTarget(ctx, snap.TargetID); !errors.Is(err, session.ErrStale) {
-		t.Fatalf("old TargetID must fail ConfirmTarget after endpoint change: %v", err)
-	}
-	rec3, _ := sess.Control().Submit(ctx, session.Input{ID: "u3", Route: session.Prompt, Text: "should not send"})
-	r3, _ := sess.Control().WaitRun(ctx, rec3.Run)
-	mu.Lock()
-	n2 := len(bodies2)
-	mu.Unlock()
-	if r3.Reason != "target_unconfirmed" || n2 != 0 {
-		t.Fatalf("after endpoint change unconfirmed request hit network: res=%+v srv2hits=%d", r3, n2)
-	}
-	// Confirming new TargetID routes to new endpoint.
-	if _, err := sess.Config().ConfirmTarget(ctx, snap2.TargetID); err != nil {
-		t.Fatal(err)
-	}
-	if snap3, _ := sess.Observer().Snapshot(ctx); !snap3.TargetConfirmed || snap3.TargetChanged {
-		t.Fatalf("confirmed target should clear TargetChanged: %+v", snap3)
+	if snap2.TargetID == snap.TargetID {
+		t.Fatalf("endpoint change must change TargetID: %+v", snap2)
 	}
 	res4 := submitAndWait(t, sess, "u4", "send to srv2")
 	mu.Lock()
 	n2After := len(bodies2)
 	mu.Unlock()
 	if res4.Outcome != session.RunCompleted || n2After != 1 {
-		t.Fatalf("confirmed new target did not reach srv2: res=%+v n2=%d", res4, n2After)
+		t.Fatalf("new target did not reach srv2: res=%+v n2=%d", res4, n2After)
 	}
 }
 
@@ -407,10 +364,6 @@ func TestK36OpenAIRetryThenSuccessAndBackoffTargetChangeStops(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer sess.Close(context.Background())
-	snap, _ := sess.Observer().Snapshot(ctx)
-	if _, err := sess.Config().ConfirmTarget(ctx, snap.TargetID); err != nil {
-		t.Fatal(err)
-	}
 	rr := submitAndWait(t, sess, "r429", "retry me")
 	if rr.Outcome != session.RunCompleted || hits.Load() != 3 {
 		t.Fatalf("expected retry success with 3 HTTP attempts, got res=%+v hits=%d", rr, hits.Load())
@@ -463,10 +416,6 @@ func TestK36OpenAIRetryThenSuccessAndBackoffTargetChangeStops(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer sess2.Close(context.Background())
-	snap2, _ := sess2.Observer().Snapshot(ctx)
-	if _, err := sess2.Config().ConfirmTarget(ctx, snap2.TargetID); err != nil {
-		t.Fatal(err)
-	}
 	subRes, err := sess2.Control().Submit(ctx, session.Input{ID: "backoff-target", Route: session.Prompt, Text: "trigger backoff"})
 	if err != nil {
 		t.Fatal(err)
@@ -518,10 +467,6 @@ func TestK36OpenAIRetryThenSuccessAndBackoffTargetChangeStops(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer sess3.Close(context.Background())
-	snap3, _ := sess3.Observer().Snapshot(ctx)
-	if _, err := sess3.Config().ConfirmTarget(ctx, snap3.TargetID); err != nil {
-		t.Fatal(err)
-	}
 	recA, _ := sess3.Control().Submit(ctx, session.Input{ID: "auth1", Route: session.Prompt, Text: "auth fail"})
 	ra, _ := sess3.Control().WaitRun(ctx, recA.Run)
 	if ra.Outcome != session.RunFailed || authHits.Load() != 1 || strings.Contains(ra.Reason, "super-secret") {
@@ -576,10 +521,6 @@ func TestK23StopLengthWholeBatchRejectedOverRealOpenAIS5b(t *testing.T) {
 	}
 	defer sess.Close(context.Background())
 	enableToolsForTest(t, sess)
-	snap, _ := sess.Observer().Snapshot(ctx)
-	if _, err := sess.Config().ConfirmTarget(ctx, snap.TargetID); err != nil {
-		t.Fatal(err)
-	}
 
 	rec, err := sess.Control().Submit(ctx, session.Input{ID: "k23-1", Route: session.Prompt, Text: "call write"})
 	if err != nil {
@@ -704,10 +645,6 @@ func TestK56ToolImageEncodedByBothAdaptersViaSession(t *testing.T) {
 			}
 			defer sess.Close(ctx)
 			enableToolsForTest(t, sess)
-			snap, _ := sess.Observer().Snapshot(ctx)
-			if _, err := sess.Config().ConfirmTarget(ctx, snap.TargetID); err != nil {
-				t.Fatal(err)
-			}
 			res := submitAndWait(t, sess, "img-run", "read the picture")
 			if res.Outcome != session.RunCompleted {
 				t.Fatalf("image tool run failed: %+v", res)

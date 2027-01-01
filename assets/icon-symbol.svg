@@ -1,0 +1,5 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 256 256">
+  <title>gax symbol</title>
+  <!-- gax 符号：纯 G（黑，透明底），在 256 视框内重新居中 -->
+  <path fill="#111111" d="M177.5,88.2 A62,62 0 1 0 192,128 L168,128 L168,111 L134,111 L134,145 L159.4,145 A34,34 0 1 1 156,106.1 Z"/>
+</svg>

@@ -202,33 +202,19 @@ func runBin(t *testing.T, stdin string, args ...string) (int, string, string) {
 	return code, outBuf.String(), errBuf.String()
 }
 
-func TestCLIPrintExitCodesTargetConfirmationYoloAndDenyK46(t *testing.T) {
+func TestCLIPrintDefaultApprovalAndDenyK46(t *testing.T) {
 	ss := newScriptServer(t)
 	dataDir, cwd := t.TempDir(), t.TempDir()
-	_, tid := writeModelsYAML(t, dataDir, ss.srv.URL)
+	_, _ = writeModelsYAML(t, dataDir, ss.srv.URL)
 
-	// 1. Unconfirmed target: exit 2, zero HTTP sends, prints target + TargetID on stderr.
-	code, _, stderrS := runBin(t, "", "print", "--data-dir", dataDir, "--cwd", cwd, "说明仓库结构")
-	if code != exitBadInput || !strings.Contains(stderrS, tid) {
-		t.Fatalf("unconfirmed print exit=%d stderr=%s", code, stderrS)
-	}
-	if ss.count() != 0 {
-		t.Fatalf("unconfirmed print sent %d HTTP requests", ss.count())
+	// 1. Default approval is yolo and a new print session sends directly.
+	ss.push(func(map[string]any) (int, string) { return 200, sseTextChunk("仓库结构说明") })
+	code, out1, err1 := runBin(t, "", "print", "--data-dir", dataDir, "--cwd", cwd, "说明仓库结构")
+	if code != exitOK || ss.count() != 1 || !strings.Contains(out1, "仓库结构说明") {
+		t.Fatalf("default print exit=%d hits=%d out=%q stderr=%s", code, ss.count(), out1, err1)
 	}
 
-	// 2. --yolo alone must NOT grant target confirmation.
-	code, _, stderrY := runBin(t, "", "print", "--data-dir", dataDir, "--cwd", cwd, "--yolo", "hi")
-	if code != exitBadInput || ss.count() != 0 || !strings.Contains(stderrY, "警告") {
-		t.Fatalf("--yolo wrongly authorized network send: code=%d hits=%d err=%s", code, ss.count(), stderrY)
-	}
-
-	// 3. Wrong/stale --confirm-target -> exit 2, zero sends.
-	code, _, _ = runBin(t, "", "print", "--data-dir", dataDir, "--cwd", cwd, "--confirm-target", "stale-id", "hi")
-	if code != exitBadInput || ss.count() != 0 {
-		t.Fatalf("wrong confirm-target accepted: code=%d hits=%d", code, ss.count())
-	}
-
-	// 4. Non-interactive approval with always-ask: write tool requires approval -> denied, side effect absent.
+	// 2. Non-interactive approval with always-ask: write tool requires approval -> denied, side effect absent.
 	ss.push(
 		func(map[string]any) (int, string) {
 			return 200, sseToolChunk("w1", "write", `{"path":"denied.txt","content":"BAD"}`)
@@ -252,7 +238,7 @@ func TestCLIPrintExitCodesTargetConfirmationYoloAndDenyK46(t *testing.T) {
 			return 200, sseTextChunk("工具未获许可已停止")
 		},
 	)
-	code, outD, _ := runBin(t, "", "print", "--data-dir", dataDir, "--cwd", cwd, "--enable-workspace", "--approval-mode", "always-ask", "--confirm-target", tid, "尝试写文件")
+	code, outD, _ := runBin(t, "", "print", "--data-dir", dataDir, "--cwd", cwd, "--approval-mode", "always-ask", "尝试写文件")
 	if code != exitOK || !strings.Contains(outD, "工具未获许可已停止") {
 		t.Fatalf("non-interactive deny flow exit=%d out=%s", code, outD)
 	}
@@ -260,7 +246,7 @@ func TestCLIPrintExitCodesTargetConfirmationYoloAndDenyK46(t *testing.T) {
 		t.Fatal("non-interactive denied tool still wrote file")
 	}
 
-	// 5. Confirmed + enable-workspace + yolo multi-turn tools -> exit 0; assistant on stdout, tool summary on stderr.
+	// 3. Default yolo multi-turn tools -> exit 0; assistant on stdout, tool summary on stderr.
 	ss.push(
 		func(map[string]any) (int, string) {
 			return 200, sseToolChunk("w2", "write", `{"path":"out.txt","content":"cli file ok\n"}`)
@@ -276,9 +262,9 @@ func TestCLIPrintExitCodesTargetConfirmationYoloAndDenyK46(t *testing.T) {
 			return 200, sseTextChunk("最终说明：文件已写入并读取成功")
 		},
 	)
-	code, out5, err5 := runBin(t, "", "print", "--data-dir", dataDir, "--cwd", cwd, "--enable-workspace", "--yolo", "--confirm-target", tid, "写文件并 cat")
+	code, out5, err5 := runBin(t, "", "print", "--data-dir", dataDir, "--cwd", cwd, "写文件并 cat")
 	if code != exitOK {
-		t.Fatalf("yolo confirmed run exit=%d stderr=%s", code, err5)
+		t.Fatalf("yolo run exit=%d stderr=%s", code, err5)
 	}
 	if b, err := os.ReadFile(filepath.Join(cwd, "out.txt")); err != nil || string(b) != "cli file ok\n" {
 		t.Fatalf("workspace write did not happen: %q %v", b, err)
@@ -290,8 +276,9 @@ func TestCLIPrintExitCodesTargetConfirmationYoloAndDenyK46(t *testing.T) {
 		t.Fatalf("tool summary missing on stderr: %q", err5)
 	}
 
-	// 6. --output-format json emits JSON terminal summary on stdout.
-	code, outJ, _ := runBin(t, "", "print", "--data-dir", dataDir, "--cwd", cwd, "--output-format", "json", "--confirm-target", tid, "简单回答")
+	// 4. --output-format json emits JSON terminal summary on stdout.
+	ss.push(func(map[string]any) (int, string) { return 200, sseTextChunk("简单回答") })
+	code, outJ, _ := runBin(t, "", "print", "--data-dir", dataDir, "--cwd", cwd, "--output-format", "json", "简单回答")
 	if code != exitOK {
 		t.Fatalf("json print exit=%d out=%s", code, outJ)
 	}
@@ -300,21 +287,23 @@ func TestCLIPrintExitCodesTargetConfirmationYoloAndDenyK46(t *testing.T) {
 		t.Fatalf("invalid JSON output %q err=%v", outJ, err)
 	}
 
-	// 7. Task failure (401) -> exit 1.
+	// 5. Task failure (401) -> exit 1.
 	ss.push(func(map[string]any) (int, string) {
 		return 401, `RAW:{"error":{"type":"invalid_request_error","message":"bad key"}}`
 	})
-	code, _, errF := runBin(t, "", "print", "--data-dir", dataDir, "--cwd", cwd, "--confirm-target", tid, "触发鉴权失败")
+	code, _, errF := runBin(t, "", "print", "--data-dir", dataDir, "--cwd", cwd, "触发鉴权失败")
 	if code != exitTaskFail || !strings.Contains(errF, "auth") {
 		t.Fatalf("401 task failure exit=%d stderr=%s", code, errF)
 	}
 
-	// 8. Input/config errors -> exit 2.
+	// 6. Input/config errors and removed authorization flags -> exit 2.
 	for _, args := range [][]string{
 		{"print", "--bogus-flag", "hi"},
 		{"print", "--data-dir", dataDir, ""},
-		{"print", "--data-dir", dataDir, "--approval-mode", "bogus", "--confirm-target", tid, "hi"},
-		{"print", "--data-dir", dataDir, "--resume", "missing-session-id", "--confirm-target", tid, "hi"},
+		{"print", "--data-dir", dataDir, "--approval-mode", "bogus", "hi"},
+		{"print", "--data-dir", dataDir, "--resume", "missing-session-id", "hi"},
+		{"print", "--enable-workspace", "hi"},
+		{"print", "--confirm-target", "some-id", "hi"},
 	} {
 		c, _, _ := runBin(t, "", args...)
 		if c != exitBadInput {
@@ -334,9 +323,9 @@ func TestCLIPrintSIGINTExits130K46(t *testing.T) {
 	}))
 	defer srv.Close()
 	dataDir, cwd := t.TempDir(), t.TempDir()
-	_, tid := writeModelsYAML(t, dataDir, srv.URL)
+	_, _ = writeModelsYAML(t, dataDir, srv.URL)
 
-	cmd := exec.Command(gaxBinary(t), "print", "--data-dir", dataDir, "--cwd", cwd, "--enable-workspace", "--confirm-target", tid, "慢请求")
+	cmd := exec.Command(gaxBinary(t), "print", "--data-dir", dataDir, "--cwd", cwd, "慢请求")
 	cmd.Stdout = io.Discard
 	var errBuf bytes.Buffer
 	cmd.Stderr = &errBuf
@@ -408,9 +397,9 @@ func TestCLIFullCodingLoopAndResumeK46(t *testing.T) {
 	}
 	ss := newScriptServer(t, steps...)
 	dataDir := t.TempDir()
-	_, tid := writeModelsYAML(t, dataDir, ss.srv.URL)
+	_, _ = writeModelsYAML(t, dataDir, ss.srv.URL)
 
-	code, out, errS := runBin(t, "", "print", "--data-dir", dataDir, "--cwd", cwd, "--enable-workspace", "--yolo", "--confirm-target", tid, "读 calc.sh 修好让测试通过并解释")
+	code, out, errS := runBin(t, "", "print", "--data-dir", dataDir, "--cwd", cwd, "读 calc.sh 修好让测试通过并解释")
 	if code != exitOK {
 		t.Fatalf("full loop print failed exit=%d stderr=%s", code, errS)
 	}
@@ -435,7 +424,7 @@ func TestCLIFullCodingLoopAndResumeK46(t *testing.T) {
 	}
 	sid := string(rows[0].ID)
 
-	// Resume chat from a DIFFERENT cwd without --cwd: should bind to saved CWD, require /confirm-target? Resumed session has saved ConfirmedTargetID so confirmed!
+	// Resume chat from a DIFFERENT cwd without --cwd binds to the saved workspace.
 	script := "/jobs\n/flush\n/exit\n"
 	code2, out2, err2 := runBin(t, script, "chat", "--resume", sid, "--data-dir", dataDir)
 	if code2 != exitOK {
@@ -463,7 +452,7 @@ func TestCLIChatControlsLivePipeK46(t *testing.T) {
 	}
 	ss := newScriptServer(t, steps...)
 	dataDir, cwd := t.TempDir(), t.TempDir()
-	_, tid := writeModelsYAML(t, dataDir, ss.srv.URL)
+	_, _ = writeModelsYAML(t, dataDir, ss.srv.URL)
 
 	inR, inW := io.Pipe()
 	defer inR.Close()
@@ -475,7 +464,7 @@ func TestCLIChatControlsLivePipeK46(t *testing.T) {
 
 	codeCh := make(chan int, 1)
 	go func() {
-		codeCh <- runHeadless([]string{"chat", "--data-dir", dataDir, "--cwd", cwd, "--enable-workspace", "--approval-mode", "yolo"}, inR, mwOut, mwErr)
+		codeCh <- runHeadless([]string{"chat", "--data-dir", dataDir, "--cwd", cwd, "--approval-mode", "yolo"}, inR, mwOut, mwErr)
 	}()
 
 	waitContains := func(buf *bytes.Buffer, needle string) string {
@@ -500,12 +489,7 @@ func TestCLIChatControlsLivePipeK46(t *testing.T) {
 		}
 	}
 
-	waitContains(&errB, "/confirm-target")
-	// Old / wrong ID cannot confirm; then confirm exact TargetID.
-	send("/confirm-target wrong-id")
-	waitContains(&errB, "确认失败")
-	send("/confirm-target " + tid)
-	waitContains(&errB, "已确认目标 TargetID=")
+	waitContains(&errB, "输入普通文本与模型对话")
 
 	// Background job: start prompt and wait model run completion, then /jobs lists running job.
 	send("启动后台任务")
@@ -707,13 +691,6 @@ func TestCrashChildHelper(t *testing.T) {
 	if err != nil {
 		panic(err)
 	}
-	snap, _ := s.Observer().Snapshot(ctx)
-	if _, err := s.Config().ConfirmTarget(ctx, snap.TargetID); err != nil {
-		panic(err)
-	}
-	if _, err := s.Config().SetWorkspaceEnabled(ctx, snap.WorkspaceID, true); err != nil {
-		panic(err)
-	}
 	if _, err := s.Config().SetApprovalMode(ctx, session.ApprovalYolo); err != nil {
 		panic(err)
 	}
@@ -793,11 +770,6 @@ func TestCLIUnacceptedCtrlCByPromptIDCancelAdmissionK46(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close(context.Background())
-	snap, _ := s.Observer().Snapshot(ctx)
-	if _, err := s.Config().ConfirmTarget(ctx, snap.TargetID); err != nil {
-		t.Fatal(err)
-	}
-
 	pid := message.PromptID("pre-accept-p1")
 	subCh := make(chan error, 1)
 	go func() {
@@ -839,7 +811,7 @@ func TestCLIChatApproveAndDenyInteractiveK46(t *testing.T) {
 	}
 	ss := newScriptServer(t, steps...)
 	dataDir, cwd := t.TempDir(), t.TempDir()
-	_, tid := writeModelsYAML(t, dataDir, ss.srv.URL)
+	_, _ = writeModelsYAML(t, dataDir, ss.srv.URL)
 
 	inR, inW := io.Pipe()
 	defer inR.Close()
@@ -848,7 +820,7 @@ func TestCLIChatApproveAndDenyInteractiveK46(t *testing.T) {
 	var outB, errB bytes.Buffer
 	codeCh := make(chan int, 1)
 	go func() {
-		codeCh <- runHeadless([]string{"chat", "--data-dir", dataDir, "--cwd", cwd, "--enable-workspace", "--approval-mode", "always-ask"}, inR, &lockedWriter{mu: &mu, w: &outB}, &lockedWriter{mu: &mu, w: &errB})
+		codeCh <- runHeadless([]string{"chat", "--data-dir", dataDir, "--cwd", cwd, "--approval-mode", "always-ask"}, inR, &lockedWriter{mu: &mu, w: &outB}, &lockedWriter{mu: &mu, w: &errB})
 	}()
 
 	send := func(s string) {
@@ -895,9 +867,6 @@ func TestCLIChatApproveAndDenyInteractiveK46(t *testing.T) {
 			time.Sleep(5 * time.Millisecond)
 		}
 	}
-
-	send("/confirm-target " + tid)
-	waitErrCount(&errB, "已确认目标", 1)
 
 	send("请写 denied_item.txt")
 	q1 := waitQuestion(1)

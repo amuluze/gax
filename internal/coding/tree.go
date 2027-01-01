@@ -131,15 +131,17 @@ func applyDraftDecision(d message.DraftState, candidate session.Draft, dec sessi
 }
 
 type treeCapture struct {
-	meta        journal.Meta
-	view        session.ViewID
-	approval    session.ApprovalMode
-	entries     []history.Entry
-	copyItems   []history.Entry
-	leaf        message.EntryID
-	draft       session.Draft
-	candidate   session.Draft
-	interactive bool
+	meta     journal.Meta
+	view     session.ViewID
+	approval session.ApprovalMode
+	// approvalOverride is the source session's per-open OpenOptions selection.
+	approvalOverride session.ApprovalMode
+	entries          []history.Entry
+	copyItems        []history.Entry
+	leaf             message.EntryID
+	draft            session.Draft
+	candidate        session.Draft
+	interactive      bool
 }
 
 func (s *Session) captureForTree(ctx context.Context, cut *session.Cut, kind history.CutKind) (treeCapture, error) {
@@ -156,7 +158,10 @@ func (s *Session) captureForTree(ctx context.Context, cut *session.Cut, kind his
 			return treeCapture{}, err
 		}
 		captured := treeCapture{
-			meta: cloneMeta(c.meta), view: c.stamp.View, approval: c.approvalMode,
+			// The copy inherits the stored selection and the per-open override
+			// separately; only the former is persisted in the new Meta.
+			meta: cloneMeta(c.meta), view: c.stamp.View,
+			approval: session.ApprovalMode(c.meta.ApprovalMode), approvalOverride: c.approvalOverride,
 			entries: all, interactive: c.opts.Interactive,
 		}
 		if kind == 0 {
@@ -358,14 +363,16 @@ func createTreeCopy(ctx context.Context, cfg Config, src treeCapture, cwd string
 	}
 	policy := configPolicy{}
 	if !cfg.Offline {
-		policy, err = loadConfig(cwd)
+		policy, err = loadConfig(cfg.GlobalConfig, cwd)
 		if err != nil {
 			return nil, err
 		}
 	}
+	// An empty stored selection stays empty so the copy keeps following the
+	// layered default; an invalid or too-wide one is backfilled to the floor.
 	mode := src.approval
 	floor := combineFloor(cfg.ApprovalFloor, policy.floor)
-	if approvalStrict(mode) < approvalStrict(floor) {
+	if mode != "" && (!validMode(mode) || approvalStrict(mode) < approvalStrict(floor)) {
 		mode = floor
 	}
 	draftState := message.DraftState{Text: src.draft.Text, Files: slices.Clone(src.draft.Files)}
@@ -373,7 +380,7 @@ func createTreeCopy(ctx context.Context, cfg Config, src treeCapture, cwd string
 		draftState.Revision = 1
 	}
 	meta := journal.Meta{
-		Session: id, CWD: cwd, WorkspaceID: canonicalWorkspace(cwd), WorkspaceEnabled: false,
+		Session: id, CWD: cwd, WorkspaceID: canonicalWorkspace(cwd),
 		Position: pos, Leaf: src.leaf, Title: src.meta.Title, EntryCount: len(src.copyItems),
 		ModelProvider: src.meta.ModelProvider, ModelID: src.meta.ModelID,
 		ThinkingLevel: src.meta.ThinkingLevel, ThinkingBudgetTokens: src.meta.ThinkingBudgetTokens,
@@ -397,7 +404,7 @@ func createTreeCopy(ctx context.Context, cfg Config, src treeCapture, cwd string
 		_ = writer.Close()
 		return nil, err
 	}
-	return assembleSession(cfg, OpenOptions{CWD: cwd, Interactive: src.interactive}, openAssembly{
+	return assembleSession(cfg, OpenOptions{CWD: cwd, Interactive: src.interactive, ApprovalMode: src.approvalOverride}, openAssembly{
 		meta: meta, manifest: manifest, entries: src.copyItems, leaf: src.leaf, pos: pos, lease: writer,
 		guard: shared, policy: policy,
 	})

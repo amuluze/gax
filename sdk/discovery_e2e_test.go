@@ -260,7 +260,7 @@ func TestDiscoverySecondRuntimeServesCacheWithoutNetwork(t *testing.T) {
 	}
 	defer sess.Close(context.Background())
 	snap, err := sess.Observer().Snapshot(ctx)
-	if err != nil || snap.Model.Provider != discoveryProviderID || snap.Model.Model != discoveryDefaultID || snap.TargetID == "" || snap.TargetConfirmed {
+	if err != nil || snap.Model.Provider != discoveryProviderID || snap.Model.Model != discoveryDefaultID || snap.TargetID == "" {
 		t.Fatalf("snapshot: %+v err=%v", snap, err)
 	}
 }
@@ -284,27 +284,11 @@ func TestDiscoverySessionRoutesAndReportsWindow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if snap.Model.Provider != discoveryProviderID || snap.Model.Model != discoveryDefaultID || !strings.HasPrefix(snap.TargetID, discoveryProviderID+"/"+discoveryDefaultID+"@") || snap.TargetConfirmed {
-		t.Fatalf("after SetModel: model=%+v target=%q confirmed=%v", snap.Model, snap.TargetID, snap.TargetConfirmed)
+	if snap.Model.Provider != discoveryProviderID || snap.Model.Model != discoveryDefaultID || !strings.HasPrefix(snap.TargetID, discoveryProviderID+"/"+discoveryDefaultID+"@") {
+		t.Fatalf("after SetModel: model=%+v target=%q", snap.Model, snap.TargetID)
 	}
 	if snap.Context.Known {
 		t.Fatalf("context usage known before any run: %+v", snap.Context)
-	}
-	// Unconfirmed target: run fails locally without reaching the chat endpoint.
-	rec, err := sess.Control().Submit(ctx, session.Input{ID: "d1", Route: session.Prompt, Text: "before confirm"})
-	if err != nil {
-		t.Fatal(err)
-	}
-	ur, err := sess.Control().WaitRun(ctx, rec.Run)
-	if err != nil || ur.Outcome != session.RunFailed || ur.Reason != "target_unconfirmed" || fake.chatHits.Load() != 0 {
-		t.Fatalf("unconfirmed run: %+v err=%v chatHits=%d", ur, err, fake.chatHits.Load())
-	}
-	if _, err := sess.Config().ConfirmTarget(ctx, snap.TargetID); err != nil {
-		t.Fatal(err)
-	}
-	snap, err = sess.Observer().Snapshot(ctx)
-	if err != nil || !snap.TargetConfirmed || !strings.HasPrefix(snap.TargetID, discoveryProviderID+"/"+discoveryDefaultID+"@") {
-		t.Fatalf("after confirm: target=%q confirmed=%v err=%v", snap.TargetID, snap.TargetConfirmed, err)
 	}
 	res := submitAndWait(t, sess, "d2", "hello discovered model")
 	if res.Outcome != session.RunCompleted {

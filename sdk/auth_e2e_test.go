@@ -125,13 +125,6 @@ func TestOAuthAuthResolverBuiltInProviderEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer sess.Close(ctx)
-	snap, err := sess.Observer().Snapshot(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := sess.Config().ConfirmTarget(ctx, snap.TargetID); err != nil {
-		t.Fatalf("ConfirmTarget: %v", err)
-	}
 	for i, prompt := range []string{"first oauth request", "second oauth request"} {
 		res := submitAndWait(t, sess, fmt.Sprintf("oauth-run-%d", i+1), prompt)
 		if res.Outcome != session.RunCompleted {

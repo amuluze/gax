@@ -46,15 +46,9 @@ func create(ctx context.Context, c Config, params OpenOptions) (journal.Writer, 
 		Position:    journal.Position{Generation: gen, Offset: int64(len(header))},
 		WorkspaceID: c.workspaceID, ModelProvider: c.DefaultModel.Provider, ModelID: c.DefaultModel.Model,
 	}
-	autoConfirm := true
-	if c.ResolveModel != nil {
-		if _, desc, fromCat, ok := c.ResolveModel(c.DefaultModel.Provider, c.DefaultModel.Model); ok && fromCat && desc.Protocol != "demo" {
-			autoConfirm = false
-		}
-	}
-	if c.DefaultModel.TargetID != "" && autoConfirm {
-		meta.ConfirmedTargetID = c.DefaultModel.TargetID
-	}
+	// An explicit per-open selection is the new session's stored choice, like
+	// OpenOptions.Model; without one Meta stays empty and follows the default.
+	meta.ApprovalMode = string(params.ApprovalMode)
 	if err = w.Sync(ctx, meta.Position); err == nil {
 		meta.MetaCASRevision, err = db.SaveMeta(ctx, 0, meta)
 	}
@@ -249,13 +243,7 @@ func (c *coordinator) enqueueRawWrite(item *session.HistoryItem, raw *history.En
 	c.addWriteBytes(n)
 	c.pumpWrites()
 }
-func (c *coordinator) enqueueWorkspaceWrite(entry *session.HistoryItem, mutate func(*journal.Meta), manifestMutate func(*journal.Manifest), critical bool, finish func(*coordinator, error)) {
-	line, n := writePayload(entry, nil)
-	c.writeSeq++
-	c.writeQueue = append(c.writeQueue, pendingWrite{mutate: mutate, manifestMutate: manifestMutate, critical: critical, entry: entry, line: line, bytes: n, finish: finish})
-	c.addWriteBytes(n)
-	c.pumpWrites()
-}
+
 func (c *coordinator) enqueueValidatedWrite(entry *session.HistoryItem, validate func(*journal.Meta) error, mutate func(*journal.Meta), critical, syncBeforeMeta bool, finish func(*coordinator, error)) {
 	line, n := writePayload(entry, nil)
 	c.writeSeq++

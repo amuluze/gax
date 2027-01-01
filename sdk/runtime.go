@@ -67,6 +67,9 @@ type OpenOptions struct {
 	Model        string   // 形如 "providerID/modelID"（按第一个 "/" 分隔，providerID 不含 "/"，modelID 可含 "/"）；非空为显式指定并优先于 Meta 会话已存选择，空则按 Meta → Catalog 全局默认恢复
 	SummaryModel string   // 可选 providerID/modelID；空则跟随当前主模型，另选须独立确认
 	AllowedTools []string // nil = 默认全集；显式空切片 = 禁用所有模型工具；只能缩小不能扩大上级授权
+	// ApprovalMode 非空为本次打开的显式审批档位，优先于 Meta 已存选择与分层配置默认（G31）；
+	// 非法或低于强制下限时 Open 报 ErrConflict。新建时作为会话选择落盘，恢复打开时仅本次生效、不回写 Meta。
+	ApprovalMode session.ApprovalMode
 }
 
 type SessionFilter struct {
@@ -93,5 +96,6 @@ type Runtime interface {
 	ResolveUnknown(ctx context.Context, sid message.SessionID, id message.JobID, note string) error // 关闭后离线核实，无需原 CWD
 	OpenSessions() []session.Session                                                                // 当前进程已打开的会话句柄快照
 	Providers() model.Catalog                                                                       // 模型目录、全局默认与连接测试端口（G30；Runtime 生命周期内有效，Close 后返回 ErrCatalogClosed）
+	SetDefaultApprovalMode(context.Context, session.ApprovalMode) error                             // 把 approval_mode 原子写入用户层 config.yml（<DataDir>/config.yml，默认 ~/.gax/config.yml），作为未存选择会话的默认档位；非法或低于该文件 approval_floor 报 ErrConflict；不改变已打开会话；OfflineDemo 报 ErrUnsupported
 	Close(context.Context) error
 }

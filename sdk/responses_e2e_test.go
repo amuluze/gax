@@ -67,13 +67,6 @@ func TestOpenAIResponsesBuiltInProtocolEndToEnd(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer sess.Close(ctx)
-	snap, err := sess.Observer().Snapshot(ctx)
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := sess.Config().ConfirmTarget(ctx, snap.TargetID); err != nil {
-		t.Fatalf("ConfirmTarget: %v", err)
-	}
 	res := submitAndWait(t, sess, "resp-run", "hello responses")
 	if res.Outcome != session.RunCompleted {
 		t.Fatalf("run outcome: %+v", res)

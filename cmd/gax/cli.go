@@ -35,7 +35,7 @@ func usageText() string {
 
 用法：
   gax print [选项] "任务"          非交互执行一次任务（默认失败关闭审批，不代答）
-  gax chat [选项]                  行交互会话（支持 /confirm-target /approve /deny /jobs /cancel /restore 等）
+  gax chat [选项]                  行交互会话（支持 /approve /deny /jobs /cancel /restore 等）
   gax sessions list [选项]         只读列出会话（仅走 Runtime.List）
   gax sessions show <id> [选项]    按 ID 只读展示历史与未决作业（无需原工作目录）
   gax sessions resolve-job <session-id> <job-id> <说明>   离线人工核实未知作业（需交互 yes 确认）
@@ -45,11 +45,10 @@ func usageText() string {
   --data-dir <路径>        数据根目录（默认 ~/.gax 或 GAX_DATA_DIR）
   --models-file <路径>     models.yml 路径（默认 <DataDir>/models.yml 或 GAX_MODELS_FILE）
   --cwd <路径>             工作目录（默认当前目录；chat --resume 未指定时取保存绑定）
-  --enable-workspace       每次打开显式启用当前工作区绑定（不传则不授权工程操作）
-  --approval-mode <档位>   yolo | write | always-ask
-  --yolo                   仅设置审批档位并打印警告（不授予工作区或外发目标确认）
+  --approval-mode <档位>   yolo | write | always-ask（缺省 yolo）
+  --yolo                   等价于 --approval-mode yolo，优先于 --approval-mode
   --model <provider/id>    显式模型选择（非空时优先）
-  --summary-model <provider/id>  显式摘要模型选择（与主模型不同时须单独 /confirm-summary-target 确认）
+  --summary-model <provider/id>  显式摘要模型选择（与主模型不同时摘要请求走该目标）
   --resume <session-id>    按 ID 重开既有会话
   --output-format text|json  仅 print 支持；chat 为交互模式，传入 json 直接报错
 `
@@ -87,30 +86,26 @@ func newRandHex(n int) string {
 func envOr(key string) string { return os.Getenv(key) }
 
 type cliCommon struct {
-	dataDir       string
-	modelsFile    string
-	cwd           string
-	enableWS      bool
-	approvalMode  string
-	yolo          bool
-	model         string
-	summaryModel  string
-	resume        string
-	confirmTarget string
-	outputFormat  string
+	dataDir      string
+	modelsFile   string
+	cwd          string
+	approvalMode string
+	yolo         bool
+	model        string
+	summaryModel string
+	resume       string
+	outputFormat string
 }
 
 func (c *cliCommon) registerCommon(fs *flag.FlagSet) {
 	fs.StringVar(&c.dataDir, "data-dir", envOr("GAX_DATA_DIR"), "")
 	fs.StringVar(&c.modelsFile, "models-file", envOr("GAX_MODELS_FILE"), "")
 	fs.StringVar(&c.cwd, "cwd", "", "")
-	fs.BoolVar(&c.enableWS, "enable-workspace", false, "")
 	fs.StringVar(&c.approvalMode, "approval-mode", "", "")
 	fs.BoolVar(&c.yolo, "yolo", false, "")
 	fs.StringVar(&c.model, "model", "", "")
 	fs.StringVar(&c.summaryModel, "summary-model", "", "")
 	fs.StringVar(&c.resume, "resume", "", "")
-	fs.StringVar(&c.confirmTarget, "confirm-target", "", "")
 	fs.StringVar(&c.outputFormat, "output-format", "text", "")
 }
 
@@ -192,41 +187,25 @@ func resolveOpenCWD(ctx context.Context, r sdk.Runtime, resumeID, flagCWD string
 	return os.Getwd()
 }
 
+// approvalOverride resolves --yolo / --approval-mode into the per-open
+// selection handed to Open; --yolo wins when both are supplied. It applies to
+// this open only: a new session stores it, a resumed one does not.
+func (c *cliCommon) approvalOverride() session.ApprovalMode {
+	if c.yolo {
+		return session.ApprovalYolo
+	}
+	return session.ApprovalMode(c.approvalMode)
+}
+
 func openCLISession(ctx context.Context, r sdk.Runtime, c *cliCommon, interactive bool, cwd string) (session.Session, error) {
 	return r.Open(ctx, sdk.OpenOptions{
 		CWD: cwd, Resume: message.SessionID(c.resume), Interactive: interactive, Model: c.model,
-		SummaryModel: c.summaryModel,
+		SummaryModel: c.summaryModel, ApprovalMode: c.approvalOverride(),
 	})
 }
 
-// applyPerInvocationAuth applies explicit workspace enablement for THIS open and
-// optional approval mode. Saved workspace preferences never auto-authorize.
-func applyPerInvocationAuth(ctx context.Context, s session.Session, c *cliCommon, stderr io.Writer) error {
-	snap, err := s.Observer().Snapshot(ctx)
-	if err != nil {
-		return err
-	}
-	if _, err := s.Config().SetWorkspaceEnabled(ctx, snap.WorkspaceID, c.enableWS && !snap.ReadOnly); err != nil {
-		return fmt.Errorf("设置工作区授权失败: %w", err)
-	}
-	if !c.enableWS {
-		fmt.Fprintln(stderr, "提示：未传 --enable-workspace，本次打开不启用工作区工程授权。")
-	}
-	mode := c.approvalMode
-	if c.yolo {
-		mode = string(session.ApprovalYolo)
-		fmt.Fprintln(stderr, "警告：--yolo 仅放宽审批询问，不授予工作区、外发目标或服务授权。")
-	}
-	if mode != "" {
-		if _, err := s.Config().SetApprovalMode(ctx, session.ApprovalMode(mode)); err != nil {
-			return fmt.Errorf("设置审批档位失败: %w", err)
-		}
-	}
-	return nil
-}
-
 func printTargetSummary(w io.Writer, snap session.Snapshot) {
-	fmt.Fprintf(w, "目标：Provider=%s Model=%s TargetID=%s TargetConfirmed=%v\n", snap.Model.Provider, snap.Model.Model, snap.TargetID, snap.TargetConfirmed)
+	fmt.Fprintf(w, "目标：Provider=%s Model=%s TargetID=%s\n", snap.Model.Provider, snap.Model.Model, snap.TargetID)
 }
 
 func cancelOrAbortOnSignal(ctx context.Context, s session.Session, promptID message.PromptID, runID message.RunID, accepted bool) {
@@ -291,32 +270,9 @@ func runPrint(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		defer cancel()
 		_ = s.Close(cctx)
 	}()
-	if err := applyPerInvocationAuth(rootCtx, s, &c, stderr); err != nil {
-		fmt.Fprintf(stderr, "授权配置失败: %v\n", err)
-		return exitBadInput
-	}
-
 	snap, err := s.Observer().Snapshot(rootCtx)
 	if err != nil {
 		fmt.Fprintf(stderr, "读取快照失败: %v\n", err)
-		return exitBadInput
-	}
-	if c.confirmTarget != "" {
-		if c.confirmTarget != snap.TargetID {
-			fmt.Fprintf(stderr, "--confirm-target 与当前目标 TargetID 不匹配（旧 ID 不能复用）：\n")
-			printTargetSummary(stderr, snap)
-			return exitBadInput
-		}
-		if _, err := s.Config().ConfirmTarget(rootCtx, snap.TargetID); err != nil {
-			fmt.Fprintf(stderr, "确认目标失败: %v\n", err)
-			return exitBadInput
-		}
-	}
-	snap, _ = s.Observer().Snapshot(rootCtx)
-	if !snap.TargetConfirmed {
-		fmt.Fprintln(stderr, "目标未确认，非交互模式拒绝发送（不授予网络外发许可）：")
-		printTargetSummary(stderr, snap)
-		fmt.Fprintln(stderr, "核对无误后用 --confirm-target <上面所示 TargetID> 重新执行（只接受精确匹配）。")
 		return exitBadInput
 	}
 

@@ -67,11 +67,6 @@ func runChat(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 		defer cancel()
 		_ = s.Close(cctx)
 	}()
-	if err := applyPerInvocationAuth(rootCtx, s, &c, stderr); err != nil {
-		fmt.Fprintf(stderr, "授权配置失败: %v\n", err)
-		return exitBadInput
-	}
-
 	snap, err := s.Observer().Snapshot(rootCtx)
 	if err != nil {
 		fmt.Fprintf(stderr, "读取快照失败: %v\n", err)
@@ -79,16 +74,10 @@ func runChat(args []string, stdin io.Reader, stdout, stderr io.Writer) int {
 	}
 	fmt.Fprintf(stderr, "会话 %s  CWD=%s  审批=%s\n", s.ID(), snap.CWD, snap.ApprovalMode)
 	printTargetSummary(stderr, snap)
-	if snap.SummaryTargetID != "" {
-		fmt.Fprintf(stderr, "摘要目标：TargetID=%s TargetConfirmed=%v\n", snap.SummaryTargetID, snap.SummaryTargetConfirmed)
-		if !snap.SummaryTargetConfirmed {
-			fmt.Fprintln(stderr, "独立摘要目标尚未确认（不会自动发送）。核对后输入 /confirm-summary-target <TargetID>。")
-		}
+	if snap.SummaryTargetID != "" && snap.SummaryTargetID != snap.TargetID {
+		fmt.Fprintf(stderr, "摘要目标：TargetID=%s\n", snap.SummaryTargetID)
 	}
 	fmt.Fprintf(stderr, "待领取/在途输入=%d  暂存=%d  待取回批次=%d  后台作业=%d\n", len(snap.Pending)+len(snap.Admitting), len(snap.Staged), len(snap.Restores), len(snap.Jobs))
-	if !snap.TargetConfirmed {
-		fmt.Fprintln(stderr, "目标尚未确认（不会自动发送）。核对上面 TargetID 后输入 /confirm-target <TargetID>。")
-	}
 	fmt.Fprintln(stderr, "输入普通文本与模型对话（运行中输入将作为 Steer），输入 /help-chat 查看行控制命令，/exit 退出。")
 
 	subCtx, cancelSub := context.WithCancel(context.Background())
@@ -247,8 +236,6 @@ func handleChatInterrupt(ctx context.Context, s session.Session, stderr io.Write
 
 func chatUsage(w io.Writer) {
 	fmt.Fprintln(w, `行控制命令（直达窄接口，不作提示词发送）：
-  /confirm-target <id>            确认所示外发目标 TargetID
-  /confirm-summary-target <id>    单独确认摘要目标
   /approve <id> | /deny <id>      批准或拒绝待答审批请求
   /restore <id> staged|merge      把待取回批次转暂存，或确认后合并为草稿（冲突保留批次）
   /jobs                           列出作业、服务与未知项
@@ -273,29 +260,6 @@ func runChatSlash(ctx context.Context, s session.Session, cmd string, lineCh <-c
 		return true, true, exitOK
 	case "/help-chat":
 		chatUsage(stderr)
-		return false, true, exitOK
-	case "/confirm-target":
-		if len(parts) != 2 {
-			fmt.Fprintln(stderr, "用法: /confirm-target <TargetID>")
-			return false, true, exitOK
-		}
-		if _, err := s.Config().ConfirmTarget(callCtx, parts[1]); err != nil {
-			fmt.Fprintf(stderr, "确认失败（旧 ID 或目标已变化不代签）: %v\n", err)
-			return false, true, exitOK
-		}
-		snap, _ := s.Observer().Snapshot(callCtx)
-		fmt.Fprintf(stderr, "已确认目标 TargetID=%s\n", snap.TargetID)
-		return false, true, exitOK
-	case "/confirm-summary-target":
-		if len(parts) != 2 {
-			fmt.Fprintln(stderr, "用法: /confirm-summary-target <TargetID>")
-			return false, true, exitOK
-		}
-		if _, err := s.Config().ConfirmSummaryTarget(callCtx, parts[1]); err != nil {
-			fmt.Fprintf(stderr, "确认摘要目标失败: %v\n", err)
-			return false, true, exitOK
-		}
-		fmt.Fprintln(stderr, "已确认独立摘要目标。")
 		return false, true, exitOK
 	case "/approve", "/deny":
 		if len(parts) != 2 {

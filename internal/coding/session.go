@@ -43,7 +43,10 @@ type Config struct {
 	// WriteQueueLimit bounds the log write queue in serialized bytes; <= 0 uses 8 MiB (§5.2).
 	WriteQueueLimit int64
 	Offline         bool
-	workspaceID     string
+	// GlobalConfig is the user-layer policy file; empty selects
+	// ~/.gax/config.yml (see loadConfig and SaveGlobalApprovalMode).
+	GlobalConfig string
+	workspaceID  string
 	// loopHook is an unexported test barrier at claim/commit boundaries. Production leaves it nil.
 	loopHook func(context.Context, string)
 	// OnOpen and OnClose let Runtime track exact session handles.
@@ -85,6 +88,11 @@ type OpenOptions struct {
 	AllowedTools []string
 	Model        string
 	SummaryModel string
+	// ApprovalMode is an explicit per-open selection that outranks the stored
+	// Meta selection and the layered default. Invalid or below the floor it
+	// fails Open with ErrConflict. A new session stores it as its selection; a
+	// resumed session applies it for this open only.
+	ApprovalMode session.ApprovalMode
 }
 
 type command func(*coordinator)
@@ -178,35 +186,32 @@ type coordinator struct {
 	closing        bool
 	lastInput      message.PromptID
 
-	jobsCleanupStarted       bool
-	jobsCleanupDone          bool
-	richEntries              map[message.EntryID]history.Entry
-	jobResultNotes           map[message.JobID]message.EntryID
-	pendingJobNotes          []message.EntryID
-	runSeq                   uint64
-	deferredJobTerms         []jobs.Summary
-	lateEvidenceIDs          map[string]message.EntryID
-	compact                  *compactState
-	compactDoneIDs           map[string]bool
-	confirmedTargetID        string
-	confirmedSummaryTargetID string
-	summarySameAsMain        bool
+	jobsCleanupStarted bool
+	jobsCleanupDone    bool
+	richEntries        map[message.EntryID]history.Entry
+	jobResultNotes     map[message.JobID]message.EntryID
+	pendingJobNotes    []message.EntryID
+	runSeq             uint64
+	deferredJobTerms   []jobs.Summary
+	lateEvidenceIDs    map[string]message.EntryID
+	compact            *compactState
+	compactDoneIDs     map[string]bool
+	summarySameAsMain  bool
 
-	// Authorization and configuration are effective only after their own
-	// durable acknowledgement. Saved preferences never grant execution.
-	workspaceID       string
-	workspaceEnabled  bool
-	revocationPending bool
-	approvalFloor     session.ApprovalMode
-	approvalMode      session.ApprovalMode
-	configDeny        []string
-	model             session.ModelSelection
-	targetConfirmed   bool
-	summaryTarget     session.ModelSelection
-	summaryConfirmed  bool
-	thinking          model.ThinkingConfig
-	configRevision    session.ConfigRevision
-	workspaceEpoch    uint64
+	// Configuration is effective only after its own durable acknowledgement.
+	workspaceID   string
+	approvalFloor session.ApprovalMode
+	// approvalDefault is the layered config default for a session with no
+	// stored choice; approvalOverride is the per-open OpenOptions selection.
+	// Only resolveApprovalMode combines them into approvalMode.
+	approvalDefault  session.ApprovalMode
+	approvalOverride session.ApprovalMode
+	approvalMode     session.ApprovalMode
+	configDeny       []string
+	model            session.ModelSelection
+	summaryTarget    session.ModelSelection
+	thinking         model.ThinkingConfig
+	configRevision   session.ConfigRevision
 
 	pending      []*queuedInput
 	pendingOrder uint64
@@ -285,10 +290,14 @@ func Open(ctx context.Context, cfg Config, params OpenOptions, onClose func(mess
 	var policy configPolicy
 	var err error
 	if !cfg.Offline {
-		policy, err = loadConfig(params.CWD)
+		policy, err = loadConfig(cfg.GlobalConfig, params.CWD)
 		if err != nil {
 			return nil, err
 		}
+	}
+	// An explicit selection below the floor fails before anything is created.
+	if err := checkApprovalOverride(params.ApprovalMode, combineFloor(cfg.ApprovalFloor, policy.floor)); err != nil {
+		return nil, err
 	}
 	if params.Model != "" {
 		if sel, ok := parseModelRef(params.Model); ok {
@@ -323,14 +332,7 @@ func Open(ctx context.Context, cfg Config, params OpenOptions, onClose func(mess
 	s.setupRuntimeServices(&cfg)
 	s.cfg = cfg
 	c.initJobTracking(cfg, nil, manifest)
-	c.approvalMode = stricterApproval(session.ApprovalWrite, c.approvalFloor)
-	if m.ApprovalMode != "" {
-		if err := validateMode(session.ApprovalMode(m.ApprovalMode)); err == nil {
-			c.approvalMode = stricterApproval(session.ApprovalMode(m.ApprovalMode), c.approvalFloor)
-		}
-	}
-	c.confirmedTargetID = m.ConfirmedTargetID
-	c.confirmedSummaryTargetID = m.ConfirmedSummaryTargetID
+	c.initApproval(policy.mode, params.ApprovalMode)
 	c.model = session.ModelSelection{Provider: m.ModelProvider, Model: m.ModelID}
 	if c.model.Provider == "" || c.model.Model == "" {
 		c.model = cfg.DefaultModel
@@ -350,9 +352,6 @@ func Open(ctx context.Context, cfg Config, params OpenOptions, onClose func(mess
 		}
 	}
 	c.refreshModelTargets()
-	if manifest.DenyExecution {
-		c.revocationPending = true
-	}
 	registry, err := s.buildToolRegistry(ctx, cfg, policy.denyPaths)
 	if err != nil {
 		lease.Close()

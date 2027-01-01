@@ -102,13 +102,6 @@ func openScriptedSession(t *testing.T, dataDir, cwd string, m *scriptModel, modi
 
 func enableToolsForTest(t *testing.T, s session.Session) {
 	t.Helper()
-	snap, err := s.Observer().Snapshot(t.Context())
-	if err != nil {
-		t.Fatal(err)
-	}
-	if _, err := s.Config().SetWorkspaceEnabled(t.Context(), snap.WorkspaceID, true); err != nil {
-		t.Fatal(err)
-	}
 	if _, err := s.Config().SetApprovalMode(t.Context(), session.ApprovalYolo); err != nil {
 		t.Fatal(err)
 	}

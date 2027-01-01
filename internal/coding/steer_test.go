@@ -54,7 +54,7 @@ func TestSteerTurnsAndContinueK01S1(t *testing.T) {
 	cfg := configuration(journal.NewMemory(), providers.Demo{Started: started, Release: release})
 	s := openTest(t, cfg)
 	snap, err := s.Snapshot(ctx)
-	if err != nil || snap.WorkspaceEnabled || snap.WorkspaceSavedEnabled || snap.ApprovalMode != session.ApprovalWrite {
+	if err != nil || snap.ApprovalMode != session.ApprovalYolo || snap.ApprovalFloor != session.ApprovalYolo {
 		t.Fatal(snap, err)
 	}
 	start, err := s.Subscribe(ctx, snap.Stamp.At)

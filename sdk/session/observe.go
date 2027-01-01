@@ -77,15 +77,9 @@ type Snapshot struct {
 	Admitting                           []message.PromptID // 已预占但尚无接纳决定，含首个 Prompt
 	View                                ViewID             // 与 Stamp.View 在同一串行点捕获
 	WorkspaceID                         string
-	WorkspaceEnabled                    bool
-	WorkspaceSavedEnabled               bool // Meta 偏好，不证明本次授权
-	RevocationPending                   bool
 	SummaryTargetID                     string
-	SummaryTargetConfirmed              bool
 	ApprovalFloor                       ApprovalMode
 	TargetID                            string
-	TargetConfirmed                     bool
-	TargetChanged                       bool // 曾经确认过目标且与当前目标不同（首次未确认=false）
 	CompactID                           string
 	FailedStreams                       []StreamPreview   // 未完成预览，仅当前实例
 	PendingJobs                         []message.EntryID // 已记录、主请求尚未确认的作业结果
@@ -173,7 +167,7 @@ type ConfigEvent struct {
 	SkillDiagnostics []string // 本次配置提交后的 Skill 索引解析诊断；无诊断为 nil
 }
 type InboxEvent struct{ DraftRevision uint64 }
-type ViewEvent struct{ Reason string } // navigate / compact / save_error / workspace_changed / target_changed
+type ViewEvent struct{ Reason string } // navigate / compact / save_error
 type ReferenceEvent struct {
 	RequestID string // 审批请求或撤销引用必填，过期不可再答
 	Original  EventKind

@@ -32,29 +32,26 @@ type Writer interface {
 }
 
 type Meta struct {
-	Session                  message.SessionID
-	MetaCASRevision          uint64          // 元数据记录自身 CAS 修订（state.json 落盘字段 metaRevision）；与逻辑树 Revision / Snapshot.Revision 无关
-	Position                 Position        // 发布选叶时整个已同步前缀的末尾（空根同样取此前缀末尾）：界定已验证前缀与崩溃一致性，不用于推导叶
-	Leaf                     message.EntryID // 选叶权威记录；"" 表示空根
-	WorkspaceID              string          // 绑定路径与目录文件身份
-	WorkspaceEnabled         bool
-	ConfirmedTargetID        string                  // 最近用户明确确认的发送目标
-	ConfirmedSummaryTargetID string                  // 与主目标不同的摘要许可，不能从主目标继承
-	Pending                  []message.PendingRecord // 持久交接，按 Order 升序
-	Restores                 []message.RestoreBatch  // 待取回：稳定批次 ID + 原序输入，直到 ResolveRestore 提交
-	Archived                 bool
-	Draft                    message.DraftState // 与 Inbox.SaveDraft 同源值类型
-	Staged                   []message.StagedInput
-	ModelProvider            string // 会话已生效模型 providerID；与 ModelID 同时非空或同时为空（落盘 state.json 的 modelProvider）
-	ModelID                  string // 会话已生效模型 modelID，可含 "/"（落盘 modelId）
-	ThinkingLevel            string // "off" | "low" | "medium" | "high"；空串 = 未显式指定（落盘 thinkingLevel）
-	ThinkingBudgetTokens     int    // >=0，0 = 按 Level 默认预算（落盘 thinkingBudgetTokens）
-	ApprovalMode             string // "write" | "always-ask" | "yolo"；空串 = 未显式覆盖，按分层配置解析（落盘 approvalMode）
-	CWD                      string // 规范化工作区路径（侧栏分组与 Resume 校验）
-	Title                    string // 首条用户消息前若干字符（截断）
-	EntryCount               int    // 已写入条目数（侧栏与归档页「N 条消息」）
-	CreatedAt                time.Time
-	UpdatedAt                time.Time
+	Session              message.SessionID
+	MetaCASRevision      uint64                  // 元数据记录自身 CAS 修订（state.json 落盘字段 metaRevision）；与逻辑树 Revision / Snapshot.Revision 无关
+	Position             Position                // 发布选叶时整个已同步前缀的末尾（空根同样取此前缀末尾）：界定已验证前缀与崩溃一致性，不用于推导叶
+	Leaf                 message.EntryID         // 选叶权威记录；"" 表示空根
+	WorkspaceID          string                  // 绑定路径与目录文件身份
+	Pending              []message.PendingRecord // 持久交接，按 Order 升序
+	Restores             []message.RestoreBatch  // 待取回：稳定批次 ID + 原序输入，直到 ResolveRestore 提交
+	Archived             bool
+	Draft                message.DraftState // 与 Inbox.SaveDraft 同源值类型
+	Staged               []message.StagedInput
+	ModelProvider        string // 会话已生效模型 providerID；与 ModelID 同时非空或同时为空（落盘 state.json 的 modelProvider）
+	ModelID              string // 会话已生效模型 modelID，可含 "/"（落盘 modelId）
+	ThinkingLevel        string // "off" | "low" | "medium" | "high"；空串 = 未显式指定（落盘 thinkingLevel）
+	ThinkingBudgetTokens int    // >=0，0 = 按 Level 默认预算（落盘 thinkingBudgetTokens）
+	ApprovalMode         string // "write" | "always-ask" | "yolo"；空串 = 未显式覆盖，按分层配置解析（落盘 approvalMode）
+	CWD                  string // 规范化工作区路径（侧栏分组与 Resume 校验）
+	Title                string // 首条用户消息前若干字符（截断）
+	EntryCount           int    // 已写入条目数（侧栏与归档页「N 条消息」）
+	CreatedAt            time.Time
+	UpdatedAt            time.Time
 }
 type MetaFilter struct {
 	CWD             string // 空 = 全部工作区
@@ -77,11 +74,10 @@ type ProcessClaim struct {
 	Service               bool
 }
 type Manifest struct {
-	Session       message.SessionID
-	Revision      uint64 // 清单自身 CAS，独立于 MetaCASRevision
-	State         Lifecycle
-	DenyExecution bool
-	Claims        []ProcessClaim
+	Session  message.SessionID
+	Revision uint64 // 清单自身 CAS，独立于 MetaCASRevision
+	State    Lifecycle
+	Claims   []ProcessClaim
 }
 type Summary struct {
 	Session                message.SessionID
