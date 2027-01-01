@@ -37,7 +37,7 @@ func TestOpenAIResponsesBuiltInProtocolEndToEnd(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	r, err := sdk.New(ctx, sdk.Options{DataDir: filepath.Join(t.TempDir(), "data")})
+	r, err := sdk.New(ctx, sdk.Options{DataDir: filepath.Join(t.TempDir(), "data"), Auth: testEnvAuth{}})
 	if err != nil {
 		t.Fatal(err)
 	}

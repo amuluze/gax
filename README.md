@@ -15,7 +15,7 @@ Kite 依赖通过标准 Go Modules 钉到 `v1.5.3-0.20261230152923-4b631661e9a8`
 
 ## 入口与已接入能力
 
-- **桌面窗口（Kite 宿主）**：标题栏多标签（关闭可选后台保留或停止释放）、侧栏工作区/归档/折叠与可拖宽、消息 Markdown 与工具卡、审批与私有核实、后台作业与并行服务分列、输入草稿与 Steer / 暂存 / 取回、上下文压缩、通用历史节点列表（Navigate / Branch / Fork）、命令面板、设置五页签（常规页含终端配置）与模型目录管理、文档视图、系统文件夹选择器、终端 rail（自研 `internal/term` + `internal/termhost`）。快捷键：`⌘⇧N` 新会话、`⌘K` 命令面板、`⌘T` 终端 rail、`⌘回车` 发送或投递调整方向、`Esc` 关闭最上层弹层。设计规格见 [DESIGN.md](DESIGN.md) 与 [.docs/design/desktop.md](.docs/design/desktop.md)。
+- **桌面窗口（Kite 宿主）**：标题栏多标签（关闭可选后台保留或停止释放）、侧栏工作区/归档/折叠与可拖宽、消息 Markdown 与工具卡、审批与私有核实、后台作业与并行服务分列、输入草稿与 Steer / 暂存 / 取回、上下文压缩、通用历史节点列表（Navigate / Branch / Fork）、命令面板、设置五页签（常规页含终端配置）与模型目录管理（内建服务商仅需填 API Key，密钥以 AES-256-GCM 加密存入数据目录 `<DataDir>/gax.db`，不读环境变量，并自动发现模型）、文档视图、系统文件夹选择器、终端 rail（自研 `internal/term` + `internal/termhost`）。快捷键：`⌘⇧N` 新会话、`⌘K` 命令面板、`⌘T` 终端 rail、`⌘回车` 发送或投递调整方向、`Esc` 关闭最上层弹层。设计规格见 [DESIGN.md](DESIGN.md) 与 [.docs/design/desktop.md](.docs/design/desktop.md)。
 - **Headless SDK**：`sdk.New(ctx, sdk.Options{...})` 提供会话、输入与审批、工具、模型目录、压缩、进程内扩展端口与持久化；`OfflineDemo` 固定使用 `demo/offline`（纯内存、流式回显、无密钥、不读项目配置），内存 Sync 只确认当前进程内写入。离线示例见 [offline_test.go](sdk/offline_test.go)，公开控制面见 [controls_test.go](sdk/controls_test.go)，并发与审批场景见 [boundary_test.go](internal/coding/boundary_test.go)、[steer_test.go](internal/coding/steer_test.go)、[approval_test.go](internal/coding/approval_test.go)。
 - **Headless CLI `cmd/gax`**（默认构建无 Kite / 桌面依赖）：
   - `gax print [flags] "任务"`：非交互失败关闭审批，未确认目标时打印脱敏 `TargetID` 并退出 **2**（零网络发送）；`--confirm-target <TargetID>` 或持久确认后才发送，`--yolo` 仅设档位并告警，每次打开须显式 `--enable-workspace`。退出码：成功 **0**、任务失败 **1**、参数/配置/未确认 **2**、用户停止 **130**；`--output-format json` 输出 JSON 终态。
@@ -51,14 +51,14 @@ deny_paths:          # 相对工作区的文件/目录前缀，或含 *、**、?
 
 | 文档 | 内容 |
 |---|---|
-| [DESIGN.md](DESIGN.md) | 设计规范 v1.21（根总纲）：设计意图、视觉基调、通用文案、无障碍底线、改稿规则与评审清单 |
-| [.docs/design/desktop.md](.docs/design/desktop.md) | 桌面设计规范 v1.21（产品面模块）：token、页面地图、布局、组件、文案表、响应式、视觉验收口径与设计缺口台账 |
-| [.docs/architecture.md](.docs/architecture.md) | 架构设计 v4.19：授权、数据、进程与事务边界，执行与恢复、扩展口、S1–S12 场景 |
-| [.docs/go-kernel.md](.docs/go-kernel.md) | Go 内核设计 v2.18：公开签名、并发与存储协议、K01–K63 验收项、G01–G99 裁决 |
-| [.docs/architecture-diagrams.md](.docs/architecture-diagrams.md) | 架构图索引 v2.18（另附跨层总览 [architecture-overview.svg](.docs/assets/architecture-overview.svg) 与 [architecture-deep-dive.svg](.docs/assets/architecture-deep-dive.svg)） |
-| [.docs/batches.md](.docs/batches.md) | 实现批次拆分 v2.19：契约准备 0、内核纵向切片 1A–1F、桌面 2、按需扩展 3 |
+| [DESIGN.md](DESIGN.md) | 设计规范 v1.25（根总纲）：设计意图、视觉基调、通用文案、无障碍底线、改稿规则与评审清单 |
+| [.docs/design/desktop.md](.docs/design/desktop.md) | 桌面设计规范 v1.25（产品面模块）：token、页面地图、布局、组件、文案表、响应式、视觉验收口径与设计缺口台账 |
+| [.docs/architecture.md](.docs/architecture.md) | 架构设计 v4.22：授权、数据、进程与事务边界，执行与恢复、扩展口、S1–S12 场景 |
+| [.docs/go-kernel.md](.docs/go-kernel.md) | Go 内核设计 v2.21：公开签名、并发与存储协议、K01–K63 验收项、G01–G99 裁决 |
+| [.docs/architecture-diagrams.md](.docs/architecture-diagrams.md) | 架构图索引 v2.21（另附跨层总览 [architecture-overview.svg](.docs/assets/architecture-overview.svg) 与 [architecture-deep-dive.svg](.docs/assets/architecture-deep-dive.svg)） |
+| [.docs/batches.md](.docs/batches.md) | 实现批次拆分 v2.22：契约准备 0、内核纵向切片 1A–1F、桌面 2、按需扩展 3 |
 | [.docs/acceptance-matrix.md](.docs/acceptance-matrix.md) | K01–K63 / S1–S12 验收证据矩阵 v1.2：四态与未登记桶、按编号命名的测试、汇总计数与编号测试覆盖守卫 |
-| [DOCUMENT.md](DOCUMENT.md) | 文档系统规范 v1.15：文档分层、权威顺序、版本与更新流程、文档门禁与检查清单 |
+| [DOCUMENT.md](DOCUMENT.md) | 文档系统规范 v1.19：文档分层、权威顺序、版本与更新流程、文档门禁与检查清单 |
 | [.pen/gax.ax](.pen/gax.ax) | 38 页设计稿、14 个 symbol（位于 `.pen`，用画布工具预览） |
 | [AGENTS.md](AGENTS.md) | 协作入口：文档地图、门禁命令、开发命令与协作约束 |
 

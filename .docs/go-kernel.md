@@ -1,4 +1,10 @@
-# gax Go 内核设计 v2.18（精简核心）
+# gax Go 内核设计 v2.21（精简核心）
+
+**v2.21（2027-01-01）**：模型 API 密钥改为**本地加密 SQLite 凭据库**——新增 `sdk/auth.SQLiteStore` 与 `OpenSQLiteStore(dataDir)`（`<DataDir>/gax.db`，AES-256-GCM，`<DataDir>/gax.db.key` 0600），`Store` 仅读写该库；`sdk/auth.Resolver` 移除环境变量加载与 `SystemStore` / `LookupEnv`，`env:<VAR>` 仅作为库内键名；`sdk.New` 在 `Options.Auth == nil` 时默认装配数据目录的加密 SQLite 解析器并在运行时关闭时关闭数据库；`Catalog.SaveProviderKey`、`View.KeyState`、连接测试与发现只认该凭据库（与显式注入的 `AuthResolver`），不再读取 `os.LookupEnv`。同步 [架构设计 v4.22](architecture.md) 与 [实现批次拆分 v2.22](batches.md)。
+
+**v2.20（2027-01-01）**：`model.Catalog` 新增 `SaveProviderKey` 与 `ErrCredentialStoreUnavailable`，`ProviderPreset` 新增 `Discovery`；`sdk/model` 增加可选能力 `CredentialPresence` / `APIKeyStore`，`sdk/auth.Resolver` 实现 `HasCredential` / `SaveAPIKey`；`Catalog.View` 的 `KeyState` 识别环境变量与系统凭据库，预设表补齐内置 Endpoint、密钥变量与模型发现（含 `gemini-models-list`），密钥保存不写 `models.yml`、不改 `CatalogRevision`。同步 [架构设计 v4.21](architecture.md) 与 [实现批次拆分 v2.21](batches.md)。
+
+**v2.19（2027-01-01）**：与 [架构设计 v4.20](architecture.md) 同步批次 3 第二个独立项首个切片——新增公开包 `sdk/auth`（`New(Options)`、`Store`、`SystemStore`、`Secret`、`ErrNotFound`、`ErrStoreUnavailable`），实现 `model.AuthResolver`；内核与 `sdk/model` 签名不变。
 
 **v2.18（2027-01-01）**：与 [架构设计 v4.19](architecture.md) 同步批次 3 第二个独立切片——内置 `gemini` 协议工厂与 `Catalog.Protocols()` 枚举（新增 `gemini`→`Gemini`）；无公开签名或文件格式变更。
 
@@ -79,6 +85,7 @@ flowchart TD
 |---|---|---|
 | `sdk/message` | `SessionID / EntryID / RunID / PromptID / JobID / CallID`、`Message`、`Part`（`Text / Attachment / Opaque / Call / Result`）、`Blob`、`ResultStatus`、`Scope`、`StagedInput`、`DraftState`（草稿值类型，`session.Inbox` 与 `journal.Meta` 共用）；`Clone()` 深拷贝；仅标准库 | 引用 `Session`、HTTP Client、UI 控件、数据库句柄 |
 | `sdk/model` | `ProviderBinding`、`TargetDescriptor`、`Provider`、`Request`、`ThinkingConfig`、`Delta`、`Final`、`Usage`、`Error`、`AuthResolver`、`Catalog` 接口及 `CatalogView / ProviderSpec / ModelSpec / ModelRef` 等目录值类型与 `ErrCatalog*` 哨兵错误；依赖 `context / time / errors / io / message` | 引用 `session`、具体存储或 GUI；在 `Request` 或 `Catalog` 返回值携带凭据原值 |
+| `sdk/auth` | `Resolver`、`New(Options)`、`Store`、`SQLiteStore`、`OpenSQLiteStore(dataDir)`、`Secret` 与 `ErrNotFound / ErrStoreUnavailable`；本地加密 SQLite 凭据库（`<DataDir>/gax.db`，AES-256-GCM，`<DataDir>/gax.db.key` 0600）/ OAuth2 refresh_token 刷新；`HasCredential` / `SaveAPIKey` 可选能力供目录查询存在性与保存静态 API Key；依赖 `sdk/model`、标准库与纯 Go SQLite 驱动 | 引用 `internal/*`、从环境变量或系统 Keychain 加载 API 密钥、把密钥原值写入日志 / 错误 / 公开元数据、绕过 `AuthResolver` 直接注入适配器 |
 | `sdk/tool` | `Registration`、`Tool`、`Depender`（可选接口）、`Effect`、`Resource`、`Invocation`、`Progress`；依赖 `message` | 引用 `internal/*`、窗口句柄或会话消息数组 |
 | `sdk/journal` | `Store / Reader / Writer / Position`、`MetaStore / Manifest / Summary / Meta / MetaFilter`、`BlobStore` 与 `NewMemory()`；三端口均以 `SessionID` 寻址；生命周期守卫、删除墓碑与 Blob 清理；依赖 `message` | 判定 Run 状态；启动模型；依赖 `session` |
 | `sdk/session` | `Session`（含 `Flush`）与 `Control / Inbox / Tree / Observer / Config / History / Jobs` 窄接口及值类型（含事件载荷具体类型）；依赖 `message`、`model` | 引用 `internal`、`sdk` 根包或具体存储实现 |
@@ -159,7 +166,7 @@ type Options struct {
     Commands     []extension.Command
     SkillSources []extension.SkillSource
     Hooks        extension.Hooks
-    Auth         model.AuthResolver // nil 时使用默认环境变量解析器
+    Auth         model.AuthResolver // nil 时使用 <DataDir>/gax.db 的加密 SQLite 凭据解析器
 
     Clock Clock // nil 用真实系统时钟
     IDs   IDGen // nil 用 UUID/随机安全实现
@@ -263,6 +270,7 @@ var (
     ErrCatalogNotFound = errors.New("model catalog: provider or model not found")
     ErrCatalogInvalid  = errors.New("model catalog: invalid specification")
     ErrCatalogClosed   = errors.New("model catalog: runtime is closed")
+    ErrCredentialStoreUnavailable = errors.New("model catalog: credential store unavailable")
 )
 
 type CatalogRevision uint64
@@ -282,6 +290,7 @@ type ProviderSpec struct {
     Endpoint string // demo 必须为空；其余须为 http:// 或 https:// URL（更新时校验）
     EnvVar   string // 密钥环境变量名；空 = 无需密钥；非空须匹配 ^[A-Za-z_][A-Za-z0-9_]*$；绝不存密钥原值
     Enabled  bool   // 新建固定按 true 落盘；更新时忽略本字段保留原值，启停一律用 SetProviderEnabled
+    Discovery string // 可选模型发现方式："" | "openai-models-list" | "anthropic-models-list" | "gemini-models-list" | "ollama"
 }
 type ModelSpec struct {
     TargetID string // 只读解析值，SaveModel 不得用它指定或覆盖授权
@@ -331,6 +340,7 @@ type ProviderPreset struct {
     APIType         string
     DefaultEndpoint string // 空串表示预设未登记 Endpoint，由用户在输入框填写
     EnvVar          string // 默认密钥环境变量名；空串 = 无需密钥（如 Ollama / Demo）
+    Discovery       string // 内置模型发现方式："" | "openai-models-list" | "anthropic-models-list" | "gemini-models-list" | "ollama"
     LockedAPIType   bool   // 内建预设为 true（弹窗锁定类型下拉），自定义为 false
     Models          []ModelSpec // 预填候选模型目录供下拉选择；不限制用户自由输入目录外模型 ID
 }
@@ -366,6 +376,7 @@ type Catalog interface {
     SetDefaultModel(ctx context.Context, ref ModelRef, expectedRevision CatalogRevision) (CatalogRevision, error)
     Impact(ctx context.Context, ref ModelRef) (CatalogImpact, error)
     TestConnection(ctx context.Context, providerID, modelID string) (ConnectionTestResult, error)
+    SaveProviderKey(ctx context.Context, providerID, apiKey string) error // 将静态 API Key 保存到该服务商凭据源对应的凭据库；不写 models.yml、不改 CatalogRevision
     RefreshDiscovery(ctx context.Context, providerID string) (CatalogView, error)      // 刷新一个或全部（providerID 空）发现配置服务商的模型与能力，写入缓存并发布目录视图
     ProbeCapabilities(ctx context.Context, providerID, modelID string) (ModelCapabilities, error) // 只读探测单个模型能力并写入有效视图缓存，不修改 models.yml
 }
@@ -374,15 +385,17 @@ type Catalog interface {
 - **文件格式、权限与原子写**：`models.yml` 用 `gopkg.in/yaml.v3`（带 `KnownFields` 严格字段校验，未知键报错并给行号）读写，结构含 `version: 1`、`default_model`（`provider`/`model` 或空）与 `providers` 列表（`id / name / api_type / endpoint / env_var / enabled` 与内嵌 `models`：`model_id / name / context_window / max_output / thinking_levels?`，另由目录维护 `target_generation` 作为非秘密世代值）。每次写先用临时文件 + fsync + rename + 目录 fsync 原子替换（父目录以 `0700` 创建，文件权限 `0600`），发布前失败不动原件和内存；rename 后同步结果不明时先阻止继续写，锁内核对文件并补同步，无法确认则报告错误并要求 Reload。解析用 `yaml.Node` 定位首个错误行/列写入 `CatalogFileError`。
 - **并发与冲突（G46）**：同一规范化 `ModelsFile` 共用进程内锁与不随 rename 更换的 `<ModelsFile>.lock`（默认 `models.yml.lock`）独占锁。所有参与者按「生命周期守卫 → 会话写租约（如需）→ 目录锁」顺序；持目录锁不等待 C、不获取会话租约、不运行扩展。文件后端的引用变更（包括新建、显式选择、默认首次绑定、复制发布、删除）在同一锁域内发布 Meta 与不可变引用索引；内存后端用同源互斥区。未提供共享协调能力的独立后端只承诺本 Runtime 的一致性。首次文件不存在视为合法空目录，`Revision=1`；写与成功 `Reload` 各增 1。普通写核对 `expectedRevision`，删除从确认令牌取版本。锁内重读文件 SHA-256 与加载指纹比较，发布前再次核对；不符 `ErrCatalogConflict`，不覆盖。外部编辑器不遵守该锁时，指纹只能发现已发生的变化，不能承诺最后一次检查与 rename 间的原子 CAS。
 - **影响确认**：`Impact` 在同一锁域取得当前目录与引用集合，文件后端以 ready 中包括归档的持久选择为准，合并本 Runtime 已发布的打开实例选择，按 SessionID 去重排序（不把已替换的旧 Meta 和新值并集计数）。`Token` 绑定目标类型与 ID、目录版本、文件指纹、完整排序 ID 集合和默认模型，不用标题样本或计数代替。`Remove*` 在持锁提交点按相同规则重算；令牌缺失、目标不匹配或集合变化（含等量换人）均返回 `ErrCatalogConflict`，须刷新并重新确认。校验通过后才发布目录；等锁的显式选择提交前复核目标仍可用。目录锁不跨用户确认期持有。
-- **损坏拒绝写与重试**：`View` 在内存已加载失败状态下返回 `LoadError`（`Providers` 为空，UI 据此渲染 `pg-settings-model-error` 而不显示成「还没有添加服务商」）；`Reload` 重新读盘（即错误页「重试」按钮动作），成功后清空 `LoadError` 并发布新 Provider 路由快照。`LoadError != nil` 时调用任何写方法一律返回 `ErrCatalogCorrupt`，**绝不覆盖用户损坏的原文件**。`View` 中 `KeyState` 只做非网络密钥存在性检查（默认实现查 `os.LookupEnv(EnvVar)` 非空，与默认 env `AuthResolver` 一致；`EnvVar==""` 或 `APIType=="demo"` 为 `KeyNotRequired`），永不返回密钥原值。
-- **校验规则**：`SaveProvider` 新建生成/校验 `ID` 唯一；`APIType` 必须在 `Protocols()` 已注册协议类型内；非 `demo` 校验 `Endpoint` 为 `http(s)://`，`demo` 强制 `Endpoint=""`、`EnvVar=""`；`EnvVar` 非空校验合法 shell 变量名；更新时禁止改 `ID` 与 `APIType`、不改 `Enabled`。`SaveModel` 在目标服务商内按 `ModelID` upsert（改 `Name/ContextWindow/MaxOutput/ThinkingLevels`）；`SaveProvider` 更新不改该服务商现有 `Models` 列表。`SetDefaultModel` 要求 `ref` 目标存在且 `Provider.Enabled==true` 且 `KeyState != KeyMissing`（与 `DESIGN.md`「缺密钥时单选环禁用」「停用不能设为默认」一致）；`ref` 两字段均空表示显式清空全局默认。
+- **损坏拒绝写与重试**：`View` 在内存已加载失败状态下返回 `LoadError`（`Providers` 为空，UI 据此渲染 `pg-settings-model-error` 而不显示成「还没有添加服务商」）；`Reload` 重新读盘（即错误页「重试」按钮动作），成功后清空 `LoadError` 并发布新 Provider 路由快照。`LoadError != nil` 时调用任何写方法一律返回 `ErrCatalogCorrupt`，**绝不覆盖用户损坏的原文件**。`View` 中 `KeyState` 只做非网络密钥存在性检查：`EnvVar==""` 或 `APIType=="demo"` 为 `KeyNotRequired`；否则仅当注入的 `AuthResolver` 实现 `CredentialPresence` 且对 `model.CredentialSourceForEnv(EnvVar)`（库内键名，历史格式 `env:<VAR>`）报告存在时为 `KeySet`，其余为 `KeyMissing`；不读取任何环境变量，永不返回密钥原值。
+- **保存服务商密钥（`SaveProviderKey`）**：仅当服务商存在、未损坏、未关闭、`EnvVar!=""` 且 `APIType!="demo"`，且注入的 `AuthResolver` 实现 `APIKeyStore` 时执行；校验 API Key 非空、无控制字符且长度 ≤8192，按 `model.CredentialSourceForEnv(EnvVar)`（库内键名 `env:<VAR>`，不再表示读取环境变量）加密写入凭据库，绝不写入 `models.yml`，也不推进 `CatalogRevision`。凭据库缺能力或写入失败统一返回 `ErrCredentialStoreUnavailable`，错误文本不含密钥原值。保存成功后无需重启，后续 `View` 的 `KeyState`、连接测试、发现与请求解析立即使用该凭据；环境变量不再参与加载或覆盖。
+- **校验规则**：`SaveProvider` 新建生成/校验 `ID` 唯一；`APIType` 必须在 `Protocols()` 已注册协议类型内；非 `demo` 校验 `Endpoint` 为 `http(s)://`，`demo` 强制 `Endpoint=""`、`EnvVar=""`；`EnvVar` 非空仅校验为合法凭据标识（历史字段名，字母/数字/下划线且不以数字开头，绝不从环境变量读取）；更新时禁止改 `ID` 与 `APIType`、不改 `Enabled`。`SaveModel` 在目标服务商内按 `ModelID` upsert（改 `Name/ContextWindow/MaxOutput/ThinkingLevels`）；`SaveProvider` 更新不改该服务商现有 `Models` 列表。`SetDefaultModel` 要求 `ref` 目标存在且 `Provider.Enabled==true` 且 `KeyState != KeyMissing`（与 `DESIGN.md`「缺密钥时单选环禁用」「停用不能设为默认」一致）；`ref` 两字段均空表示显式清空全局默认。
 - **停用与删除的全局默认联动**：`SetProviderEnabled(false)`、`RemoveProvider`、`RemoveModel` 若命中当前全局默认模型所在服务商/模型（停用按整个服务商判定），在同一次原子写里把全局默认清空（`ModelRef{}`）——不做隐式自动替换默认模型。会话已保存的 `ModelProvider/ModelID` **不改动**，下次请求前按 §1.1 G31 规则提示改选。`CatalogImpact` 预查合并去重统计引用目标（`Model` 非空精确匹配模型，否则匹配整 `Provider`）的会话：同锁域内的 `MetaStore.ListMeta` 轻量摘要 与已发布打开实例索引，按上一规则取最新生效选择。
+- **模型发现**：`ProviderSpec.Discovery` 支持 `""` / `openai-models-list` / `anthropic-models-list` / `gemini-models-list` / `ollama`；`gemini-models-list` 以 `x-goog-api-key`（`bearer` 用 Authorization）访问 `<endpoint>/models`，解析 `models[]`（去掉 `models/` 前缀、过滤不支持 `generateContent` 的行、分页 `nextPageToken`，`inputTokenLimit`/`outputTokenLimit` 映射上下文与输出上限）；密钥只从注入的 `AuthResolver` / 加密 SQLite 凭据库解析，不再回退 `os.LookupEnv`；内置预设自带对应发现方式，保存 API Key 后由设置页自动触发刷新。
 - **路由快照联动**：`models.yml` 每次成功写入或 `Reload` 成功后，`internal/catalog` 在锁内原子替换绑定表与租约并推进 Revision（`sdk` 不注入额外发布函数；会话在下一请求经 `ResolveModel` 取当前实例）（按 `api_type` 选协议工厂重建实例；`Options.Providers` 中同 `providerID` 借用绑定也须按 G76 重验，不能继承不匹配的新配置；未注册 `api_type` 的服务商条目标记为不可用而不 panic）。路由发布不代表用户已批准变更后的数据目标。新打开会话立即用新快照；已打开会话在下一请求解析 Provider 时按当前已生效的 `(ModelProvider, ModelID)` 从新快照取实例——在途 `Generate` 继续持有旧实例指针不受影响。`Session.Config().Reload(ReloadConfig)` 与 `Catalog.Reload` 共用同一重读与路由发布函数（`ReloadConfig` 同时重读 `config.yml` 项目/全局收紧配置）。此路由表更新只替换 `Provider` 实例与配置快照，不改变 Go 接口与进程内扩展注册表，不属于被禁止的「运行中热替换 Go 扩展代码」。
 - **连接测试契约（`TestConnection`）**：
-  1. 前置拦截：Runtime 已关闭返回 `ErrCatalogClosed`；`providerID` 不存在返回 `ErrCatalogNotFound`；服务商无模型且未给有效 `modelID`（或 `modelID` 不在服务商模型列表中）→ 不调用 Provider，返回 `OK=false, InvokedProvider=false, Reason="没有可测试的模型…"`（参数级明显错误如服务商不存在直接返回 Go `ErrCatalogNotFound`）；服务商 `Enabled=false` → 返回 `OK=false, InvokedProvider=false, Attempts=0, Reason="服务商已停用"`；`KeyState==KeyMissing` → **不发任何网络请求**，直接返回 `OK=false, InvokedProvider=false, Attempts=0, Reason="缺密钥：环境变量 <EnvVar> 未设置"`。
+  1. 前置拦截：Runtime 已关闭返回 `ErrCatalogClosed`；`providerID` 不存在返回 `ErrCatalogNotFound`；服务商无模型且未给有效 `modelID`（或 `modelID` 不在服务商模型列表中）→ 不调用 Provider，返回 `OK=false, InvokedProvider=false, Reason="没有可测试的模型…"`（参数级明显错误如服务商不存在直接返回 Go `ErrCatalogNotFound`）；服务商 `Enabled=false` → 返回 `OK=false, InvokedProvider=false, Attempts=0, Reason="服务商已停用"`；`KeyState==KeyMissing` → **不发任何网络请求**，直接返回 `OK=false, InvokedProvider=false, Attempts=0, Reason="缺密钥：尚未保存 API 密钥"`。
   2. Provider 解析与 `demo`：按正式会话同一解析路径取 `Provider`（取通过校验的同一绑定，含注册协议工厂或借用实例；核对实际目标后按需认证）。`demo` 服务商本地直接调用一次离线 `Generate`（确定性 Provider 不出网，`Attempts=0`）成功返回 `OK=true, InvokedProvider=true, Attempts=0`。
   3. 最小隔离请求：直接调用 `Provider.Generate`（**不创建 Session、不经过 `internal/coding`、不读写 `history.jsonl`、不发 `Observer` 事件、不产生 `RunResult`、不累计任何 `Snapshot.Usage` 或会话用量**），`Request` 固定为：`Model=modelID`（`modelID` 为空时取该服务商 `Models[0].ModelID`）、`MaxOutput=min(16, 模型上限)`、`MaxAttempts=1`、`Attempt=1`、`Deadline=now+15s`（`ConnectionTestTimeout`）、`Thinking=ThinkingConfig{Level:"off"}`、`Tools=nil`、`ToolChoice=ToolChoice{Mode:"none"}`（禁工具调用防副作用）、`History` 仅含 **1 条固定测试 user 文本消息**（如 `"ping"`），**绝不携带任何会话历史、项目 AGENTS.md、Skill 索引或附件**。调用前后以 `Clock` 计量 `Latency`。
-  4. 并发额度与结果脱敏：调用计入 Runtime `MaxModelRequestsPerRuntime` 信号量（带 `ctx` 等待，不占 C）；`ctx` 取消立即中止读取（`ErrorUnsafeReplay` 若 `ctx.Err()!=nil` 按取消语义返回 `OK=false, Reason="已取消"`）。成功（`err==nil` 且 `Stop==StopEnd`）返回 `OK=true, Reason=""`；失败原因取 `model.Error.Category` 映射的可读短句 + 经适配器密钥脱敏兜底后的摘要（不泄漏凭据、完整请求体或环境变量值），UI 直接渲染「连接失败：<Reason>」并保留说明行密钥状态 chip。
+  4. 并发额度与结果脱敏：调用计入 Runtime `MaxModelRequestsPerRuntime` 信号量（带 `ctx` 等待，不占 C）；`ctx` 取消立即中止读取（`ErrorUnsafeReplay` 若 `ctx.Err()!=nil` 按取消语义返回 `OK=false, Reason="已取消"`）。成功（`err==nil` 且 `Stop==StopEnd`）返回 `OK=true, Reason=""`；失败原因取 `model.Error.Category` 映射的可读短句 + 经适配器密钥脱敏兜底后的摘要（不泄漏凭据、完整请求体或凭据库内容），UI 直接渲染「连接失败：<Reason>」并保留说明行密钥状态 chip。
 
 **协议工厂（G63）**：注册表按 `Info.APIType` 唯一合并 `Options.Protocols` 和内置协议；空键、重名、缺工厂或试图覆盖保留字在 `sdk.New` 拒绝。`Protocols()` 按稳定顺序枚举，创建、保存、重载与测试共用解析器；先校验协议，再应用 `Options.Providers` 的实例覆盖（借用，不产生新的协议类型）。工厂在锁外接收目录预期的逐模型描述，返回绑定所持实例真实采用的描述，在发布前与预期逐项比较；凭据解析器也绑定同一来源。工厂在锁外以冻结规格构造候选，提交前复核版本与指纹，失败不发布，释放未采用的新实例。`target_generation` 缺失时新建世代，可写目录保存时固化；若只读且无稳定世代则既有确认不能跨进程复用。文件键只用上述 snake_case，未知键、camelCase 别名均拒绝；`TargetID` 不写作用户配置。
 
@@ -826,6 +839,7 @@ type Snapshot struct {
     ApprovalFloor   ApprovalMode
     TargetID        string
     TargetConfirmed bool
+    TargetChanged   bool // 曾经确认过目标且与当前 TargetID 不同
     CompactID       string
     FailedStreams   []StreamPreview // 未完成预览，仅当前实例
     PendingJobs     []message.EntryID // 已记录、主请求尚未确认的作业结果
@@ -1151,9 +1165,40 @@ type ManagedProvider interface {
     Close(context.Context) error
 }
 
+// sdk/auth
+type Store interface {
+    Get(ctx context.Context, key string) (string, error)
+    Set(ctx context.Context, key, value string) error
+}
+type Secret struct {
+    Kind, Name, Value string
+    AccessToken, RefreshToken string
+    ExpiresAt time.Time
+    TokenURL, ClientID, ClientSecret, Scope string
+}
+type SQLiteStore struct { /* <DataDir>/gax.db 加密凭据库；<DataDir>/gax.db.key 主密钥 */ }
+func OpenSQLiteStore(dataDir string) (*SQLiteStore, error)
+func (s *SQLiteStore) Get(ctx context.Context, label string) (string, error)
+func (s *SQLiteStore) Set(ctx context.Context, label, value string) error
+func (s *SQLiteStore) Close() error
+type Options struct {
+    Store       Store
+    HTTPClient  *http.Client
+    Now         func() time.Time
+    RefreshSkew time.Duration
+}
+func New(opts Options) *Resolver // 返回实现 model.AuthResolver、CredentialPresence 与 APIKeyStore 的解析器；环境变量不再读取
+
 // AuthResolver 由内置 Provider 适配器在每次网络出网前调用；Value 只在适配器内存使用，禁止写入日志/事件/错误文本。
 type AuthResolver interface {
     Resolve(ctx context.Context, target TargetDescriptor) (Credential, error)
+}
+// 可选能力：模型目录在不返回密钥的前提下查询凭据是否存在，并保存静态 API Key。
+type CredentialPresence interface {
+    HasCredential(ctx context.Context, source string) bool
+}
+type APIKeyStore interface {
+    SaveAPIKey(ctx context.Context, source, apiKey string) error
 }
 type Credential struct {
     Source string // 须与 target.CredentialSource 相等；不可由密钥派生
@@ -1163,6 +1208,7 @@ type Credential struct {
 }
 ```
 
+- **凭据解析与保存**：`Resolve` 只读 `Store`：`env:<VAR>` 映射到库内键名 `env:<VAR>`（历史键名，绝不读取环境变量），`acct:<label>` 映射到 `acct:<label>`；`HasCredential` 与 `SaveAPIKey` 只操作同一 `Store`，不返回/不记录密钥值；`SaveAPIKey` 的 Store 写入失败映射为 `ErrStoreUnavailable`，不暴露底层错误原值；`HasCredential` 可缓存凭据库存在性并在同一 Resolver 的 `SaveAPIKey` 后立即失效更新。`SQLiteStore` 首次访问时在数据目录创建 `gax.db` 与 32 字节 `gax.db.key`（均 0600），每行以随机 12 字节 nonce + AES-256-GCM 加密，标签作为 AAD 绑定；数据库文件与日志只含密文与公开标签；损坏/换标签密文返回 `ErrStoreUnavailable`，缺失返回 `ErrNotFound`。`sdk.New` 默认以 `<DataDir>/gax.db` 构造该解析器，`Options.Auth` 非空时完全接管。
 - **`Generate` 硬契约**：单生产者顺序调用 `onDelta`；返回即终结，返回后不得再调用 `onDelta`。`onDelta` 返回非 nil `error` 必须立即中止流读取并返回该原因。`ctx` 取消必须在有限时间内解除阻塞 socket read 与受背压回调，返回 `Error{Category: ErrorUnsafeReplay, Cause: context.Canceled}`（用户取消由 `ctx.Err()` 优先识别）。`MaxAttempts < 1` 视为协议参数错误直接返回 `ErrorUnsupported` 不发起网络；适配器内部每发起一次 HTTP/WS 请求前检查本地已发出网次数 `< MaxAttempts`，本地额度用尽只禁止继续出网，保留已有响应、真实类别、可重放性与实际次数；不合成限流错误，不为此修改 `Replayable`，下层不重置计数。重试与退避只在 `internal/ai` 发生：内置适配器不做自动重试（收到的 `MaxAttempts` 恒为 1），每次真实出网对应一个独立 Attempt 与一份 `Usage`；自定义 Provider 内部重试时必须遵守 `MaxAttempts` 并如实报告 `Attempts`。`Stop==StopLength` 时整批拒绝，哪怕已有完整调用或所有参数看似完整。适配器只返回可展示的正文与用量，丢弃所有 Call 和未完成私有续接数据；上层也核对 Stop 后才允许建槽。仅保留标为未完成的预览，不追加截断助手消息、不建槽、不执行、不伪造 `toolResult`，Run 以 `failed(output_truncated)` 收口；显式 `Continue` 只基于此前完整路径。
 - **重试与用量（G62/G68）**：只有 `Replayable=true`、无可见片段/已生成工具意图等不安全事实，且目标未变、逻辑预算和 Run 预算均有余量，才允许瞬断、限流或 529 退避重试。上下文溢出也先过安全判定，至多一次压缩重建，不按限流退避；摘要另计一次或多次实际 Generate，不刷新原调用的 Deadline 或尝试计数。一次请求用唯一 `requestID` 区分主请求与摘要，Attempt 从 1 开始，按 `(instance,requestID,Attempt)` 去重，不用 Turn 编号合并两者。`StopError`、`StopCanceled`、`StopLength` 或非 nil error 均不算正常交付；只有合法的 `StopEnd/StopToolCalls` 可确认本次携带的输入。
 - **附件（G51）**：L 从已过滤的 `Request.History`（含本次提交输入）中仅收集 `message.Attachment`（含合法 `Result.Images`）的完整 Blob 描述符。`sdk` 绑定当前会话 BlobStore 与允许集合，每次 Attempt 创建独立 `AttachmentReader`；`Open` 核对完整 ID、长度、媒体类型与授权，合并调用 ctx 与 Generate 生命周期，按需流式读取并校验，不允许用猜测 ID、`RawBlob`、工具溢出对象或另一个会话充当附件。调用方关闭流；取消或 Generate 返回时撤销、关闭遗留流并拒绝迟到读取。缺失项按历史规则显示错误，不能安全编码时在出网前拒绝。连接测试固定 `Attachments=nil`。
@@ -1833,7 +1879,7 @@ type MemoryBackend interface {
 | G98 | §5.2「Steer 待投递队列 32 组 / Run」按会话 `pending` 长度计数，不是按 Run 计数 | fixed（v2.12） | 已实现：`admission.go` `pendingForRun` 按目标 Run 的待投递组计数，满 32 组仍立即 `Rejected(queue_full)`，其他 Run 的待投递项不占本 Run 预算；`steer_queue_test.go` |
 | G99 | §5.2「工具输出、完成缓冲 8 MiB / 槽、32 MiB / 会话，超出转 Blob 或显式截断、满时停止新派发」只有 shell/jobs 每路流 8 MiB 截断，无会话级预留与停派发 | fixed（v2.12） | 已实现：`tool_output.go` 每槽输出 8 MiB，超出经 Blob 路径发布为 `Artifacts` 并以显式截断标记（含真实字节数与 Blob ID，发布失败则注明未保留）+ UTF-8 安全头部替代，状态不改；派发前预留会话 32 MiB 完成缓冲（至多 4 个在途槽），满时 worker 等待、提交 / 取消 / 关闭后释放；`tool_output_test.go` |
 
-状态汇总（2027-01-01，v4.19 / v2.18）：**G01–G99 均已登记裁决，正文以最新版本为准**。这里的 `fixed` 只表示契约与签名文本已闭合一致，不代表全部行为已验收；当前已实现和已重放的 1B 内存切片、1C 文件会话、1D 工具/Shell/作业、1E 模型/目录/重试/压缩与 1F 扩展/CLI 子集见 [批次 §2.2](batches.md)、[§2.3](batches.md)、[§2.4](batches.md)、[§2.5](batches.md) 与 [§2.6](batches.md)，其余内核验收全排列、真实工具/Shell/模型进程与桌面真机项仍未执行。G36 列出的 K-IME / K-CANVAS / K-VET 及 `ReadClipboardText`、`kite build -tags` 已合入 Kite 远端 `main`（PR #45，合并后提交 `4b631661e9a84c11eb90de2b2199b6f00e35e757`），gax 通过伪版本 `v1.5.3-0.20261230152923-4b631661e9a8` 钉版（无本地 `replace`）并通过测试与 `kite vet` 门禁（精确验证边界与仍未执行的正式签名/公证、2h soak、中文输入法人工交互及 38 页并排视觉验收见 [批次 §3.3](batches.md)），不得以 Kite 现有 CI 绿或普通 `go vet` 豁免；K-SOAK 已随 Kite `v1.5.2` 关闭（`soakprobe` 的 `proc_pid_rusage` 采样缓冲区越界修复自 `v1.5.0` 起在树内 + 原参数 2h 复跑 `通过`），不再列为未交付项。后续实现或联调若发现新的行为/签名冲突，仍须先在本表登记 `open` 再同步修订签名与行为文档，不得以「全部 fixed」豁免登记流程。
+状态汇总（2027-01-01，v4.20 / v2.19）：**G01–G99 均已登记裁决，正文以最新版本为准**。这里的 `fixed` 只表示契约与签名文本已闭合一致，不代表全部行为已验收；当前已实现和已重放的 1B 内存切片、1C 文件会话、1D 工具/Shell/作业、1E 模型/目录/重试/压缩与 1F 扩展/CLI 子集见 [批次 §2.2](batches.md)、[§2.3](batches.md)、[§2.4](batches.md)、[§2.5](batches.md) 与 [§2.6](batches.md)，其余内核验收全排列、真实工具/Shell/模型进程与桌面真机项仍未执行。G36 列出的 K-IME / K-CANVAS / K-VET 及 `ReadClipboardText`、`kite build -tags` 已合入 Kite 远端 `main`（PR #45，合并后提交 `4b631661e9a84c11eb90de2b2199b6f00e35e757`），gax 通过伪版本 `v1.5.3-0.20261230152923-4b631661e9a8` 钉版（无本地 `replace`）并通过测试与 `kite vet` 门禁（精确验证边界与仍未执行的正式签名/公证、2h soak、中文输入法人工交互及 38 页并排视觉验收见 [批次 §3.3](batches.md)），不得以 Kite 现有 CI 绿或普通 `go vet` 豁免；K-SOAK 已随 Kite `v1.5.2` 关闭（`soakprobe` 的 `proc_pid_rusage` 采样缓冲区越界修复自 `v1.5.0` 起在树内 + 原参数 2h 复跑 `通过`），不再列为未交付项。后续实现或联调若发现新的行为/签名冲突，仍须先在本表登记 `open` 再同步修订签名与行为文档，不得以「全部 fixed」豁免登记流程。
 
 #### 8.2.1 已实现限额项的保留边界（验收事实）
 

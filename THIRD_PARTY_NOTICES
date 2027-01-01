@@ -42,3 +42,83 @@ Version: v0.41.0 (WebP attachment preview decoding in internal/ui)
 License: BSD-3-Clause License
 Copyright: Copyright 2009 The Go Authors
 (see module cache or https://cs.opensource.google/go/x/image/+/v0.41.0:LICENSE for the full BSD-3-Clause license text).
+
+6. modernc.org/sqlite
+---------------------
+Module: modernc.org/sqlite
+Version: v1.64.0 (pure-Go SQLite driver for local encrypted credential storage)
+License: BSD-3-Clause License
+Copyright: Copyright (c) 2017 The Sqlite Authors. All rights reserved.
+(see module cache or https://gitlab.com/cznic/sqlite/-/blob/v1.64.0/LICENSE for the full BSD-3-Clause license text).
+
+7. modernc.org/libc
+-------------------
+Module: modernc.org/libc
+Version: v1.80.1 (indirect dependency of modernc.org/sqlite)
+License: BSD-3-Clause License
+Copyright: Copyright (c) 2017 The Libc Authors. All rights reserved.
+(see module cache for the full BSD-3-Clause license text).
+
+8. modernc.org/mathutil
+-----------------------
+Module: modernc.org/mathutil
+Version: v1.7.1 (indirect dependency of modernc.org/sqlite)
+License: BSD-3-Clause License
+Copyright: Copyright (c) 2014 The mathutil Authors. All rights reserved.
+(see module cache for the full BSD-3-Clause license text).
+
+9. modernc.org/memory
+---------------------
+Module: modernc.org/memory
+Version: v1.12.1 (indirect dependency of modernc.org/sqlite)
+License: BSD-3-Clause License
+Copyright: Copyright (c) 2017 The Memory Authors. All rights reserved.
+(see module cache for the full BSD-3-Clause license text).
+
+10. github.com/google/uuid
+--------------------------
+Module: github.com/google/uuid
+Version: v1.6.0 (indirect dependency of modernc.org/sqlite)
+License: BSD-3-Clause License
+Copyright: Copyright (c) 2009,2014 Google Inc. All rights reserved.
+(see module cache for the full BSD-3-Clause license text).
+
+11. golang.org/x/sys
+--------------------
+Module: golang.org/x/sys
+Version: v0.49.0 (indirect dependency of modernc.org/sqlite)
+License: BSD-3-Clause License
+Copyright: Copyright 2009 The Go Authors.
+(see module cache for the full BSD-3-Clause license text).
+
+12. github.com/dustin/go-humanize
+---------------------------------
+Module: github.com/dustin/go-humanize
+Version: v1.1.0 (indirect dependency of modernc.org/sqlite)
+License: MIT License
+Copyright: Copyright (c) 2005-2008 Dustin Sallings
+(see module cache for the full MIT license text).
+
+13. github.com/mattn/go-isatty
+------------------------------
+Module: github.com/mattn/go-isatty
+Version: v0.0.24 (indirect dependency of modernc.org/sqlite)
+License: MIT License
+Copyright: Copyright (c) Yasuhiro MATSUMOTO
+(see module cache for the full MIT license text).
+
+14. github.com/ncruces/go-strftime
+----------------------------------
+Module: github.com/ncruces/go-strftime
+Version: v1.1.0 (indirect dependency of modernc.org/sqlite)
+License: MIT License
+Copyright: Copyright (c) 2022 Nuno Cruces
+(see module cache for the full MIT license text).
+
+15. github.com/remyoudompheng/bigfft
+------------------------------------
+Module: github.com/remyoudompheng/bigfft
+Version: v0.0.0-20230129092748-24d4a6f8daec (indirect dependency of modernc.org/sqlite)
+License: BSD-3-Clause License
+Copyright: Copyright (c) 2012 The Go Authors. All rights reserved.
+(see module cache for the full BSD-3-Clause license text).

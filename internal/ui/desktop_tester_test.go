@@ -463,6 +463,12 @@ func TestDesktopResponsiveBreakpointsSettingsGeometryAboutAndPalette(t *testing.
 	if !tester.HasText("在 gax 中开始新任务") || !tester.HasText("gax 0.1.0") {
 		t.Fatalf("initial empty state or status bar missing: %v", tester.Texts())
 	}
+	if tester.HasText("试试这样问") || tester.FindKey("icon-text-cursor-input") != nil {
+		t.Fatalf("new-chat page still renders removed starters/cursor icon; texts=%v", tester.Texts())
+	}
+	if tester.FindKey("context-edge-bar") == nil {
+		t.Fatal("new-chat page missing context progress bar integrated with composer top edge")
+	}
 
 	// Breakpoints per .docs/design/desktop.md §7.2.
 	app.ApplyViewportOnUI(1180, 780)
@@ -728,15 +734,21 @@ func TestCatalogTestConnectionRealHTTPServerInUI(t *testing.T) {
 	if !tester.ClickKey("test-conn-myapi") {
 		t.Fatal("test-conn-myapi button not clickable")
 	}
-	pumpTesterUntil(t, tester, "test connection button shows 正在测试… while server blocked", func() bool {
-		return tester.HasText("正在测试…")
+	pumpTesterUntil(t, tester, "test connection button shows 正在测试连接… while server blocked", func() bool {
+		return tester.HasText("正在测试连接…")
 	})
 	closeRel()
-	pumpTesterUntil(t, tester, "test connection result 连接正常 rendered in UI", func() bool {
-		return tester.HasText("连接正常")
+	pumpTesterUntil(t, tester, "connection success shows transient 连接正常 feedback", func() bool {
+		res, done := app.catState.TestResultSig.Peek()["myapi"]
+		return done && res.OK && !app.catState.TestingSig.Peek()["myapi"] && tester.HasText("连接正常")
 	})
-	// Key status chip stays visible alongside result.
-	if !tester.HasText("无需密钥") {
-		t.Fatal("key status chip 无需密钥 must remain visible next to test result")
+	if tester.FindKey("provider-flash-myapi") == nil {
+		t.Fatal("connection success flash row missing")
+	}
+	pumpTesterUntil(t, tester, "connection success feedback auto-dismissed", func() bool {
+		return !tester.HasText("连接正常") && tester.FindKey("provider-flash-myapi") == nil
+	})
+	if tester.HasText("无需密钥") {
+		t.Fatal("normal 无需密钥 key state should stay silent in provider card")
 	}
 }

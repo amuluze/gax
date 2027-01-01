@@ -12,7 +12,9 @@ func NormalizeEndpoint(endpoint string) string {
 	return strings.TrimRight(strings.TrimSpace(endpoint), "/")
 }
 
-// CredentialSourceForEnv maps an env var name to the public non-secret source label.
+// CredentialSourceForEnv maps a credential identifier (historically stored as
+// models.yml env_var) to the public non-secret source label key used in the
+// credential database. It never causes gax to read the process environment.
 func CredentialSourceForEnv(envVar string) string {
 	if envVar == "" {
 		return "none"

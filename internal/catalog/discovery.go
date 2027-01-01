@@ -10,7 +10,6 @@ import (
 	"io"
 	"net/http"
 	"net/url"
-	"os"
 	"sort"
 	"strconv"
 	"strings"
@@ -30,7 +29,7 @@ type discoveredRow struct {
 
 func discoverySupported(p storedProvider) bool {
 	switch p.Discovery {
-	case "openai-models-list", "anthropic-models-list", "ollama":
+	case "openai-models-list", "anthropic-models-list", "gemini-models-list", "ollama":
 		return true
 	default:
 		return false
@@ -64,6 +63,11 @@ func discoveryListURL(p storedProvider) (string, error) {
 			return ep + "/models", nil
 		}
 		return ep + "/v1/models", nil
+	case "gemini-models-list":
+		if strings.HasSuffix(ep, "/models") {
+			return ep, nil
+		}
+		return ep + "/models", nil
 	case "ollama":
 		if strings.HasSuffix(ep, "/v1/chat/completions") {
 			ep = strings.TrimSuffix(ep, "/v1/chat/completions")
@@ -106,14 +110,6 @@ func (c *Catalog) resolveDiscoveryCredential(ctx context.Context, p storedProvid
 	if src == "" || src == "none" {
 		return model.Credential{Source: "none"}, nil
 	}
-	if strings.HasPrefix(src, "env:") {
-		name := strings.TrimPrefix(src, "env:")
-		if name != "" {
-			if val, ok := os.LookupEnv(name); ok && val != "" {
-				return model.Credential{Source: src, Kind: "api-key", Value: val}, nil
-			}
-		}
-	}
 	return model.Credential{}, model.ErrDiscoveryUnavailable
 }
 
@@ -125,9 +121,16 @@ func applyDiscoveryCredential(req *http.Request, cred model.Credential, p stored
 	if cred.Value == "" {
 		return
 	}
-	if p.APIType == "anthropic" {
+	switch {
+	case p.APIType == "anthropic":
 		req.Header.Set("x-api-key", cred.Value)
-	} else {
+	case p.APIType == "gemini":
+		if cred.Kind == "bearer" {
+			req.Header.Set("Authorization", "Bearer "+cred.Value)
+		} else {
+			req.Header.Set("x-goog-api-key", cred.Value)
+		}
+	default:
 		req.Header.Set("Authorization", "Bearer "+cred.Value)
 	}
 }
@@ -242,7 +245,12 @@ func (c *Catalog) fetchDiscoveryRows(ctx context.Context, p storedProvider) ([]d
 		if err != nil {
 			return nil, err
 		}
-		rows, err := parseDiscoveryRows(payload)
+		var rows []discoveredRow
+		if p.Discovery == "gemini-models-list" {
+			rows, err = parseGeminiDiscoveryRows(payload)
+		} else {
+			rows, err = parseDiscoveryRows(payload)
+		}
 		if err != nil {
 			return nil, err
 		}
@@ -253,7 +261,32 @@ func (c *Catalog) fetchDiscoveryRows(ctx context.Context, p storedProvider) ([]d
 			seen[row.ID] = true
 			out = append(out, row)
 		}
-		if p.Discovery != "anthropic-models-list" || len(out) >= 2000 {
+		if len(out) >= 2000 {
+			break
+		}
+		if p.Discovery == "gemini-models-list" {
+			m, ok := payload.(map[string]any)
+			if !ok {
+				break
+			}
+			token, _ := m["nextPageToken"].(string)
+			if token == "" {
+				break
+			}
+			u, err := url.Parse(base)
+			if err != nil {
+				break
+			}
+			q := u.Query()
+			q.Set("pageToken", token)
+			u.RawQuery = q.Encode()
+			if u.String() == rawURL {
+				break
+			}
+			rawURL = u.String()
+			continue
+		}
+		if p.Discovery != "anthropic-models-list" {
 			break
 		}
 		m, ok := payload.(map[string]any)
@@ -342,6 +375,55 @@ func (c *Catalog) probeModelCapabilities(ctx context.Context, p storedProvider, 
 	caps.Source = capabilitySourceLabel
 	caps.ProbedAt = c.now()
 	return caps, nil
+}
+
+// parseGeminiDiscoveryRows parses GET <endpoint>/models responses:
+// {"models":[{"name":"models/gemini-...","displayName":"...","inputTokenLimit":...,
+// "outputTokenLimit":...,"supportedGenerationMethods":["generateContent",...]}]}
+func parseGeminiDiscoveryRows(payload any) ([]discoveredRow, error) {
+	m, ok := payload.(map[string]any)
+	if !ok {
+		return nil, fmt.Errorf("%w: discovery response missing model list", model.ErrDiscoveryFailed)
+	}
+	rawRows, ok := m["models"].([]any)
+	if !ok {
+		return nil, fmt.Errorf("%w: discovery response missing model list", model.ErrDiscoveryFailed)
+	}
+	out := make([]discoveredRow, 0, len(rawRows))
+	seen := map[string]bool{}
+	for _, raw := range rawRows {
+		row, ok := raw.(map[string]any)
+		if !ok {
+			continue
+		}
+		if methods, ok := row["supportedGenerationMethods"].([]any); ok {
+			canGenerate := false
+			for _, method := range methods {
+				if s, _ := method.(string); strings.EqualFold(s, "generateContent") || strings.EqualFold(s, "streamGenerateContent") {
+					canGenerate = true
+					break
+				}
+			}
+			if !canGenerate {
+				continue
+			}
+		}
+		name := strings.TrimSpace(firstString(row, "name"))
+		id := strings.TrimPrefix(name, "models/")
+		if id == "" || seen[id] || strings.ContainsAny(id, "\r\n\x00") {
+			continue
+		}
+		display := strings.TrimSpace(firstString(row, "displayName"))
+		if display == "" {
+			display = id
+		}
+		seen[id] = true
+		out = append(out, discoveredRow{ID: id, Name: display, Caps: capabilitiesFromMap(row)})
+	}
+	if len(out) == 0 {
+		return nil, fmt.Errorf("%w: discovery response had no usable models", model.ErrDiscoveryFailed)
+	}
+	return out, nil
 }
 
 func parseDiscoveryRows(payload any) ([]discoveredRow, error) {
@@ -473,13 +555,14 @@ func capabilitiesFromMap(m map[string]any) model.ModelCapabilities {
 	caps.ContextWindow = firstPositiveInt(m,
 		"context_window", "contextWindow", "context_length", "contextLength",
 		"max_model_len", "max_context_window", "maxContextWindow", "input_token_limit",
+		"inputTokenLimit",
 	)
 	if caps.ContextWindow == 0 {
 		caps.ContextWindow = firstPositiveInt(m, "max_input_tokens")
 	}
 	caps.MaxOutput = firstPositiveInt(m,
 		"max_output", "maxOutput", "max_output_tokens", "maxOutputTokens",
-		"max_completion_tokens", "max_tokens", "output_token_limit",
+		"max_completion_tokens", "max_tokens", "output_token_limit", "outputTokenLimit",
 	)
 	if limits := asMap(m["limits"]); limits != nil {
 		if caps.ContextWindow == 0 {
@@ -593,15 +676,15 @@ func finalizeDiscoveredModel(id, name string, caps model.ModelCapabilities) mode
 	}
 }
 
-func (c *Catalog) checkDiscoveryProvider(p storedProvider) error {
+func (c *Catalog) checkDiscoveryProvider(ctx context.Context, p storedProvider) error {
 	if !discoverySupported(p) {
 		return fmt.Errorf("%w: provider %s has no supported discovery", model.ErrDiscoveryUnavailable, p.ID)
 	}
 	if !p.Enabled {
 		return fmt.Errorf("%w: 服务商已停用", model.ErrDiscoveryUnavailable)
 	}
-	if keyStateFor(p) == model.KeyMissing {
-		return fmt.Errorf("%w: 缺密钥：环境变量 %s 未设置", model.ErrDiscoveryUnavailable, p.EnvVar)
+	if c.keyStateFor(ctx, p) == model.KeyMissing {
+		return fmt.Errorf("%w: 缺密钥：尚未保存 API 密钥", model.ErrDiscoveryUnavailable)
 	}
 	return nil
 }
@@ -671,7 +754,7 @@ func (c *Catalog) RefreshDiscovery(ctx context.Context, providerID string) (mode
 	if !found {
 		return fail(model.ErrCatalogNotFound)
 	}
-	if err := c.checkDiscoveryProvider(p); err != nil {
+	if err := c.checkDiscoveryProvider(ctx, p); err != nil {
 		return fail(err)
 	}
 	previous, _ := cacheEntryFor(cacheSnap, p)
@@ -801,8 +884,8 @@ func (c *Catalog) ProbeCapabilities(ctx context.Context, providerID, modelID str
 	if !p.Enabled {
 		return model.ModelCapabilities{}, fmt.Errorf("%w: 服务商已停用", model.ErrDiscoveryUnavailable)
 	}
-	if keyStateFor(p) == model.KeyMissing {
-		return model.ModelCapabilities{}, fmt.Errorf("%w: 缺密钥：环境变量 %s 未设置", model.ErrDiscoveryUnavailable, p.EnvVar)
+	if c.keyStateFor(ctx, p) == model.KeyMissing {
+		return model.ModelCapabilities{}, fmt.Errorf("%w: 缺密钥：尚未保存 API 密钥", model.ErrDiscoveryUnavailable)
 	}
 	probed, err := c.probeModelCapabilities(ctx, p, modelID)
 	if err != nil {

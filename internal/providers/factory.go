@@ -139,7 +139,7 @@ func AnthropicFactory(clients ...*http.Client) model.ProtocolFactory {
 				return model.ProviderBinding{}, err
 			}
 			if auth == nil {
-				auth = EnvAuthResolver{}
+				auth = denyAuthResolver{}
 			}
 			return model.ProviderBinding{
 				Provider: &wireProvider{spec: spec, targets: byModel, auth: auth, client: httpClient(clients), protocol: "anthropic"},
@@ -161,7 +161,7 @@ func OpenAICompatibleFactory(clients ...*http.Client) model.ProtocolFactory {
 				return model.ProviderBinding{}, err
 			}
 			if auth == nil {
-				auth = EnvAuthResolver{}
+				auth = denyAuthResolver{}
 			}
 			return model.ProviderBinding{
 				Provider: &wireProvider{spec: spec, targets: byModel, auth: auth, client: httpClient(clients), protocol: "openai-compatible"},
@@ -184,7 +184,7 @@ func OpenAIResponsesFactory(clients ...*http.Client) model.ProtocolFactory {
 				return model.ProviderBinding{}, err
 			}
 			if auth == nil {
-				auth = EnvAuthResolver{}
+				auth = denyAuthResolver{}
 			}
 			return model.ProviderBinding{
 				Provider: &wireProvider{spec: spec, targets: byModel, auth: auth, client: httpClient(clients), protocol: "openai-responses"},
@@ -207,7 +207,7 @@ func GeminiFactory(clients ...*http.Client) model.ProtocolFactory {
 				return model.ProviderBinding{}, err
 			}
 			if auth == nil {
-				auth = EnvAuthResolver{}
+				auth = denyAuthResolver{}
 			}
 			return model.ProviderBinding{
 				Provider: &wireProvider{spec: spec, targets: byModel, auth: auth, client: httpClient(clients), protocol: "gemini"},

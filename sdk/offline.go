@@ -21,6 +21,7 @@ import (
 	"github.com/amu/gax/internal/gate"
 	"github.com/amu/gax/internal/providers"
 	"github.com/amu/gax/internal/store"
+	"github.com/amu/gax/sdk/auth"
 	"github.com/amu/gax/sdk/extension"
 	"github.com/amu/gax/sdk/journal"
 	"github.com/amu/gax/sdk/message"
@@ -39,6 +40,7 @@ type runtime struct {
 	fileMode  bool
 	catalog   model.Catalog
 	modelsCat *catalogpkg.Catalog
+	authStore *auth.SQLiteStore
 }
 
 func New(ctx context.Context, o Options) (Runtime, error) {
@@ -117,10 +119,19 @@ func New(ctx context.Context, o Options) (Runtime, error) {
 	var storePort journal.Store
 	var metaPort journal.MetaStore
 	var blobPort journal.BlobStore
+	var dataDir string
 	if o.OfflineDemo {
 		mem := journal.NewMemory()
 		storePort, metaPort, blobPort = mem, mem, mem
 	} else {
+		dataDir = o.DataDir
+		if dataDir == "" {
+			home, err := os.UserHomeDir()
+			if err != nil {
+				return nil, err
+			}
+			dataDir = filepath.Join(home, ".gax")
+		}
 		if o.Store == nil && (o.Meta != nil || o.Blobs != nil) {
 			return nil, session.ErrUnsupported
 		}
@@ -130,14 +141,6 @@ func New(ctx context.Context, o Options) (Runtime, error) {
 			}
 			storePort, metaPort, blobPort = o.Store, o.Meta, o.Blobs
 		} else {
-			dataDir := o.DataDir
-			if dataDir == "" {
-				home, err := os.UserHomeDir()
-				if err != nil {
-					return nil, err
-				}
-				dataDir = filepath.Join(home, ".gax")
-			}
 			fs, err := store.New(dataDir)
 			if err != nil {
 				return nil, err
@@ -154,9 +157,15 @@ func New(ctx context.Context, o Options) (Runtime, error) {
 	if o.OfflineDemo {
 		r.catalog = newOfflineCatalog(isClosed)
 	} else {
-		auth := o.Auth
-		if auth == nil {
-			auth = providers.NewEnvAuthResolver()
+		authResolver := o.Auth
+		var authStore *auth.SQLiteStore
+		if authResolver == nil {
+			st, err := auth.OpenSQLiteStore(dataDir)
+			if err != nil {
+				return nil, err
+			}
+			authStore = st
+			authResolver = auth.New(auth.Options{Store: st})
 		}
 		sharedHTTP := &http.Client{}
 		protos := []model.ProtocolFactory{
@@ -169,14 +178,6 @@ func New(ctx context.Context, o Options) (Runtime, error) {
 		protos = append(protos, extraProtos...)
 		modelsPath := o.ModelsFile
 		if modelsPath == "" {
-			dataDir := o.DataDir
-			if dataDir == "" {
-				home, err := os.UserHomeDir()
-				if err != nil {
-					return nil, err
-				}
-				dataDir = filepath.Join(home, ".gax")
-			}
 			modelsPath = filepath.Join(dataDir, "models.yml")
 		}
 		borrowed := o.Providers
@@ -185,7 +186,7 @@ func New(ctx context.Context, o Options) (Runtime, error) {
 		}
 		cat, err := catalogpkg.New(catalogpkg.Config{
 			Path: modelsPath, Now: now, HTTPClient: sharedHTTP,
-			Meta: metaPort, Borrowed: borrowed, Protocols: protos, Auth: auth,
+			Meta: metaPort, Borrowed: borrowed, Protocols: protos, Auth: authResolver,
 			ModelSlots: loop.Slots, IsClosed: isClosed,
 			OpenSelections: func() []catalogpkg.OpenSelection {
 				r.mu.Lock()
@@ -205,6 +206,9 @@ func New(ctx context.Context, o Options) (Runtime, error) {
 			},
 		})
 		if err != nil {
+			if authStore != nil {
+				_ = authStore.Close()
+			}
 			return nil, err
 		}
 		// Catalog-managed providers must route only through the validated
@@ -217,6 +221,7 @@ func New(ctx context.Context, o Options) (Runtime, error) {
 		}
 		r.modelsCat = cat
 		r.catalog = cat
+		r.authStore = authStore
 		metaPort = &catalogLockedMeta{MetaStore: metaPort, lock: cat.WithLock}
 	}
 	models := append([]session.ModelSelection{demoModel}, extraModels...)
@@ -428,6 +433,9 @@ func (r *runtime) shutdown() {
 		cctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		_ = r.modelsCat.CloseOwned(cctx)
 		cancel()
+	}
+	if r.authStore != nil {
+		r.err = errors.Join(r.err, r.authStore.Close())
 	}
 	close(r.done)
 }

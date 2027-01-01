@@ -37,6 +37,7 @@ func (c *coordinator) snapshot() session.Snapshot {
 		WorkspaceSavedEnabled: c.meta.WorkspaceEnabled, RevocationPending: c.revocationPending,
 		ApprovalFloor: c.approvalFloor, ApprovalMode: c.approvalMode,
 		Model: c.model, TargetID: c.model.TargetID, TargetConfirmed: c.targetConfirmed,
+		TargetChanged:   c.confirmedTargetID != "" && c.confirmedTargetID != c.model.TargetID,
 		SummaryTargetID: c.summaryTarget.TargetID, SummaryTargetConfirmed: c.summaryConfirmed,
 		CompactID: compactID, Compacting: c.compact != nil,
 		Thinking: c.thinking, ConfigRevision: c.configRevision,

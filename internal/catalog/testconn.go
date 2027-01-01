@@ -63,8 +63,8 @@ func (c *Catalog) TestConnection(ctx context.Context, providerID, modelID string
 		res.Reason = "服务商已停用"
 		return res, nil
 	}
-	if keyStateFor(*spec) == model.KeyMissing {
-		res.Reason = "缺密钥：环境变量 " + spec.EnvVar + " 未设置"
+	if c.keyStateFor(ctx, *spec) == model.KeyMissing {
+		res.Reason = "缺密钥：尚未保存 API 密钥"
 		return res, nil
 	}
 

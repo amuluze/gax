@@ -1,12 +1,12 @@
-# gax 设计规范 v1.21（根总纲）
+# gax 设计规范 v1.25（根总纲）
 
-> **定位**：gax 桌面窗口的设计意图总纲：受众与核心任务、视觉基调与禁用套路、通用文案 / 无障碍 / 改稿规则与评审清单。产品面的 token 取值、页面地图、布局、组件、文案表、响应式、验收与缺口台账在 [桌面产品面规范](.docs/design/desktop.md)（v1.21）。稿件 `.pen/gax.ax` 承载「长什么样」。
+> **定位**：gax 桌面窗口的设计意图总纲：受众与核心任务、视觉基调与禁用套路、通用文案 / 无障碍 / 改稿规则与评审清单。token、页面、布局、组件、文案、验收与缺口台账在 [桌面产品面规范](.docs/design/desktop.md)（v1.25）。稿件 `.pen/gax.ax` 承载「长什么样」。
 >
-> **裁决顺序**：[架构设计 v4.19](.docs/architecture.md) 行为契约 → [Go 内核设计 v2.18](.docs/go-kernel.md) 跨包交接契约 → 本总纲 → [桌面产品面规范](.docs/design/desktop.md) → `.pen/gax.ax` → 实现代码。Go 签名与行为契约冲突时记入 `go-kernel.md` §8.2 缺口表修订签名，不改行为迁就签名。
+> **裁决顺序**：[架构设计 v4.22](.docs/architecture.md) 行为契约 → [Go 内核设计 v2.21](.docs/go-kernel.md) 跨包交接契约 → 本总纲 → [桌面产品面规范](.docs/design/desktop.md) → `.pen/gax.ax` → 实现代码。Go 签名与行为契约冲突时记入 `go-kernel.md` §8.2 缺口表修订签名，不改行为迁就签名。
 >
 > **事实时态**：本文件写应然，不标「已实现」。稿件、实现与本文件的差异集中登记在 `desktop.md` §8.3 缺口台账，不反向改写本规范。
 >
-> **当前基线**：v1.21；v1.20；v1.19；v1.17；v1.16（2026-12-31）：v1.14 拆分根总纲与产品面；v1.15 设置终端卡并入常规页（`desktop.md` §5.4、TC-40）；v1.16 并入会话窗口增量 TC-41–TC-50，明确当前窗口推理、`@file` 纯文本与 macOS 剪贴板边界。章节编号全局统一，本文件未列出的编号属于 [桌面产品面规范](.docs/design/desktop.md)；跨文件引用带文件限定。
+> **当前基线**：v1.25（2027-01-01）添加工作区弹窗改由「选择文件夹…」触发；v1.24 密钥本地加密 SQLite；v1.15–v1.16 终端卡与增量。章节编号统一，未列编号属 [桌面产品面规范](.docs/design/desktop.md)。
 
 ## 0. 阅读导航
 
@@ -41,10 +41,10 @@
 |------|----------|--------|
 | `.pen/gax.ax` | 版式、间距、色值字面量、文案原文、组件几何、页面状态字段 | 意图解释、状态机、失败语义 |
 | 本文件（根总纲） | 设计意图、视觉基调、通用文案 / 无障碍底线、改稿流程与评审清单 | 产品面 token 取值、页面地图与几何、缺口台账 |
-| [桌面产品面规范](.docs/design/desktop.md) v1.21 | 桌面窗口的 token 表、页面地图、布局、组件、状态、文案表、响应式、验收口径与缺口台账 | 通用规则、意图解释、实现状态 |
-| [`.docs/architecture.md`](.docs/architecture.md) v4.19 | 精简核心行为契约：会话与双 Shell、精简输入通道、会话树、最小压缩、审批、进程内扩展端口与失败判定 | 呈现 |
-| [`.docs/go-kernel.md`](.docs/go-kernel.md) v2.18 | Go 公开类型与签名、包边界、goroutine 所有权与汇合协议、JSONL 格式与验证项 | 视觉与交互呈现 |
-| [`.docs/batches.md`](.docs/batches.md) v2.19 | 契约冻结（0）后分 3 批交付：1A–1F 为内核、持久化、Agent Shell、模型、扩展端口与 CLI，批次 2 为 Kite 桌面会话与用户终端宿主，批次 3 为按需扩展适配器 | 行为裁决 |
+| [桌面产品面规范](.docs/design/desktop.md) v1.25 | 桌面窗口的 token 表、页面地图、布局、组件、状态、文案表、响应式、验收口径与缺口台账 | 通用规则、意图解释、实现状态 |
+| [`.docs/architecture.md`](.docs/architecture.md) v4.22 | 精简核心行为契约：会话与双 Shell、精简输入通道、会话树、最小压缩、审批、进程内扩展端口与失败判定 | 呈现 |
+| [`.docs/go-kernel.md`](.docs/go-kernel.md) v2.21 | Go 公开类型与签名、包边界、goroutine 所有权与汇合协议、JSONL 格式与验证项 | 视觉与交互呈现 |
+| [`.docs/batches.md`](.docs/batches.md) v2.22 | 契约冻结（0）后分 3 批交付：1A–1F 为内核、持久化、Agent Shell、模型、扩展端口与 CLI，批次 2 为 Kite 桌面会话与用户终端宿主，批次 3 为按需扩展适配器 | 行为裁决 |
 | 实现代码与测试 | 是否已实现 | 规范来源 |
 | 项目缺口台账 | 稿件、实现与本文件的差异及处置（`desktop.md` §8.3） | 规范正文 |
 
@@ -103,7 +103,7 @@ gax 是以 Go 实现、以 Kite 原生窗口（`github.com/amuluze/kite`，纯 G
 | 终端侧栏：输入底与浅深对应的终端色板、等宽字体、行高 1.6 | 采用为 `term-*` 色板与终端 rail 内容区；亮色浅底深字、暗色深底浅字 |
 | 设置：左分类导航 + 右分组卡 + 行内控件 | 采用同构：设置导航 200、卡片 r10、行内标签 / 说明 / 控件；行高随说明自适应 |
 | 服务商 → 模型两级管理，服务商行带操作与启用开关 | 采用：已添加服务商平铺列表，内建预设移进「添加服务商」弹窗；不采用服务商品牌图标 |
-| 空态用图标砖 + 标题 + 动作 | 不采用图标砖：新会话以问候 + 输入窗口 + 快速开始行作空态；会话列表用标题 + 一句因果 |
+| 空态用图标砖 + 标题 + 动作 | 不采用图标砖：新会话以问候 + 输入窗口作空态（无快速开始行）；会话列表用标题 + 一句因果 |
 | accent 为墨色、开关用 success 绿、字号与圆角可调 | 不采用：青色是唯一品牌色，开关用 `accent`，界面字号可调、圆角不可调 |
 | 卡片套件、装饰插画、渐变、重投影 | 不采用：卡片只作真实容器（工具卡、错误卡、设置卡、服务商列表卡），其余靠表面与留白 |
 
@@ -133,7 +133,7 @@ gax 是以 Go 实现、以 Kite 原生窗口（`github.com/amuluze/kite`，纯 G
 
 ### 6.1 禁令
 
-稿与规范不出现 API key、内部凭据或不可公开的环境值；凭据类字段按 `desktop.md` §5.4 遮蔽。环境变量模式只显示变量名与是否已设置；连接地址、命令摘要、错误与证据均需脱敏；后续凭据存储和 OAuth 只显示来源、状态和管理入口。
+稿与规范不出现 API key、内部凭据或不可公开的环境值；凭据类字段按 `desktop.md` §5.4 遮蔽。API 密钥仅加密存于本地 `gax.db`，只显示「已设置 / 未设置 / 无需密钥」与 `gax.db · 加密存储`，不展示密钥明文；连接地址、命令摘要、错误与证据均需脱敏。
 
 ### 6.2 写法
 
@@ -141,15 +141,24 @@ gax 是以 Go 实现、以 Kite 原生窗口（`github.com/amuluze/kite`，纯 G
 
 ### 6.3 可公开标识白名单
 
-当前登记 3 项。新增任何真实地址、账号、编号前先登记本表，未登记一律按 §6.1 处理。
+登记 12 项（`desktop.md` §5.4）；新增真实地址、账号或编号前先登记，未登记按本文件 §6.1。
 
-| 标识 | 出现位置 | 性质 |
-|------|----------|------|
-| `https://api.anthropic.com/v1/messages` | `desktop.md` §5.4 模型页服务商说明行 / 添加服务商预设 | Anthropic 公开 API 地址 |
-| `https://api.deepseek.com` | 同上（`pg-settings-model-nokey`） | DeepSeek 公开 API 地址 |
-| `http://localhost:11434/v1` | 同上（`pg-settings-model-nomodels` 的 Ollama） | Ollama 本地默认地址（非公网） |
+| 标识 | 性质 |
+|---|---|
+| `https://api.anthropic.com/v1/messages` | Anthropic API |
+| `https://api.openai.com/v1` | OpenAI API |
+| `https://generativelanguage.googleapis.com/v1beta` | Gemini API |
+| `https://api.deepseek.com/v1` | DeepSeek API |
+| `https://open.bigmodel.cn/api/paas/v4` | 智谱 API |
+| `https://api.moonshot.cn/v1` | Kimi API |
+| `https://api.minimax.io/v1` | MiniMax API |
+| `https://api.minimaxi.com/v1` | MiniMax CN API |
+| `https://opencode.ai/inference/go/openai/v1` | OpenCode Go |
+| `https://api.commandcode.ai/provider/v1` | Command Code |
+| `https://api.orcarouter.ai/v1` | OrcaRouter |
+| `http://localhost:11434/v1` | Ollama 本地 |
 
-`~/.gax/models.yml` 与 `~/.gax` 是本机路径示例，不含凭据；`GAX_API_KEY` 等变量名只是来源标识，不携带值。
+`~/.gax/models.yml`、`~/.gax` 与 `GAX_API_KEY` 仅为本机路径 / 来源示例，不含凭据。
 
 ## 7. 无障碍与响应式
 

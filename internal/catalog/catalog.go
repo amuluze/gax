@@ -252,11 +252,12 @@ func assignTargetGenerations(providers []storedProvider) {
 	}
 }
 
-func keyStateFor(p storedProvider) model.KeyState {
+func (c *Catalog) keyStateFor(ctx context.Context, p storedProvider) model.KeyState {
 	if p.EnvVar == "" || p.APIType == "demo" {
 		return model.KeyNotRequired
 	}
-	if v, ok := os.LookupEnv(p.EnvVar); ok && v != "" {
+	presence, ok := c.cfg.Auth.(model.CredentialPresence)
+	if ok && presence.HasCredential(ctx, model.CredentialSourceForEnv(p.EnvVar)) {
 		return model.KeySet
 	}
 	return model.KeyMissing
@@ -304,7 +305,7 @@ func (c *Catalog) View(ctx context.Context) (model.CatalogView, error) {
 		v.Providers = append(v.Providers, model.CatalogProvider{
 			Spec:      p.spec(),
 			Models:    models,
-			KeyState:  keyStateFor(p),
+			KeyState:  c.keyStateFor(ctx, p),
 			Discovery: discoveryStatusFor(p, c.cache, now),
 		})
 	}
@@ -469,9 +470,10 @@ func DefaultPresets() []model.ProviderPreset { return presets() }
 
 func presets() []model.ProviderPreset {
 	// Official / gateway presets follow .docs/design/desktop.md §5.4 preset table and
-	// pg-settings-model-presets grouping. Entries marked 未登记 in desktop.md leave
-	// DefaultEndpoint empty for the user to fill from provider docs. Keep anthropic
-	// first (non-empty Models) and custom last (PresetID "custom").
+	// pg-settings-model-presets grouping. Built-in endpoints, credential env vars,
+	// discovery modes and seed models are hidden from the simplified add-provider
+	// flow so the user only supplies the API key. Keep anthropic first and custom
+	// last (PresetID "custom").
 	noPresetModels := func() []model.ModelSpec { return []model.ModelSpec{} }
 	src := []model.ProviderPreset{
 		{
@@ -482,6 +484,7 @@ func presets() []model.ProviderPreset {
 			APIType:         "anthropic",
 			DefaultEndpoint: "https://api.anthropic.com/v1/messages",
 			EnvVar:          "ANTHROPIC_API_KEY",
+			Discovery:       "anthropic-models-list",
 			LockedAPIType:   true,
 			Models: []model.ModelSpec{
 				{ModelID: "claude-sonnet-4-5", Name: "Claude Sonnet 4.5", ContextWindow: 200000, MaxOutput: 64000},
@@ -495,19 +498,21 @@ func presets() []model.ProviderPreset {
 			APIType:         "openai-compatible",
 			DefaultEndpoint: "https://api.openai.com/v1",
 			EnvVar:          "OPENAI_API_KEY",
+			Discovery:       "openai-models-list",
 			LockedAPIType:   true,
 			Models: []model.ModelSpec{
 				{ModelID: "gpt-4.1", Name: "GPT-4.1", ContextWindow: 1047576, MaxOutput: 32768},
 			},
 		},
-		{PresetID: "gemini", GroupLabel: "官方 API", DisplayName: "Google Gemini", SuggestedID: "gemini", APIType: "openai-compatible", DefaultEndpoint: "", EnvVar: "GEMINI_API_KEY", LockedAPIType: true, Models: noPresetModels()},
-		{PresetID: "deepseek", GroupLabel: "官方 API", DisplayName: "DeepSeek", SuggestedID: "deepseek", APIType: "openai-compatible", DefaultEndpoint: "https://api.deepseek.com", EnvVar: "DEEPSEEK_API_KEY", LockedAPIType: true, Models: noPresetModels()},
-		{PresetID: "zhipu", GroupLabel: "官方 API", DisplayName: "智谱 GLM", SuggestedID: "zhipu", APIType: "openai-compatible", DefaultEndpoint: "", EnvVar: "ZHIPU_API_KEY", LockedAPIType: true, Models: noPresetModels()},
-		{PresetID: "kimi", GroupLabel: "官方 API", DisplayName: "Kimi", SuggestedID: "kimi", APIType: "openai-compatible", DefaultEndpoint: "", EnvVar: "MOONSHOT_API_KEY", LockedAPIType: true, Models: noPresetModels()},
-		{PresetID: "minimax", GroupLabel: "官方 API", DisplayName: "MiniMax", SuggestedID: "minimax", APIType: "openai-compatible", DefaultEndpoint: "", EnvVar: "GAX_API_KEY", LockedAPIType: true, Models: noPresetModels()},
-		{PresetID: "opencode-go", GroupLabel: "网关", DisplayName: "OpenCode Go", SuggestedID: "opencode-go", APIType: "openai-compatible", DefaultEndpoint: "", EnvVar: "GAX_API_KEY", LockedAPIType: true, Models: noPresetModels()},
-		{PresetID: "command-code", GroupLabel: "网关", DisplayName: "Command Code", SuggestedID: "command-code", APIType: "openai-compatible", DefaultEndpoint: "", EnvVar: "GAX_API_KEY", LockedAPIType: true, Models: noPresetModels()},
-		{PresetID: "orcarouter", GroupLabel: "网关", DisplayName: "OrcaRouter", SuggestedID: "orcarouter", APIType: "openai-compatible", DefaultEndpoint: "", EnvVar: "GAX_API_KEY", LockedAPIType: true, Models: noPresetModels()},
+		{PresetID: "gemini", GroupLabel: "官方 API", DisplayName: "Google Gemini", SuggestedID: "gemini", APIType: "gemini", DefaultEndpoint: "https://generativelanguage.googleapis.com/v1beta", EnvVar: "GEMINI_API_KEY", Discovery: "gemini-models-list", LockedAPIType: true, Models: noPresetModels()},
+		{PresetID: "deepseek", GroupLabel: "官方 API", DisplayName: "DeepSeek", SuggestedID: "deepseek", APIType: "openai-compatible", DefaultEndpoint: "https://api.deepseek.com/v1", EnvVar: "DEEPSEEK_API_KEY", Discovery: "openai-models-list", LockedAPIType: true, Models: noPresetModels()},
+		{PresetID: "zhipu", GroupLabel: "官方 API", DisplayName: "智谱 GLM", SuggestedID: "zhipu", APIType: "openai-compatible", DefaultEndpoint: "https://open.bigmodel.cn/api/paas/v4", EnvVar: "ZHIPU_API_KEY", Discovery: "openai-models-list", LockedAPIType: true, Models: noPresetModels()},
+		{PresetID: "kimi", GroupLabel: "官方 API", DisplayName: "Kimi", SuggestedID: "kimi", APIType: "openai-compatible", DefaultEndpoint: "https://api.moonshot.cn/v1", EnvVar: "MOONSHOT_API_KEY", Discovery: "openai-models-list", LockedAPIType: true, Models: noPresetModels()},
+		{PresetID: "minimax", GroupLabel: "官方 API", DisplayName: "MiniMax", SuggestedID: "minimax", APIType: "openai-compatible", DefaultEndpoint: "https://api.minimax.io/v1", EnvVar: "MINIMAX_API_KEY", Discovery: "openai-models-list", LockedAPIType: true, Models: noPresetModels()},
+		{PresetID: "minimax-cn", GroupLabel: "官方 API", DisplayName: "MiniMax（中国站）", SuggestedID: "minimax-cn", APIType: "openai-compatible", DefaultEndpoint: "https://api.minimaxi.com/v1", EnvVar: "MINIMAX_CN_API_KEY", Discovery: "openai-models-list", LockedAPIType: true, Models: noPresetModels()},
+		{PresetID: "opencode-go", GroupLabel: "网关", DisplayName: "OpenCode Go", SuggestedID: "opencode-go", APIType: "openai-compatible", DefaultEndpoint: "https://opencode.ai/inference/go/openai/v1", EnvVar: "OPENCODE_API_KEY", Discovery: "openai-models-list", LockedAPIType: true, Models: noPresetModels()},
+		{PresetID: "command-code", GroupLabel: "网关", DisplayName: "Command Code", SuggestedID: "command-code", APIType: "openai-compatible", DefaultEndpoint: "https://api.commandcode.ai/provider/v1", EnvVar: "COMMAND_CODE_API_KEY", Discovery: "openai-models-list", LockedAPIType: true, Models: noPresetModels()},
+		{PresetID: "orcarouter", GroupLabel: "网关", DisplayName: "OrcaRouter", SuggestedID: "orcarouter", APIType: "openai-compatible", DefaultEndpoint: "https://api.orcarouter.ai/v1", EnvVar: "ORCAROUTER_API_KEY", Discovery: "openai-models-list", LockedAPIType: true, Models: noPresetModels()},
 		{
 			PresetID:        "ollama",
 			GroupLabel:      "本地",
@@ -516,6 +521,7 @@ func presets() []model.ProviderPreset {
 			APIType:         "openai-compatible",
 			DefaultEndpoint: "http://127.0.0.1:11434/v1",
 			EnvVar:          "",
+			Discovery:       "ollama",
 			LockedAPIType:   true,
 			Models: []model.ModelSpec{
 				{ModelID: "qwen3:8b", Name: "Qwen3 8B", ContextWindow: 32768, MaxOutput: 8192},

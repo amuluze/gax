@@ -440,14 +440,21 @@ func TestV113FolderPickerAcceptsCancelsAndRejects(t *testing.T) {
 	}, 1180, 780)
 	pumpTesterUntil(t, tester, "workspaces loaded", func() bool { return app.WorkspacesLoadedSig.Peek() })
 
-	// Mounting the dialog opens the native picker immediately, starting at the
-	// first existing workspace directory.
-	stub.chosen = other
+	// Mounting the dialog must not open the native picker; the 选择文件夹…
+	// button opens it, starting at the first existing workspace directory.
 	app.openAddWorkspaceDialog()
 	tester.Pump()
 	tester.Pump()
+	if len(stub.calls) != 0 {
+		t.Fatalf("picker calls after dialog mount = %d (%v), want 0", len(stub.calls), stub.calls)
+	}
+	stub.chosen = other
+	if !tester.ClickKey("btn-pick-add-ws") {
+		t.Fatal("btn-pick-add-ws not clickable")
+	}
+	tester.Pump()
 	if len(stub.calls) != 1 {
-		t.Fatalf("picker calls after dialog mount = %d (%v), want 1", len(stub.calls), stub.calls)
+		t.Fatalf("picker calls after 选择文件夹… = %d (%v), want 1", len(stub.calls), stub.calls)
 	}
 	if stub.initial != ws {
 		t.Fatalf("picker initialDir = %q, want first workspace %q", stub.initial, ws)
@@ -530,7 +537,7 @@ func TestV113FolderPickerAddDialogConfirmGatedOnPick(t *testing.T) {
 	ws := t.TempDir()
 	picked := t.TempDir()
 	v113WriteWorkspaces(t, dataDir, []WorkspaceEntry{{Path: ws, Name: filepath.Base(ws)}})
-	stub := &v113PickerStub{chosen: ""} // user cancels the auto-opened picker
+	stub := &v113PickerStub{chosen: ""} // user cancels the picker
 	var app *DesktopApp
 	tester := kui.NewTester(func() {
 		app = NewDesktopApp(r, kui.CurrentContext().Engine(), AppOptions{DataDir: dataDir, PickDirectory: stub.pick})
@@ -541,8 +548,18 @@ func TestV113FolderPickerAddDialogConfirmGatedOnPick(t *testing.T) {
 	app.openAddWorkspaceDialog()
 	tester.Pump()
 	tester.Pump()
+	if len(stub.calls) != 0 {
+		t.Fatalf("picker calls on dialog mount = %d, want 0 before 选择文件夹…", len(stub.calls))
+	}
+	if app.AddWDPathSig.Peek() != "" {
+		t.Fatalf("opening the dialog must leave AddWDPathSig empty, got %q", app.AddWDPathSig.Peek())
+	}
+	if !tester.ClickKey("btn-pick-add-ws") {
+		t.Fatal("btn-pick-add-ws not clickable")
+	}
+	tester.Pump()
 	if len(stub.calls) != 1 {
-		t.Fatalf("picker calls = %d, want 1 auto-open on mount", len(stub.calls))
+		t.Fatalf("picker calls after 选择文件夹… = %d, want 1", len(stub.calls))
 	}
 	if app.AddWDPathSig.Peek() != "" {
 		t.Fatalf("cancelled picker must leave AddWDPathSig empty, got %q", app.AddWDPathSig.Peek())

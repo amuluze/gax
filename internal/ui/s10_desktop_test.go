@@ -139,6 +139,9 @@ func TestS10DesktopWorkspaceRepairReopenAndRebind(t *testing.T) {
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
+	if c := app.ActiveCtrl(); c != nil && c.SnapSig.Peek().ReadOnly {
+		t.Fatalf("resume with existing workspace must open writable; snap=%+v", c.SnapSig.Peek())
+	}
 	if !okRe {
 		c := app.ActiveCtrl()
 		t.Logf("timeout reopen: appErr=%q notice=%q activeNil=%v", app.AppErrSig.Peek(), app.AppNoticeSig.Peek(), c == nil)

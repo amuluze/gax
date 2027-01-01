@@ -181,7 +181,7 @@ func mustSaveModel(t *testing.T, c *Catalog, pid string, m model.ModelSpec) mode
 func TestMissingFileAndCRUDLifecycleK10S12(t *testing.T) {
 	fp := &fakeProvider{}
 	path := filepath.Join(t.TempDir(), "nested", "cfg", "models.yml")
-	c, err := New(Config{Path: path, Protocols: defaultFactories(fp)})
+	c, err := New(Config{Path: path, Protocols: defaultFactories(fp), Auth: envTestAuth{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -889,7 +889,7 @@ func TestTestConnectionK10S12(t *testing.T) {
 	protos := defaultFactories(fp)
 	path := filepath.Join(t.TempDir(), "models.yml")
 	closed := false
-	c, err := New(Config{Path: path, Protocols: protos, IsClosed: func() bool { return closed }})
+	c, err := New(Config{Path: path, Protocols: protos, IsClosed: func() bool { return closed }, Auth: envTestAuth{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -926,7 +926,7 @@ func TestTestConnectionK10S12(t *testing.T) {
 
 	// Missing key.
 	r, err = c.TestConnection(ctx, pid, "m1")
-	if err != nil || r.OK || r.InvokedProvider || r.Attempts != 0 || !strings.Contains(r.Reason, "TC_TEST_KEY") {
+	if err != nil || r.OK || r.InvokedProvider || r.Attempts != 0 || !strings.Contains(r.Reason, "API 密钥") {
 		t.Fatalf("missing key result: %+v err=%v", r, err)
 	}
 	if strings.Contains(r.Reason, secret) {

@@ -6,8 +6,8 @@ func TestAllDesignLucideIconsBuildNonEmptyPaths(t *testing.T) {
 	want := []string{
 		"archive", "archive-restore", "arrow-up", "chevron-down", "chevron-right", "chevron-up",
 		"circle-plus", "circle-x", "file-pen", "file-search", "file-text", "folder", "folder-open", "git-branch",
-		"info", "keyboard", "message-square-plus", "messages-square", "panel-left",
-		"plug", "plug-zap", "plus", "settings", "sliders-horizontal", "sparkles",
+		"info", "keyboard", "message-square-plus", "messages-square", "panel-left", "pencil",
+		"plug", "plug-zap", "plus", "refresh-cw", "settings", "sliders-horizontal", "sparkles",
 		"square", "square-plus", "square-terminal", "sun-moon", "text-cursor-input",
 		"text-search", "trash", "triangle-exclamation-point", "x",
 	}

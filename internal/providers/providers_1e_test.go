@@ -9,6 +9,7 @@ import (
 	"io"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"sync/atomic"
 	"testing"
@@ -17,6 +18,32 @@ import (
 	"github.com/amu/gax/sdk/message"
 	"github.com/amu/gax/sdk/model"
 )
+
+// testEnvAuth is test-only: production bindings always receive the encrypted
+// SQLite resolver from Runtime; this preserves env-seeded fixtures.
+type testEnvAuth struct{}
+
+func (testEnvAuth) Resolve(ctx context.Context, target model.TargetDescriptor) (model.Credential, error) {
+	if err := ctx.Err(); err != nil {
+		return model.Credential{}, err
+	}
+	src := target.CredentialSource
+	if src == "" || src == "none" {
+		if src == "" {
+			src = "none"
+		}
+		return model.Credential{Source: src}, nil
+	}
+	if strings.HasPrefix(src, "env:") {
+		name := strings.TrimPrefix(src, "env:")
+		if name != "" {
+			if val, ok := os.LookupEnv(name); ok && val != "" {
+				return model.Credential{Source: src, Kind: "api-key", Value: val}, nil
+			}
+		}
+	}
+	return model.Credential{}, &model.Error{Category: model.ErrorAuth, Replayable: false, Attempts: 0}
+}
 
 func bindFor(t *testing.T, f model.ProtocolFactory, spec model.ProviderSpec, models ...string) model.ProviderBinding {
 	t.Helper()
@@ -31,7 +58,7 @@ func bindFor(t *testing.T, f model.ProtocolFactory, spec model.ProviderSpec, mod
 			Generation:       "g1",
 		}
 	}
-	b, err := f.New(context.Background(), spec, targets, nil)
+	b, err := f.New(context.Background(), spec, targets, testEnvAuth{})
 	if err != nil {
 		t.Fatalf("bind: %v", err)
 	}
@@ -52,8 +79,8 @@ func sseWrite(w http.ResponseWriter, event, data string) {
 	}
 }
 
-func TestEnvAuthResolverAndSecretHygiene(t *testing.T) {
-	r := NewEnvAuthResolver()
+func TestDefaultAuthDeniesEnvAndSecretHygiene(t *testing.T) {
+	r := denyAuthResolver{}
 	ctx := context.Background()
 	c, err := r.Resolve(ctx, model.TargetDescriptor{CredentialSource: "none"})
 	if err != nil || c.Value != "" || c.Source != "none" {
@@ -64,9 +91,8 @@ func TestEnvAuthResolverAndSecretHygiene(t *testing.T) {
 		t.Fatalf("empty: %+v %v", c, err)
 	}
 	t.Setenv("GAX_TEST_SECRET_1E", "super-secret-token-xyz")
-	c, err = r.Resolve(ctx, model.TargetDescriptor{CredentialSource: "env:GAX_TEST_SECRET_1E"})
-	if err != nil || c.Kind != "api-key" || c.Value != "super-secret-token-xyz" || c.Source != "env:GAX_TEST_SECRET_1E" {
-		t.Fatalf("env: %+v %v", c, err)
+	if _, err := r.Resolve(ctx, model.TargetDescriptor{CredentialSource: "env:GAX_TEST_SECRET_1E"}); err == nil {
+		t.Fatal("default resolver must not read environment credentials")
 	}
 	t.Setenv("GAX_TEST_SECRET_EMPTY_1E", "")
 	for _, src := range []string{"env:GAX_TEST_SECRET_MISSING_1E", "env:GAX_TEST_SECRET_EMPTY_1E", "acct:work"} {
@@ -96,19 +122,19 @@ func TestFactoryValidationAndDemo(t *testing.T) {
 		{Provider: "p1", Model: "m", Protocol: "anthropic", Endpoint: "http://127.0.0.1:8080", CredentialSource: "env:OTHER"},
 	}
 	for i, target := range cases {
-		b, err := f.New(context.Background(), spec, []model.TargetDescriptor{good, target}, nil)
+		b, err := f.New(context.Background(), spec, []model.TargetDescriptor{good, target}, denyAuthResolver{})
 		if err == nil || !errors.Is(err, model.ErrCatalogInvalid) || b.Provider != nil || len(b.Targets) != 0 {
 			t.Fatalf("case %d expected invalid binding: %+v %v", i, b, err)
 		}
 	}
-	if _, err := f.New(context.Background(), model.ProviderSpec{ID: "p1", APIType: "anthropic", Endpoint: "not-a-url"}, nil, nil); !errors.Is(err, model.ErrCatalogInvalid) {
+	if _, err := f.New(context.Background(), model.ProviderSpec{ID: "p1", APIType: "anthropic", Endpoint: "not-a-url"}, nil, denyAuthResolver{}); !errors.Is(err, model.ErrCatalogInvalid) {
 		t.Fatalf("bad endpoint: %v", err)
 	}
 	df := DemoFactory()
 	if df.Info.APIType != "demo" || df.Info.DisplayName != "Demo" {
 		t.Fatalf("demo info: %+v", df.Info)
 	}
-	db, err := df.New(context.Background(), model.ProviderSpec{ID: "demo", APIType: "demo"}, []model.TargetDescriptor{{Provider: "demo", Model: "offline", Protocol: "demo", CredentialSource: "none"}}, nil)
+	db, err := df.New(context.Background(), model.ProviderSpec{ID: "demo", APIType: "demo"}, []model.TargetDescriptor{{Provider: "demo", Model: "offline", Protocol: "demo", CredentialSource: "none"}}, denyAuthResolver{})
 	if err != nil {
 		t.Fatalf("demo bind: %v", err)
 	}

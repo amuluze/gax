@@ -1088,26 +1088,7 @@ func (a *DesktopApp) buildNewChatState() {
 				h := kui.Text("gax 在当前工作区读代码、改文件、跑命令，每一步都在对话里可见。").FontSize(a.fs(FontMD)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
 				regular(h)
 			})
-			ig := kui.Column().FillWidth().Gap(12)
-			ig.Children(func() {
-				comp := buildNewChatComposer(a)
-				_ = comp
-				st := kui.Row().FillWidth().Gap(8).Align(kui.AlignCenter)
-				st.Flow(true)
-				st.Children(func() {
-					lbl := kui.Text("试试这样问").FontSize(a.fs(FontXS)).NoShrink().Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
-					_ = lbl
-					for _, q := range []string{"说明当前仓库的模块结构", "修复当前失败的测试", "检查没有测试覆盖的改动"} {
-						prompt := q
-						b := kui.Button(prompt).Height(28).PadXY(10, 5).Radius(RadiusItem).FontSize(a.fs(FontXS)).NoShrink()
-						regular(b)
-						b.Background(func() kui.Color { return a.activePaletteOnUI().BgInput })
-						b.Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
-						b.OnClick(func() { a.NewChatDraftSig.Set(prompt) })
-						b.Margin(2)
-					}
-				})
-			})
+			_ = buildNewChatComposer(a)
 		})
 	})
 }

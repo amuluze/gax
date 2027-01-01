@@ -14,7 +14,7 @@ func TestK48MismatchedBorrowedCatalogBindingNeverSends(t *testing.T) {
 	ctx := t.Context()
 	t.Setenv("GAX_K48_KEY", "test-key")
 	dataDir := t.TempDir()
-	seed, err := sdk.New(ctx, sdk.Options{DataDir: dataDir})
+	seed, err := sdk.New(ctx, sdk.Options{DataDir: dataDir, Auth: testEnvAuth{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,6 +41,7 @@ func TestK48MismatchedBorrowedCatalogBindingNeverSends(t *testing.T) {
 	})
 	r, err := sdk.New(ctx, sdk.Options{
 		DataDir: dataDir,
+		Auth:    testEnvAuth{},
 		Providers: map[string]model.ProviderBinding{
 			"p1": {Provider: borrowed, Targets: []model.TargetDescriptor{{
 				Provider: "p1", Model: "m1", Protocol: "anthropic", Endpoint: "http://127.0.0.1:9/v1",
@@ -73,7 +74,7 @@ func TestK48MismatchedBorrowedCatalogBindingNeverSends(t *testing.T) {
 	}
 
 	// And demo masquerade in models.yml is rejected before any route is built.
-	r2, err := sdk.New(ctx, sdk.Options{DataDir: t.TempDir()})
+	r2, err := sdk.New(ctx, sdk.Options{DataDir: t.TempDir(), Auth: testEnvAuth{}})
 	if err != nil {
 		t.Fatal(err)
 	}

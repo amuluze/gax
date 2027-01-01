@@ -25,6 +25,13 @@ type PendingImpact struct {
 
 // CatalogState drives the settings model pages from model.Catalog.
 // All Signals are written only on the UI thread.
+// CatalogFlash is a transient success reminder shown inline on one provider
+// card (for example "模型列表已刷新" or "连接正常") and auto-dismissed.
+type CatalogFlash struct {
+	Text string
+	Kind string // "discovery" | "connection"
+}
+
 type CatalogState struct {
 	cat model.Catalog
 	d   *UIDelivery
@@ -32,6 +39,7 @@ type CatalogState struct {
 	ViewSig             *kui.Signal[model.CatalogView]
 	ErrorSig            *kui.Signal[string]
 	NoticeSig           *kui.Signal[string]
+	FlashSig            *kui.Signal[map[string]CatalogFlash]
 	TestingSig          *kui.Signal[map[string]bool]
 	DiscoverySig        *kui.Signal[map[string]bool]
 	TestResultSig       *kui.Signal[map[string]model.ConnectionTestResult]
@@ -44,6 +52,7 @@ type CatalogState struct {
 	EndpointSig         *kui.Signal[string]
 	EnvSig              *kui.Signal[string]
 	FormErrSig          *kui.Signal[string]
+	AddKeySig           *kui.Signal[string] // API key typed in add/edit provider modal
 	NewModelIDSig       *kui.Signal[string]
 	NewModelContextSig  *kui.Signal[string]
 	NewModelOutputSig   *kui.Signal[string]
@@ -58,6 +67,9 @@ type CatalogState struct {
 
 	loadSeq    atomic.Uint64 // monotonic load request sequence (issued on UI thread)
 	appliedSeq uint64        // highest sequence applied on UI thread
+
+	flashSeq map[string]uint64 // per-provider timer generation; UI thread only
+	flashTTL time.Duration     // default 3s when zero
 }
 
 func NewCatalogState(cat model.Catalog, d *UIDelivery) *CatalogState {
@@ -67,6 +79,7 @@ func NewCatalogState(cat model.Catalog, d *UIDelivery) *CatalogState {
 		ViewSig:             newSignal(model.CatalogView{}),
 		ErrorSig:            newSignal(""),
 		NoticeSig:           newSignal(""),
+		FlashSig:            newSignal(map[string]CatalogFlash{}),
 		TestingSig:          newSignal(map[string]bool{}),
 		DiscoverySig:        newSignal(map[string]bool{}),
 		TestResultSig:       newSignal(map[string]model.ConnectionTestResult{}),
@@ -79,6 +92,7 @@ func NewCatalogState(cat model.Catalog, d *UIDelivery) *CatalogState {
 		EndpointSig:         newSignal(""),
 		EnvSig:              newSignal(""),
 		FormErrSig:          newSignal(""),
+		AddKeySig:           newSignal(""),
 		NewModelIDSig:       newSignal(""),
 		NewModelContextSig:  newSignal("200000"),
 		NewModelOutputSig:   newSignal("8192"),
@@ -86,7 +100,76 @@ func NewCatalogState(cat model.Catalog, d *UIDelivery) *CatalogState {
 		ExpandedProviderSig: newSignal(""),
 		Protocols:           cat.Protocols(),
 		Presets:             cat.Presets(),
+		flashSeq:            make(map[string]uint64),
 	}
+}
+
+const defaultCatalogFlashTTL = 3 * time.Second
+
+func (c *CatalogState) flashOnUI(providerID, kind, text string) {
+	if providerID == "" || text == "" {
+		return
+	}
+	if c.flashSeq == nil {
+		c.flashSeq = make(map[string]uint64)
+	}
+	c.flashSeq[providerID]++
+	seq := c.flashSeq[providerID]
+	next := make(map[string]CatalogFlash, len(c.FlashSig.Peek())+1)
+	for k, v := range c.FlashSig.Peek() {
+		next[k] = v
+	}
+	next[providerID] = CatalogFlash{Text: text, Kind: kind}
+	c.FlashSig.Set(next)
+	ttl := c.flashTTL
+	if ttl <= 0 {
+		ttl = defaultCatalogFlashTTL
+	}
+	time.AfterFunc(ttl, func() {
+		c.postUI(func() {
+			if c.flashSeq[providerID] != seq {
+				return
+			}
+			delete(c.flashSeq, providerID)
+			cur := c.FlashSig.Peek()
+			if _, ok := cur[providerID]; !ok {
+				return
+			}
+			without := make(map[string]CatalogFlash, len(cur)-1)
+			for k, v := range cur {
+				if k != providerID {
+					without[k] = v
+				}
+			}
+			c.FlashSig.Set(without)
+		})
+	})
+}
+
+func (c *CatalogState) clearFlashOnUI(providerID string) {
+	if providerID == "" {
+		return
+	}
+	if c.flashSeq == nil {
+		c.flashSeq = make(map[string]uint64)
+	}
+	c.flashSeq[providerID]++
+	cur := c.FlashSig.Peek()
+	if _, ok := cur[providerID]; !ok {
+		return
+	}
+	without := make(map[string]CatalogFlash, len(cur)-1)
+	for k, v := range cur {
+		if k != providerID {
+			without[k] = v
+		}
+	}
+	c.FlashSig.Set(without)
+}
+
+// FlashFor returns the active transient success reminder for a provider.
+func (c *CatalogState) FlashFor(providerID string) CatalogFlash {
+	return c.FlashSig.Get()[providerID]
 }
 
 func (c *CatalogState) postUI(fn func()) { _ = c.d.Post(fn) }
@@ -135,8 +218,12 @@ func (c *CatalogState) applyViewOnUI(v model.CatalogView) {
 		}
 	}
 	if !expFound {
+		next := ""
 		if len(v.Providers) > 0 {
-			c.ExpandedProviderSig.Set(v.Providers[0].Spec.ID)
+			next = v.Providers[0].Spec.ID
+		}
+		if next != "" {
+			c.ExpandedProviderSig.Set(next)
 		} else if exp != "" {
 			c.ExpandedProviderSig.Set("")
 		}
@@ -155,11 +242,23 @@ func (c *CatalogState) revision() model.CatalogRevision {
 	return c.cached.Revision
 }
 
-// OpenAddProvider initializes the add-provider form (preset index -1 = 自定义).
+// OpenAddProvider initializes the add-provider form. presetIdx < 0 selects the
+// first built-in provider so the simplified flow opens directly on a provider
+// picker plus an API key field; "custom" is chosen explicitly from the preset
+// list.
 func (c *CatalogState) OpenAddProvider(presetIdx int) {
 	c.EditTargetSig.Set("")
-	c.AddPresetSig.Set(presetIdx)
 	c.FormErrSig.Set("")
+	c.AddKeySig.Set("")
+	if presetIdx < 0 {
+		for i, p := range c.Presets {
+			if p.PresetID != "custom" {
+				presetIdx = i
+				break
+			}
+		}
+	}
+	c.AddPresetSig.Set(presetIdx)
 	proto := "openai-compatible"
 	if len(c.Protocols) > 0 {
 		proto = c.Protocols[0].APIType
@@ -181,6 +280,7 @@ func (c *CatalogState) OpenEditProvider(p model.ProviderSpec) {
 	c.EditTargetSig.Set(p.ID)
 	c.AddPresetSig.Set(-1)
 	c.FormErrSig.Set("")
+	c.AddKeySig.Set("")
 	c.ProtoSig.Set(p.APIType)
 	c.NameSig.Set(p.Name)
 	c.EndpointSig.Set(p.Endpoint)
@@ -191,6 +291,8 @@ func (c *CatalogState) OpenEditProvider(p model.ProviderSpec) {
 // ApplyPresetToForm updates prefill fields when user picks a preset in the form.
 func (c *CatalogState) ApplyPresetToForm(presetIdx int) {
 	c.AddPresetSig.Set(presetIdx)
+	c.AddKeySig.Set("")
+	c.FormErrSig.Set("")
 	if presetIdx >= 0 && presetIdx < len(c.Presets) {
 		p := c.Presets[presetIdx]
 		c.ProtoSig.Set(p.APIType)
@@ -200,14 +302,38 @@ func (c *CatalogState) ApplyPresetToForm(presetIdx int) {
 	}
 }
 
-// SubmitProviderForm validates locally and saves via Catalog (worker).
+// SubmitProviderForm validates locally and saves via Catalog (worker). Built-in
+// presets ignore the editable name/type/endpoint/env fields and seed their
+// built-in discovery and models; only the API key is taken from the user.
 func (c *CatalogState) SubmitProviderForm() {
+	editID := c.EditTargetSig.Peek()
+	presetIdx := c.AddPresetSig.Peek()
+	builtin := editID == "" && presetIdx >= 0 && presetIdx < len(c.Presets) && c.Presets[presetIdx].PresetID != "custom"
+	rev := c.revision()
+	if builtin {
+		p := c.Presets[presetIdx]
+		key := strings.TrimSpace(c.AddKeySig.Peek())
+		if p.EnvVar != "" && key == "" {
+			c.FormErrSig.Set("请填入 API 密钥")
+			return
+		}
+		if key != "" && invalidKeyText(key) {
+			c.FormErrSig.Set("API 密钥不能包含控制字符")
+			return
+		}
+		spec := model.ProviderSpec{
+			Name: p.DisplayName, APIType: p.APIType, Endpoint: p.DefaultEndpoint,
+			EnvVar: p.EnvVar, Discovery: p.Discovery,
+		}
+		spec.ID = uniqueProviderID(c.ViewSig.Peek(), p.SuggestedID)
+		c.FormErrSig.Set("")
+		go c.saveProviderWorker(spec, key, p.Models, true, rev)
+		return
+	}
 	name := strings.TrimSpace(c.NameSig.Peek())
 	apiType := c.ProtoSig.Peek()
 	ep := strings.TrimSpace(c.EndpointSig.Peek())
 	env := strings.TrimSpace(c.EnvSig.Peek())
-	editID := c.EditTargetSig.Peek()
-	presetIdx := c.AddPresetSig.Peek()
 	if name == "" {
 		c.FormErrSig.Set("名称不能为空")
 		return
@@ -217,18 +343,29 @@ func (c *CatalogState) SubmitProviderForm() {
 		return
 	}
 	if env != "" && !validEnvName(env) {
-		c.FormErrSig.Set("密钥环境变量需为合法变量名")
+		c.FormErrSig.Set("凭据标识需为合法变量名")
 		return
 	}
-	if presetIdx >= 0 && presetIdx < len(c.Presets) && c.Presets[presetIdx].LockedAPIType {
-		apiType = c.Presets[presetIdx].APIType
+	key := ""
+	if editID != "" && apiType != "demo" && env != "" {
+		key = strings.TrimSpace(c.AddKeySig.Peek())
+		if key != "" && invalidKeyText(key) {
+			c.FormErrSig.Set("API 密钥不能包含控制字符")
+			return
+		}
 	}
 	spec := model.ProviderSpec{ID: editID, Name: name, APIType: apiType, Endpoint: ep, EnvVar: env}
-	if editID == "" && presetIdx >= 0 && presetIdx < len(c.Presets) {
-		spec.ID = uniqueProviderID(c.ViewSig.Peek(), c.Presets[presetIdx].SuggestedID)
+	c.FormErrSig.Set("")
+	go c.saveProviderWorker(spec, key, nil, false, rev)
+}
+
+func invalidKeyText(key string) bool {
+	for _, r := range key {
+		if r < 0x20 || r == 0x7f {
+			return true
+		}
 	}
-	rev := c.revision()
-	go c.saveProviderWorker(spec, rev)
+	return len(key) > 8192
 }
 
 // uniqueProviderID returns base when unused, otherwise the first free
@@ -270,10 +407,22 @@ func validEnvName(s string) bool {
 	return true
 }
 
-func (c *CatalogState) saveProviderWorker(spec model.ProviderSpec, rev model.CatalogRevision) {
-	ctx, cancel := context.WithTimeout(context.Background(), 8*time.Second)
+func (c *CatalogState) saveProviderWorker(spec model.ProviderSpec, key string, seedModels []model.ModelSpec, newProvider bool, rev model.CatalogRevision) {
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	defer cancel()
-	_, err := c.cat.SaveProvider(ctx, spec, rev)
+	curRev, err := c.cat.SaveProvider(ctx, spec, rev)
+	if err == nil && newProvider {
+		for _, m := range seedModels {
+			curRev, err = c.cat.SaveModel(ctx, spec.ID, m, curRev)
+			if err != nil {
+				break
+			}
+		}
+	}
+	keyErr := error(nil)
+	if err == nil && key != "" {
+		keyErr = c.cat.SaveProviderKey(ctx, spec.ID, key)
+	}
 	v, vErr := c.cat.View(ctx)
 	c.postUI(func() {
 		if vErr == nil {
@@ -284,8 +433,26 @@ func (c *CatalogState) saveProviderWorker(spec model.ProviderSpec, rev model.Cat
 			return
 		}
 		c.AddOpenSig.Set(false)
+		c.AddKeySig.Set("")
 		c.ErrorSig.Set("")
+		if keyErr != nil {
+			if newProvider {
+				c.NoticeSig.Set("已添加服务商")
+			} else {
+				c.NoticeSig.Set("已保存服务商")
+			}
+			c.handleCatalogErrOnUI(keyErr)
+			return
+		}
 		c.NoticeSig.Set("已保存服务商")
+		if key != "" || newProvider {
+			for _, p := range v.Providers {
+				if p.Spec.ID == spec.ID && p.Spec.Discovery != "" && p.KeyState != model.KeyMissing {
+					c.RefreshDiscovery(spec.ID)
+					break
+				}
+			}
+		}
 	})
 }
 
@@ -487,8 +654,13 @@ func (c *CatalogState) confirmRemoveWorker(ref model.ModelRef, isProvider bool, 
 func (c *CatalogState) handleCatalogErrOnUI(err error) {
 	switch {
 	case errors.Is(err, model.ErrCatalogInvalid):
-		c.ErrorSig.Set("校验失败：" + safeErrText(err))
-		c.FormErrSig.Set("校验失败：" + safeErrText(err))
+		msg := "校验失败：" + safeErrText(err)
+		c.ErrorSig.Set(msg)
+		c.FormErrSig.Set(msg)
+	case errors.Is(err, model.ErrCredentialStoreUnavailable):
+		msg := "本地加密数据库不可用，无法保存 API 密钥"
+		c.ErrorSig.Set(msg)
+		c.FormErrSig.Set(msg)
 	case errors.Is(err, model.ErrCatalogConflict):
 		c.ErrorSig.Set("目录版本已变化，已刷新列表，请重试")
 		c.ReloadOnUI()
@@ -506,6 +678,7 @@ func (c *CatalogState) RefreshDiscovery(providerID string) {
 	if cur[providerID] {
 		return // 正在发现中，禁重入
 	}
+	c.clearFlashOnUI(providerID)
 	next := map[string]bool{}
 	for k, v := range cur {
 		next[k] = v
@@ -541,7 +714,7 @@ func (c *CatalogState) refreshDiscoveryWorker(providerID string) {
 		}
 		c.applyViewOnUI(v)
 		c.ErrorSig.Set("")
-		c.NoticeSig.Set("已刷新模型发现")
+		c.flashOnUI(providerID, "discovery", "模型列表已刷新")
 	})
 }
 
@@ -549,18 +722,53 @@ func (c *CatalogState) RefreshingDiscovery(providerID string) bool {
 	return c.DiscoverySig.Get()[providerID]
 }
 
-// DiscoveryStatusLabel renders the cache state shown beside the model list.
+// DiscoveryStatusLabel renders only actionable discovery status. Fresh cached
+// state is silent because the discovered model list is already visible.
 func (c *CatalogState) DiscoveryStatusLabel(p model.CatalogProvider) string {
 	if c.RefreshingDiscovery(p.Spec.ID) {
-		return "正在发现模型…"
+		return "正在刷新模型列表…"
 	}
-	if p.Discovery == nil || !p.Discovery.Cached {
-		return "模型发现未刷新"
+	if p.Discovery != nil && p.Discovery.Cached && p.Discovery.Stale {
+		return "模型列表已过期"
 	}
-	if p.Discovery.Stale {
-		return "模型发现缓存已过期"
+	return ""
+}
+
+// IsBuiltinProvider reports whether the provider ID belongs to a built-in
+// preset (including suffixed duplicate additions such as minimax-2).
+func (c *CatalogState) IsBuiltinProvider(spec model.ProviderSpec) bool {
+	if spec.ID == "" {
+		return false
 	}
-	return "模型发现已缓存"
+	for _, preset := range c.Presets {
+		if preset.PresetID == "custom" || preset.SuggestedID == "" {
+			continue
+		}
+		if spec.ID == preset.SuggestedID {
+			return true
+		}
+		if suffix, ok := strings.CutPrefix(spec.ID, preset.SuggestedID+"-"); ok {
+			if n, err := strconv.Atoi(suffix); err == nil && n >= 2 {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// CurrentEditProvider returns the provider spec open in the edit modal,
+// falling back to the form signals when the view lacks it.
+func (c *CatalogState) CurrentEditProvider() model.ProviderSpec {
+	id := c.EditTargetSig.Peek()
+	for _, p := range c.ViewSig.Peek().Providers {
+		if p.Spec.ID == id {
+			return p.Spec
+		}
+	}
+	return model.ProviderSpec{
+		ID: id, Name: c.NameSig.Peek(), APIType: c.ProtoSig.Peek(),
+		Endpoint: c.EndpointSig.Peek(), EnvVar: c.EnvSig.Peek(),
+	}
 }
 
 // TestConnection runs Catalog.TestConnection (modelID "" tests first model). Non-reentrant per provider.
@@ -569,6 +777,7 @@ func (c *CatalogState) TestConnection(providerID, modelID string) {
 	if cur[providerID] {
 		return // 正在测试中，禁重入
 	}
+	c.clearFlashOnUI(providerID)
 	next := map[string]bool{}
 	for k, v := range cur {
 		next[k] = v
@@ -598,20 +807,21 @@ func (c *CatalogState) testConnWorker(providerID, modelID string) {
 		}
 		nextR[providerID] = res
 		c.TestResultSig.Set(nextR)
+		if res.OK {
+			c.flashOnUI(providerID, "connection", "连接正常")
+		}
 	})
 }
 
-// TestConnectionLabel renders "正在测试…" / "连接正常" / "连接失败：<Reason>".
+// TestConnectionLabel renders only actionable test status: in-flight or
+// failure. A successful probe stays silent to keep the provider card clean.
 func (c *CatalogState) TestConnectionLabel(providerID string) string {
 	if c.TestingSig.Get()[providerID] {
-		return "正在测试…"
+		return "正在测试连接…"
 	}
 	r, ok := c.TestResultSig.Get()[providerID]
-	if !ok {
+	if !ok || r.OK {
 		return ""
-	}
-	if r.OK {
-		return "连接正常"
 	}
 	return "连接失败：" + r.Reason
 }

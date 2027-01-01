@@ -118,11 +118,15 @@ func TestFileCreateCloseResumeAndReadOnlyK24K31S11(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	resumed, err := r.Open(t.Context(), sdk.OpenOptions{Resume: id, CWD: cwd})
+	// Empty CWD on writable Resume uses the stored binding and stays writable.
+	resumed, err := r.Open(t.Context(), sdk.OpenOptions{Resume: id})
 	if err != nil {
 		t.Fatal(err)
 	}
 	snapAfter, _ := resumed.Observer().Snapshot(t.Context())
+	if snapAfter.ReadOnly || snapAfter.CWD != snapBefore.CWD {
+		t.Fatalf("empty-CWD resume must use stored workspace: %+v", snapAfter)
+	}
 	if snapAfter.Leaf != snapBefore.Leaf || snapAfter.Revision != snapBefore.Revision || snapAfter.View.Generation != snapBefore.View.Generation {
 		t.Fatalf("resume changed view: before %+v after %+v", snapBefore.View, snapAfter.View)
 	}

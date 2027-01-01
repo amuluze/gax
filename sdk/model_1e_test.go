@@ -98,7 +98,7 @@ func TestK37CustomProtocolAndSnakeCaseModelsFile(t *testing.T) {
 		{{Info: model.ProtocolInfo{APIType: "custom-x"}}},
 		{{Info: model.ProtocolInfo{APIType: ""}, New: pf.New}},
 	} {
-		r, err := sdk.New(ctx, sdk.Options{DataDir: t.TempDir(), Protocols: bad})
+		r, err := sdk.New(ctx, sdk.Options{DataDir: t.TempDir(), Protocols: bad, Auth: testEnvAuth{}})
 		if err == nil {
 			r.Close(context.Background())
 			t.Fatalf("expected New to reject protocol config %+v", bad)
@@ -107,7 +107,7 @@ func TestK37CustomProtocolAndSnakeCaseModelsFile(t *testing.T) {
 
 	dir := t.TempDir()
 	modelsFile := filepath.Join(dir, "custom-models.yml")
-	r, err := sdk.New(ctx, sdk.Options{DataDir: filepath.Join(dir, "data"), ModelsFile: modelsFile, Protocols: []model.ProtocolFactory{pf}})
+	r, err := sdk.New(ctx, sdk.Options{DataDir: filepath.Join(dir, "data"), ModelsFile: modelsFile, Protocols: []model.ProtocolFactory{pf}, Auth: testEnvAuth{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -239,7 +239,7 @@ func TestK43CatalogTargetConfirmationAndEndpointChangeAnthropicE2E(t *testing.T)
 	defer srv2.Close()
 
 	dir := t.TempDir()
-	r, err := sdk.New(ctx, sdk.Options{DataDir: filepath.Join(dir, "data")})
+	r, err := sdk.New(ctx, sdk.Options{DataDir: filepath.Join(dir, "data"), Auth: testEnvAuth{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -266,7 +266,7 @@ func TestK43CatalogTargetConfirmationAndEndpointChangeAnthropicE2E(t *testing.T)
 	if snap.Model.Provider != "anth" || snap.Model.Model != "claude-test" {
 		t.Fatalf("new session did not pick catalog DefaultModel: %+v", snap.Model)
 	}
-	if snap.TargetConfirmed || snap.TargetID == "" || snap.TargetID == "anth/claude-test" {
+	if snap.TargetConfirmed || snap.TargetChanged || snap.TargetID == "" || snap.TargetID == "anth/claude-test" {
 		t.Fatalf("catalog target should start unconfirmed with binding-derived TargetID: %+v", snap)
 	}
 	// Unconfirmed -> zero network sends.
@@ -317,7 +317,7 @@ func TestK43CatalogTargetConfirmationAndEndpointChangeAnthropicE2E(t *testing.T)
 		t.Fatal(err)
 	}
 	snap2, _ := sess.Observer().Snapshot(ctx)
-	if snap2.TargetID == snap.TargetID || snap2.TargetConfirmed {
+	if snap2.TargetID == snap.TargetID || snap2.TargetConfirmed || !snap2.TargetChanged {
 		t.Fatalf("endpoint change must change TargetID and invalidate confirmation: %+v", snap2)
 	}
 	if _, err := sess.Config().ConfirmTarget(ctx, snap.TargetID); !errors.Is(err, session.ErrStale) {
@@ -334,6 +334,9 @@ func TestK43CatalogTargetConfirmationAndEndpointChangeAnthropicE2E(t *testing.T)
 	// Confirming new TargetID routes to new endpoint.
 	if _, err := sess.Config().ConfirmTarget(ctx, snap2.TargetID); err != nil {
 		t.Fatal(err)
+	}
+	if snap3, _ := sess.Observer().Snapshot(ctx); !snap3.TargetConfirmed || snap3.TargetChanged {
+		t.Fatalf("confirmed target should clear TargetChanged: %+v", snap3)
 	}
 	res4 := submitAndWait(t, sess, "u4", "send to srv2")
 	mu.Lock()
@@ -385,7 +388,7 @@ func TestK36OpenAIRetryThenSuccessAndBackoffTargetChangeStops(t *testing.T) {
 	defer srv.Close()
 
 	dir := t.TempDir()
-	r, err := sdk.New(ctx, sdk.Options{DataDir: filepath.Join(dir, "data")})
+	r, err := sdk.New(ctx, sdk.Options{DataDir: filepath.Join(dir, "data"), Auth: testEnvAuth{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -553,7 +556,7 @@ func TestK23StopLengthWholeBatchRejectedOverRealOpenAIS5b(t *testing.T) {
 	}))
 	defer srv.Close()
 
-	r, err := sdk.New(ctx, sdk.Options{DataDir: filepath.Join(dir, "data")})
+	r, err := sdk.New(ctx, sdk.Options{DataDir: filepath.Join(dir, "data"), Auth: testEnvAuth{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -681,7 +684,7 @@ func TestK56ToolImageEncodedByBothAdaptersViaSession(t *testing.T) {
 	} {
 		t.Run(tc.api, func(t *testing.T) {
 			dir := t.TempDir()
-			r, err := sdk.New(ctx, sdk.Options{DataDir: filepath.Join(dir, "data")})
+			r, err := sdk.New(ctx, sdk.Options{DataDir: filepath.Join(dir, "data"), Auth: testEnvAuth{}})
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -104,6 +104,21 @@ type ManagedProvider interface {
 type AuthResolver interface {
 	Resolve(ctx context.Context, target TargetDescriptor) (Credential, error)
 }
+
+// CredentialPresence is an optional AuthResolver capability: it reports
+// whether the named credential source currently resolves to a non-empty
+// secret, without returning the secret value.
+type CredentialPresence interface {
+	HasCredential(ctx context.Context, source string) bool
+}
+
+// APIKeyStore is an optional AuthResolver capability: it persists a static API
+// key for a credential source label (for example the legacy label
+// "env:OPENAI_API_KEY", which maps to a row key and is not read from the
+// process environment) in the underlying encrypted credential store.
+type APIKeyStore interface {
+	SaveAPIKey(ctx context.Context, source, apiKey string) error
+}
 type Credential struct {
 	Source string // 须与 target.CredentialSource 相等；不可由密钥派生
 	Kind   string // "bearer" | "api-key" | "header"

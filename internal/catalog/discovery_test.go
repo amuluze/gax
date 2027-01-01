@@ -58,7 +58,7 @@ func TestOpenAIModelDiscoveryProbesCapabilitiesAndCaches(t *testing.T) {
 
 	path := filepath.Join(t.TempDir(), "models.yml")
 	cachePath := path + ".cache.json"
-	c, err := New(Config{Path: path, Protocols: testProtocols()})
+	c, err := New(Config{Path: path, Protocols: testProtocols(), Auth: envTestAuth{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -177,7 +177,7 @@ func TestAnthropicDiscoveryURLAndHeaders(t *testing.T) {
 	}))
 	defer srv.Close()
 	path := filepath.Join(t.TempDir(), "models.yml")
-	c, err := New(Config{Path: path, Protocols: testProtocols()})
+	c, err := New(Config{Path: path, Protocols: testProtocols(), Auth: envTestAuth{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -566,5 +566,68 @@ func TestDiscoveryCacheCorruptStaleAndValidation(t *testing.T) {
 	bv, _ := bc.View(ctx)
 	if bv.LoadError == nil || bv.LoadError.Line != 7 {
 		t.Fatalf("invalid discovery YAML LoadError = %+v", bv.LoadError)
+	}
+}
+
+func TestGeminiModelDiscoveryUsesNativeListAndAPIKeyHeader(t *testing.T) {
+	secret := "gemini-disc-secret"
+	var gotKey atomic.Bool
+	var gotBearer atomic.Bool
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/v1beta/models" {
+			http.NotFound(w, r)
+			return
+		}
+		if r.Header.Get("x-goog-api-key") == secret {
+			gotKey.Store(true)
+		}
+		if r.Header.Get("Authorization") != "" {
+			gotBearer.Store(true)
+		}
+		w.Header().Set("Content-Type", "application/json")
+		if r.URL.Query().Get("pageToken") == "p2" {
+			_, _ = w.Write([]byte(`{"models":[{"name":"models/gemini-2.5-flash","displayName":"Gemini 2.5 Flash","inputTokenLimit":1048576,"outputTokenLimit":65536,"supportedGenerationMethods":["generateContent"]}]}`))
+			return
+		}
+		_, _ = w.Write([]byte(`{"models":[{"name":"models/gemini-2.5-pro","displayName":"Gemini 2.5 Pro","inputTokenLimit":1048576,"outputTokenLimit":65536,"supportedGenerationMethods":["generateContent"]},{"name":"models/text-embedding-004","displayName":"Embedding","inputTokenLimit":2048,"outputTokenLimit":1,"supportedGenerationMethods":["embedContent"]}],"nextPageToken":"p2"}`))
+	}))
+	defer srv.Close()
+
+	fp := &fakeProvider{}
+	protos := append(defaultFactories(fp), model.ProtocolFactory{
+		Info: model.ProtocolInfo{APIType: "gemini", DisplayName: "Gemini"},
+		New: func(_ context.Context, _ model.ProviderSpec, targets []model.TargetDescriptor, _ model.AuthResolver) (model.ProviderBinding, error) {
+			return model.ProviderBinding{Provider: fp, Targets: append([]model.TargetDescriptor(nil), targets...)}, nil
+		},
+	})
+	path := filepath.Join(t.TempDir(), "models.yml")
+	c, err := New(Config{Path: path, Protocols: protos, Auth: envTestAuth{}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GEM_DISC_KEY", secret)
+	ctx := context.Background()
+	if _, err := c.SaveProvider(ctx, model.ProviderSpec{
+		ID: "gem", Name: "Gemini", APIType: "gemini",
+		Endpoint: srv.URL + "/v1beta", EnvVar: "GEM_DISC_KEY", Discovery: "gemini-models-list",
+	}, 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := c.RefreshDiscovery(ctx, "gem"); err != nil {
+		t.Fatalf("gemini discovery: %v", err)
+	}
+	if !gotKey.Load() || gotBearer.Load() {
+		t.Fatalf("gemini discovery auth headers: x-goog=%v bearer=%v", gotKey.Load(), gotBearer.Load())
+	}
+	v, err := c.View(ctx)
+	if err != nil {
+		t.Fatal(err)
+	}
+	p := findProviderView(t, v, "gem")
+	if len(p.Models) != 2 || p.Models[0].ModelID != "gemini-2.5-flash" || p.Models[1].ModelID != "gemini-2.5-pro" {
+		t.Fatalf("gemini models = %+v", p.Models)
+	}
+	if p.Models[0].Name != "Gemini 2.5 Flash" || p.Models[0].ContextWindow != 1048576 || p.Models[0].MaxOutput != 65536 {
+		t.Fatalf("gemini model capabilities = %+v", p.Models[0])
 	}
 }

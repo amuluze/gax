@@ -515,7 +515,7 @@ func (a *DesktopApp) buildModelSettingsTab() {
 				emp := kui.Column().FillWidth().Gap(4).Key("pg-settings-model-empty")
 				emp.Children(func() {
 					medium(kui.Text("还没有添加服务商").FontSize(a.fs(FontMD)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary }))
-					kui.Text("点「添加服务商」选一个内建服务商，或填自定义地址；添加后在这里为它添加模型。").
+					kui.Text("点「添加服务商」选一个内建服务商并填入 API 密钥即可；模型会自动发现，自定义服务商可填地址与凭据标识。").
 						FontSize(a.fs(FontXS)).LineHeight(17).Width(440).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
 				})
 			})
@@ -660,7 +660,7 @@ func (a *DesktopApp) buildProviderCard(c *CatalogState, p model.CatalogProvider)
 				acts := kui.Row().Gap(4).Align(kui.AlignCenter)
 				acts.Children(func() {
 					if p.Spec.Discovery != "" {
-						a.iconBtn("sparkles", 15, func() kui.Color {
+						a.iconBtn("refresh-cw", 15, func() kui.Color {
 							if c.RefreshingDiscovery(pid) {
 								return a.activePaletteOnUI().Accent
 							}
@@ -671,7 +671,7 @@ func (a *DesktopApp) buildProviderCard(c *CatalogState, p model.CatalogProvider)
 							return c.RefreshingDiscovery(pid)
 						}))
 					}
-					testBtn := a.iconBtn("plug-zap", 15, func() kui.Color { return a.activePaletteOnUI().TextSecondary }, "test-conn-"+pid, func() {
+					testBtn := a.iconBtn("plug", 15, func() kui.Color { return a.activePaletteOnUI().TextSecondary }, "test-conn-"+pid, func() {
 						c.TestConnection(pid, "")
 					}).Tooltip("测试连接")
 					testBtn.Style(kui.Disabled(func() bool {
@@ -682,7 +682,7 @@ func (a *DesktopApp) buildProviderCard(c *CatalogState, p model.CatalogProvider)
 						}
 						return a.activePaletteOnUI().TextSecondary
 					})
-					a.iconBtn("file-pen", 15, func() kui.Color { return a.activePaletteOnUI().TextSecondary }, "edit-provider-"+pid, func() {
+					a.iconBtn("pencil", 15, func() kui.Color { return a.activePaletteOnUI().TextSecondary }, "edit-provider-"+pid, func() {
 						c.OpenEditProvider(p.Spec)
 					}).Tooltip("编辑服务商")
 					a.iconBtn("trash", 15, func() kui.Color { return a.activePaletteOnUI().TextSecondary }, "remove-provider-"+pid, func() {
@@ -702,93 +702,65 @@ func (a *DesktopApp) buildProviderCard(c *CatalogState, p model.CatalogProvider)
 		kui.Show(isExpanded, func() {
 			exp := kui.Column().FillWidth().MarginLTRB(21, 0, 0, 2).Gap(0)
 			exp.Children(func() {
-				// 说明行: protocol · endpoint + key status chip (same place as design).
-				metaBottom := func() float64 {
-					if p.Spec.Discovery != "" || c.TestConnectionLabel(pid) != "" {
-						return 4
-					}
-					return 10
-				}
-				meta := kui.Row().FillWidth().Gap(8).Align(kui.AlignCenter).Style(kui.MarginLTRB(0, 0, 0, metaBottom))
-				meta.Children(func() {
-					left := kui.Row().Grow(1).MinWidth(0).Gap(4).Align(kui.AlignCenter)
-					left.Children(func() {
-						kui.Text(protocolDisplayName(p.Spec.APIType, c.Protocols)).FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
-						kui.Text("·").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
-						kui.Text(p.Spec.Endpoint).FontSize(a.fs(FontXS)).Monospace().LineHeight(17).Width(280).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
-					})
-					ksChip := a.staticChip(KeyStateLabel(string(p.KeyState)), keyStateChipTone(p.KeyState))
-					if p.KeyState == model.KeyMissing {
+				// 仅在缺密钥时显示提示 chip；已设置 / 无需密钥 / 正常连接 /
+				// 已缓存发现等常态不再重复占位，技术配置只在编辑弹窗中查看。
+				kui.Show(func() bool { return p.KeyState == model.KeyMissing }, func() {
+					meta := kui.Row().FillWidth().Gap(6).Align(kui.AlignCenter).Style(kui.MarginLTRB(0, 0, 0, 10))
+					meta.Children(func() {
+						ksChip := a.staticChip(KeyStateLabel(string(p.KeyState)), keyStateChipTone(p.KeyState))
 						ksChip.Key("pg-settings-model-nokey")
-					}
+					})
 				})
-				if p.Spec.Discovery != "" {
-					statusBottom := func() float64 {
-						if c.TestConnectionLabel(pid) != "" {
-							return 4
-						}
-						return 10
-					}
-					status := kui.Row().FillWidth().Gap(6).Align(kui.AlignCenter).Style(kui.MarginLTRB(0, 0, 0, statusBottom))
+
+				// 发现仅在刷新中或过期时显示状态。
+				kui.Show(func() bool { return c.DiscoveryStatusLabel(p) != "" }, func() {
+					status := kui.Row().FillWidth().Gap(6).Align(kui.AlignCenter).Style(kui.MarginLTRB(0, 0, 0, 10))
 					status.Children(func() {
 						lucideIcon("sparkles", 13, func() kui.Color {
-							switch {
-							case c.RefreshingDiscovery(pid):
+							if c.RefreshingDiscovery(pid) {
 								return a.activePaletteOnUI().Accent
-							case p.Discovery != nil && p.Discovery.Cached && p.Discovery.Stale:
-								return a.activePaletteOnUI().Warn
-							default:
-								return a.activePaletteOnUI().TextTertiary
 							}
+							return a.activePaletteOnUI().Warn
 						})
 						kui.Text(func() string { return c.DiscoveryStatusLabel(p) }).FontSize(a.fs(FontXS)).Foreground(func() kui.Color {
-							if p.Discovery != nil && p.Discovery.Cached && p.Discovery.Stale {
-								return a.activePaletteOnUI().Warn
+							if c.RefreshingDiscovery(pid) {
+								return a.activePaletteOnUI().TextSecondary
 							}
-							return a.activePaletteOnUI().TextSecondary
+							return a.activePaletteOnUI().Warn
 						})
 					})
 					status.Key("discovery-status-" + pid)
-				}
+				})
 
-				// 测试结果行（一次只出现一份「正在测试…」/「连接正常」/「连接失败：…」）。
+				// 测试仅在测试中或失败时显示结果。
 				kui.Show(func() bool { return c.TestConnectionLabel(pid) != "" }, func() {
 					res := kui.Row().Gap(6).Align(kui.AlignCenter).Style(kui.MarginLTRB(0, 0, 0, 10))
 					res.Children(func() {
-						lucideIcon("plug-zap", 13, func() kui.Color {
-							r, ok := c.TestResultSig.Get()[pid]
-							if ok && !r.OK {
-								return a.activePaletteOnUI().DiffRed
-							}
-							return a.activePaletteOnUI().DiffGreen
-						})
+						lucideIcon("plug", 13, func() kui.Color { return a.activePaletteOnUI().DiffRed })
 						kui.Text(func() string { return c.TestConnectionLabel(pid) }).FontSize(a.fs(FontXS)).Foreground(func() kui.Color {
-							r, ok := c.TestResultSig.Get()[pid]
-							if ok && !r.OK {
-								return a.activePaletteOnUI().DiffRed
+							if c.TestingSig.Get()[pid] {
+								return a.activePaletteOnUI().TextSecondary
 							}
-							return a.activePaletteOnUI().TextSecondary
+							return a.activePaletteOnUI().DiffRed
 						})
 					})
 				})
-				a.settingsDivider()
 
-				// 密钥行（仅 EnvVar != ""）。
-				if p.Spec.EnvVar != "" {
-					kr := kui.Row().FillWidth().Gap(8).MarginLTRB(0, 10, 0, 6).Align(kui.AlignCenter)
-					kr.Children(func() {
-						semibold(kui.Text("API 密钥").FontSize(a.fs(FontXS)).Width(56).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary }))
-						kui.Text(p.Spec.EnvVar).FontSize(a.fs(FontXS)).Monospace().Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+				// 成功提醒：卡片内短暂显示后自动消失，不占持久布局。
+				kui.Show(func() bool { return c.FlashFor(pid).Text != "" }, func() {
+					flash := c.FlashFor(pid)
+					res := kui.Row().Gap(6).Align(kui.AlignCenter).Style(kui.MarginLTRB(0, 0, 0, 10))
+					res.Key("provider-flash-" + pid)
+					res.Children(func() {
+						icon := "refresh-cw"
+						if flash.Kind == "connection" {
+							icon = "plug"
+						}
+						lucideIcon(icon, 13, func() kui.Color { return a.activePaletteOnUI().DiffGreen })
+						kui.Text(flash.Text).FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().DiffGreen })
 					})
-				}
-				if p.KeyState == model.KeyMissing {
-					hint := kui.Row().FillWidth().Gap(6).MarginLTRB(0, 0, 0, 8).Align(kui.AlignStart)
-					hint.Children(func() {
-						lucideIcon("triangle-exclamation-point", 13, func() kui.Color { return a.activePaletteOnUI().Warn })
-						kui.Text("设置这个环境变量后重启 gax，模型才可用。").FontSize(a.fs(FontXS)).LineHeight(17).Width(290).
-							Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
-					})
-				}
+				})
+				a.settingsDivider()
 
 				// 模型表标题 + 添加模型/收起按钮。
 				mh := kui.Row().FillWidth().MarginLTRB(0, 10, 0, 8).Align(kui.AlignCenter)
@@ -814,7 +786,11 @@ func (a *DesktopApp) buildProviderCard(c *CatalogState, p model.CatalogProvider)
 					em := kui.Column().FillWidth().Gap(4).MarginLTRB(0, 8, 0, 10).Key("pg-settings-model-nomodels")
 					em.Children(func() {
 						medium(kui.Text("还没有添加 " + p.Spec.Name + " 模型").FontSize(a.fs(FontMD)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary }))
-						kui.Text("填入模型 ID 后点「添加」，它会出现在这里。").FontSize(a.fs(FontXS)).LineHeight(17).Width(300).
+						hint := "填入模型 ID 后点「添加」，它会出现在这里。"
+						if p.Spec.Discovery != "" {
+							hint = "在「编辑服务商」中保存 API 密钥后会自动发现可用模型；也可点「添加模型」手动指定。"
+						}
+						kui.Text(hint).FontSize(a.fs(FontXS)).LineHeight(17).Width(340).
 							Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
 					})
 					a.settingsDivider()
@@ -868,7 +844,10 @@ func providerEnabled(c *CatalogState, pid string, fallback bool) bool {
 
 func (a *DesktopApp) isAddFormOpen(c *CatalogState, p model.CatalogProvider) bool {
 	f := c.ActiveFormForSig.Get()
-	return f == p.Spec.ID || (len(p.Models) == 0 && f != closedFormSentinelFor(p.Spec.ID))
+	if f == p.Spec.ID {
+		return true
+	}
+	return len(p.Models) == 0 && p.Spec.Discovery == "" && f != closedFormSentinelFor(p.Spec.ID)
 }
 
 func formatTokenK(n int) string {

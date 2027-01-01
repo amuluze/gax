@@ -288,7 +288,6 @@ func runVisualCaptureChild() error {
 			for _, pair := range [][2]string{
 				{"pg-new greeting", "在 gax 中开始新任务"},
 				{"pg-new placeholder", "向 gax 描述任务"},
-				{"pg-new starters", "试试这样问"},
 				{"pg-first-run empty list", "还没有会话"},
 			} {
 				if err := mustText(pair[0], pair[1]); err != nil {
@@ -388,6 +387,22 @@ func runVisualCaptureChild() error {
 		}
 		_ = uiStep(func() { pickDirResult = deferredWorkspace })
 		if err := clickText("01b add workspace", "添加工作区"); err != nil {
+			fail(err)
+			return
+		}
+		if err := waitUntil("01b add workspace dialog", 5*time.Second, func() bool {
+			sc := eng.Scene(0, 0, 1)
+			for _, op := range sc.Ops {
+				if (op.Kind == kui.OpText || op.Kind == kui.OpTextMono) && op.Text == "选择文件夹…" {
+					return true
+				}
+			}
+			return false
+		}); err != nil {
+			fail(err)
+			return
+		}
+		if err := clickText("01b pick workspace folder", "选择文件夹…"); err != nil {
 			fail(err)
 			return
 		}

@@ -788,11 +788,16 @@ func buildSessionView(a *DesktopApp, ctrl *SessionController) {
 						r.Children(func() {
 							col := kui.Column().Grow(1).Gap(2).MinWidth(0)
 							col.Children(func() {
-								t := kui.Text("发送目标已变化，确认前不会发送").FontSize(a.fs(FontSM)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
+								t := kui.Text(func() string {
+									if ctrl.SnapSig.Get().TargetChanged {
+										return "发送目标已变化，确认前不会发送"
+									}
+									return "发送目标待确认，确认前不会发送"
+								}).FontSize(a.fs(FontSM)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
 								semibold(t)
-								kui.Text(func() string { return targetDescriptorText(a, ctrl.SnapSig.Get(), false) }).FontSize(a.fs(FontXS)).Monospace().Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+								kui.Wrap(func() string { return targetDescriptorText(a, ctrl.SnapSig.Get(), false) }).FillWidth().FontSize(a.fs(FontXS)).Monospace().LineHeight(17).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
 							})
-							a.secBtn(func() string { return "确认发送目标" }, "btn-confirm-target", func() { ctrl.ConfirmTarget(false) })
+							a.secBtn(func() string { return "确认发送目标" }, "btn-confirm-target", func() { ctrl.ConfirmTarget(false) }).NoShrink()
 						})
 					})
 					kui.Show(func() bool {
@@ -805,9 +810,9 @@ func buildSessionView(a *DesktopApp, ctrl *SessionController) {
 							col.Children(func() {
 								t := kui.Text("独立摘要目标需要确认 · 摘要将把历史内容发送到这里").FontSize(a.fs(FontSM)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
 								medium(t)
-								kui.Text(func() string { return targetDescriptorText(a, ctrl.SnapSig.Get(), true) }).FontSize(a.fs(FontXS)).Monospace().Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+								kui.Wrap(func() string { return targetDescriptorText(a, ctrl.SnapSig.Get(), true) }).FillWidth().FontSize(a.fs(FontXS)).Monospace().LineHeight(17).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
 							})
-							a.secBtn(func() string { return "确认摘要目标" }, "btn-confirm-summary-target", func() { ctrl.ConfirmTarget(true) })
+							a.secBtn(func() string { return "确认摘要目标" }, "btn-confirm-summary-target", func() { ctrl.ConfirmTarget(true) }).NoShrink()
 						})
 					})
 				})
@@ -1098,12 +1103,19 @@ func buildRunHint(a *DesktopApp, ctrl *SessionController) {
 func buildEnableWorkspaceBanner(a *DesktopApp, ctrl *SessionController) {
 	box := kui.Row().FillWidth().MarginXY(0, 4).PadXY(12, 8).Gap(8).Background(func() kui.Color { return a.activePaletteOnUI().BgCard }).Radius(RadiusItem).Align(kui.AlignCenter).Key("workspace-enable-banner")
 	box.Children(func() {
-		t := kui.Text("工程操作未启用").FontSize(a.fs(FontSM)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary }).NoShrink()
-		medium(t)
-		kui.Text(func() string { return ctrl.SnapSig.Get().CWD }).FontSize(a.fs(FontXS)).Monospace().Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary }).MaxLines(1, true).Ellipsis("…").Grow(1).MinWidth(0)
+		col := kui.Column().Grow(1).Gap(2).MinWidth(0)
+		col.Children(func() {
+			line := kui.Row().FillWidth().Gap(6).Align(kui.AlignCenter)
+			line.Children(func() {
+				t := kui.Text("工程操作未启用").FontSize(a.fs(FontSM)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary }).NoShrink()
+				medium(t)
+				kui.Text(func() string { return ctrl.SnapSig.Get().CWD }).FontSize(a.fs(FontXS)).Monospace().Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary }).MaxLines(1, true).Ellipsis("…").Grow(1).MinWidth(0)
+			})
+			kui.Wrap("仅支持只读对话；启用后才能修改文件或运行命令，执行前仍按审批规则确认。").FontSize(a.fs(FontXS)).LineHeight(17).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+		})
 		b := a.secBtn(func() string { return "启用工程操作" }, "btn-open-enable-workspace", func() {
 			ctrl.EnableDialogSig.Set(true)
-		})
+		}).NoShrink()
 		b.PadXY(10, 0)
 	})
 }
@@ -1280,6 +1292,10 @@ func buildJobRow(a *DesktopApp, ctrl *SessionController, j session.JobSummary) {
 		})
 		if unknown {
 			kui.Text("请先检查进程是否已退出；只记录核实，不会终止进程。受阻的冲突操作需核实后才放行。").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+			if ctrl.SnapSig.Get().ReadOnly {
+				kui.Text("只读查看，不能记录作业核实。").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+				return
+			}
 			r2 := kui.Row().Gap(8).Align(kui.AlignCenter)
 			r2.Children(func() {
 				in := kui.TextInput(ctrl.VerificationNoteSig).Placeholder("核实说明（可选）").FontSize(a.fs(FontXS)).
@@ -1294,7 +1310,7 @@ func buildJobRow(a *DesktopApp, ctrl *SessionController, j session.JobSummary) {
 		}
 		r3 := kui.Row().Gap(8).Align(kui.AlignCenter)
 		r3.Children(func() {
-			if j.State == session.JobRunning || j.State == session.JobStarting {
+			if !ctrl.SnapSig.Get().ReadOnly && (j.State == session.JobRunning || j.State == session.JobStarting) {
 				a.secBtn(func() string { return "终止作业" }, "cancel-job-"+keySuffix, func() { ctrl.CancelJob(j.ID) }).FontSize(a.fs(FontXS)).Height(26).PadXY(10, 0)
 			}
 			b := a.secBtn(func() string { return "查看输出" }, "job-output-"+keySuffix, func() { ctrl.ReadJobOutput(j.ID) })
@@ -2017,16 +2033,20 @@ func buildModelUnavailableNotice(a *DesktopApp) {
 	})
 }
 
-// buildContextBarRow renders the composer context percentage + 2px track and
-// binds the non-layout-shifting context Popover when popSig != nil.
-func buildContextBarRow(a *DesktopApp, trackWidthFn func() float64, usageFn func() session.ContextUsage, popSig *kui.Signal[bool], extraPopContent func()) *kui.Node {
-	crow := kui.Row().FillWidth().Gap(6).Align(kui.AlignCenter).Height(14).Key("btn-context-popover")
-	crow.Children(func() {
-		t := kui.Text(func() string { return ContextPercentLabel(usageFn()) }).Monospace().FontSize(a.fs(Font2XS)).Width(28).Height(14).NoShrink().TextAlign(kui.TextStart).
-			Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary }).Key("ctx-pct")
-		medium(t)
-
-		tr := kui.Row().FillWidth().Height(2).Radius(1).Background(func() kui.Color { return a.activePaletteOnUI().BgInput })
+// buildContextEdgeBar renders the context progress bar integrated along the
+// composer card's top edge. The 2px track spans the card's flat top edge inside
+// the rounded corners; the percentage/label row is intentionally removed so the
+// bar reads as part of the input box rather than a separate strip inside it.
+func buildContextEdgeBar(a *DesktopApp, trackWidthFn func() float64, usageFn func() session.ContextUsage, popSig *kui.Signal[bool], extraPopContent func()) *kui.Node {
+	bar := kui.Row().FillWidth().Height(8).Align(kui.AlignStart).NoShrink().
+		Style(kui.PaddingLTRB(RadiusSurface, 0, RadiusSurface, 0))
+	if popSig != nil {
+		bar.Key("btn-context-popover")
+	} else {
+		bar.Key("context-edge-bar")
+	}
+	bar.Children(func() {
+		tr := kui.Row().FillWidth().Height(2).Radius(1).Background(func() kui.Color { return a.activePaletteOnUI().BgInput }).Key("ctx-track")
 		tr.Children(func() {
 			kui.Show(func() bool {
 				u := usageFn()
@@ -2064,7 +2084,7 @@ func buildContextBarRow(a *DesktopApp, trackWidthFn func() float64, usageFn func
 	})
 
 	if popSig != nil {
-		crow.Popover(popSig, kui.PopoverOptions{Placement: kui.PopoverTop, Width: 280}, func() {
+		bar.Popover(popSig, kui.PopoverOptions{Placement: kui.PopoverTop, Width: 280}, func() {
 			box := kui.Column().FillWidth().Background(func() kui.Color { return a.activePaletteOnUI().BgInput }).Radius(RadiusItem).PadXY(10, 8).Gap(2).Key("context-popover")
 			box.Children(func() {
 				ls := func() []string { return ContextSummaryLines(usageFn()) }
@@ -2110,14 +2130,14 @@ func buildContextBarRow(a *DesktopApp, trackWidthFn func() float64, usageFn func
 				popSig.Set(true)
 			}
 		}
-		crow.Focusable(true).OnClick(togglePop).OnKey(enterSpace(togglePop))
-		crow.OnHover(func(h bool) {
+		bar.Focusable(true).OnClick(togglePop).OnKey(enterSpace(togglePop))
+		bar.OnHover(func(h bool) {
 			if h && knownAndIdle() && !popSig.Peek() {
 				popSig.Set(true)
 			}
 		})
 	}
-	return crow
+	return bar
 }
 
 // buildDraftTextArea renders the transparent auto-growing draft TextArea inside
@@ -2323,92 +2343,91 @@ func buildNewChatComposer(a *DesktopApp) *kui.Node {
 
 	root := kui.Column().FillWidth().Gap(8).Key("new-chat-composer")
 	root.Children(func() {
-		card := kui.Column().FillWidth().Background(func() kui.Color { return a.activePaletteOnUI().BgCard }).
-			Radius(RadiusSurface).Style(kui.PaddingLTRB(16, 10, 16, 12)).Gap(10)
+		card := kui.Column().FillWidth().Background(func() kui.Color { return a.activePaletteOnUI().BgCard }).Radius(RadiusSurface)
 		card.OnDropFiles(func(paths []string) { a.attachNewChatImages(paths) })
 		card.Children(func() {
-			kui.Show(modelUnavailable, func() {
-				buildModelUnavailableNotice(a)
-			})
-
-			buildContextBarRow(a, func() float64 { return chatContentWidth(a) - 32 - 28 - 6 },
+			buildContextEdgeBar(a, func() float64 { return a.newChatInputWidth() - 2*RadiusSurface },
 				func() session.ContextUsage { return session.ContextUsage{} }, nil, nil)
+			body := kui.Column().FillWidth().Gap(10).Style(kui.PaddingLTRB(16, 4, 16, 12))
+			body.Children(func() {
+				kui.Show(modelUnavailable, func() {
+					buildModelUnavailableNotice(a)
+				})
 
-			kui.Show(func() bool {
-				if modelUnavailable() {
-					return false
-				}
-				return completionVisible(a.NewChatDraftSig.Get(), itemsFn(), a.NewChatCompletionSuppressedSig.Get())
-			}, func() {
-				buildCompletionBox(a, "new-chat", itemsFn, a.NewChatCompletionIndexSig, acceptCompletion)
-			})
+				kui.Show(func() bool {
+					if modelUnavailable() {
+						return false
+					}
+					return completionVisible(a.NewChatDraftSig.Get(), itemsFn(), a.NewChatCompletionSuppressedSig.Get())
+				}, func() {
+					buildCompletionBox(a, "new-chat", itemsFn, a.NewChatCompletionIndexSig, acceptCompletion)
+				})
 
-			// Deferred images retained while no workspace/session exists yet.
-			kui.Show(func() bool { return len(a.NewChatDeferredSig.Get()) > 0 }, func() {
-				buildDeferredAttachmentChips(a)
-			})
+				// Deferred images retained while no workspace/session exists yet.
+				kui.Show(func() bool { return len(a.NewChatDeferredSig.Get()) > 0 }, func() {
+					buildDeferredAttachmentChips(a)
+				})
 
-			inputRow := kui.Row().FillWidth().Gap(10).Align(kui.AlignStart)
-			inputRow.Children(func() {
-				ic := lucideIcon("text-cursor-input", 15, func() kui.Color { return a.activePaletteOnUI().TextTertiary })
-				ic.MarginXY(0, 3)
-				_, focusInput = buildDraftTextArea(a, a.NewChatDraftSig,
-					func() string { return "向 gax 描述任务，⌘回车发送。运行中投递调整方向。" },
-					modelUnavailable, func(ev kui.KeyEvent) bool {
-						if modelUnavailable() {
-							return false
-						}
-						if isPasteImageChord(ev) {
-							if path, ok := a.clipboardImageTempOnUI(); ok {
-								a.attachNewChatImages([]string{path})
-								return true
+				inputRow := kui.Row().FillWidth().Gap(10).Align(kui.AlignStart)
+				inputRow.Children(func() {
+					_, focusInput = buildDraftTextArea(a, a.NewChatDraftSig,
+						func() string { return "向 gax 描述任务，⌘回车发送。运行中投递调整方向。" },
+						modelUnavailable, func(ev kui.KeyEvent) bool {
+							if modelUnavailable() {
+								return false
 							}
-							return false
-						}
-						return completionKeys(ev)
-					}, func() {
-						txt := a.NewChatDraftSig.Peek()
-						if !modelUnavailable() && strings.TrimSpace(txt) != "" {
-							a.submitNewChatDraft(txt)
-						}
-					})
-			})
+							if isPasteImageChord(ev) {
+								if path, ok := a.clipboardImageTempOnUI(); ok {
+									a.attachNewChatImages([]string{path})
+									return true
+								}
+								return false
+							}
+							return completionKeys(ev)
+						}, func() {
+							txt := a.NewChatDraftSig.Peek()
+							if !modelUnavailable() && strings.TrimSpace(txt) != "" {
+								a.submitNewChatDraft(txt)
+							}
+						})
+				})
 
-			buildComposerBottomBar(a, composerBarConfig{
-				modelLabelFn: func() string {
-					if modelUnavailable() {
-						return "无可用模型"
-					}
-					d := a.catState.ViewSig.Get().DefaultModel.Model
-					if d != "" {
-						return d
-					}
-					return "选择模型"
-				},
-				cwdFn: func() string {
-					ws := a.WorkspacesSig.Get()
-					if len(ws) > 0 {
-						return ws[0].Path
-					}
-					return ""
-				},
-				draftFn:    func() string { return a.NewChatDraftSig.Get() },
-				iconFn:     func() string { return "arrow-up" },
-				activeFn:   func() bool { return false },
-				disabledFn: modelUnavailable,
-				actionTextFn: func() string {
-					_ = a.NewChatDraftSig.Get()
-					if modelUnavailable() {
+				buildComposerBottomBar(a, composerBarConfig{
+					modelLabelFn: func() string {
+						if modelUnavailable() {
+							return "无可用模型"
+						}
+						d := a.catState.ViewSig.Get().DefaultModel.Model
+						if d != "" {
+							return d
+						}
+						return "选择模型"
+					},
+					cwdFn: func() string {
+						ws := a.WorkspacesSig.Get()
+						if len(ws) > 0 {
+							return ws[0].Path
+						}
 						return ""
-					}
-					return "⌘回车 发送"
-				},
-				attachFn: func() {
-					if a.opts.OpenFiles != nil {
-						a.attachNewChatImages(a.opts.OpenFiles())
-					}
-				},
-				onPress: func() { a.submitNewChatDraft(a.NewChatDraftSig.Peek()) },
+					},
+					draftFn:    func() string { return a.NewChatDraftSig.Get() },
+					iconFn:     func() string { return "arrow-up" },
+					activeFn:   func() bool { return false },
+					disabledFn: modelUnavailable,
+					actionTextFn: func() string {
+						_ = a.NewChatDraftSig.Get()
+						if modelUnavailable() {
+							return ""
+						}
+						return "⌘回车 发送"
+					},
+					attachFn: func() {
+						if a.opts.OpenFiles != nil {
+							a.attachNewChatImages(a.opts.OpenFiles())
+						}
+					},
+					onPress: func() { a.submitNewChatDraft(a.NewChatDraftSig.Peek()) },
+				})
 			})
 		})
 	})
@@ -2712,11 +2731,10 @@ func buildComposer(a *DesktopApp, ctrl *SessionController) {
 			// Normal composer card.
 			kui.Show(func() bool { return !ctrl.SnapSig.Get().ReadOnly }, func() {
 				card := kui.Column().FillWidth().Background(func() kui.Color { return a.activePaletteOnUI().BgCard }).
-					Radius(RadiusSurface).Style(kui.PaddingLTRB(16, 10, 16, 12)).Gap(10).Key("composer-card")
+					Radius(RadiusSurface).Key("composer-card")
 				card.OnDropFiles(func(paths []string) { ctrl.AttachImages(paths) })
 				card.Children(func() {
-					// Context row with popover actions.
-					buildContextBarRow(a, func() float64 { return chatContentWidth(a) - 32 - 28 - 6 },
+					buildContextEdgeBar(a, func() float64 { return chatContentWidth(a) - 2*RadiusSurface },
 						func() session.ContextUsage { return ctrl.SnapSig.Get().Context },
 						ctrl.ShowContextPopSig,
 						func() {
@@ -2742,114 +2760,114 @@ func buildComposer(a *DesktopApp, ctrl *SessionController) {
 								}).FontSize(a.fs(FontXS)).Height(26).PadXY(10, 0)
 							})
 						})
-
-					// Inline slash command / skill suggestions.
-					kui.Show(func() bool {
-						if inputDisabled() {
-							return false
-						}
-						return completionVisible(ctrl.DraftSig.Get(), completionItems(), ctrl.CompletionSuppressedSig.Get())
-					}, func() {
-						buildCompletionBox(a, "session", completionItems, ctrl.CompletionIndexSig, acceptCompletion)
-					})
-
-					// Per-item attachment chips (saving / saved / failed, remove, retry).
-					kui.Show(func() bool { return len(ctrl.AttachmentsSig.Get()) > 0 }, func() {
-						buildComposerAttachments(a, ctrl)
-					})
-
-					// Input row.
-					inputRow := kui.Row().FillWidth().Gap(10).Align(kui.AlignStart)
-					inputRow.Children(func() {
-						ic := lucideIcon("text-cursor-input", 15, func() kui.Color { return a.activePaletteOnUI().TextTertiary })
-						ic.MarginXY(0, 3)
-						_, focusInput = buildDraftTextArea(a, ctrl.DraftSig, func() string {
-							switch a.LoadStateSig.Get() {
-							case "loading":
-								return "载入后可继续输入。"
-							case "failed":
-								return "载入失败，暂不可发送。"
-							default:
-								return "向 gax 描述任务，⌘回车发送。运行中投递调整方向。"
-							}
-						}, inputDisabled, func(ev kui.KeyEvent) bool {
+					body := kui.Column().FillWidth().Gap(10).Style(kui.PaddingLTRB(16, 4, 16, 12))
+					body.Children(func() {
+						// Inline slash command / skill suggestions.
+						kui.Show(func() bool {
 							if inputDisabled() {
 								return false
 							}
-							if isPasteImageChord(ev) {
-								if path, ok := a.clipboardImageTempOnUI(); ok {
-									ctrl.AttachImages([]string{path})
-									return true
+							return completionVisible(ctrl.DraftSig.Get(), completionItems(), ctrl.CompletionSuppressedSig.Get())
+						}, func() {
+							buildCompletionBox(a, "session", completionItems, ctrl.CompletionIndexSig, acceptCompletion)
+						})
+
+						// Per-item attachment chips (saving / saved / failed, remove, retry).
+						kui.Show(func() bool { return len(ctrl.AttachmentsSig.Get()) > 0 }, func() {
+							buildComposerAttachments(a, ctrl)
+						})
+
+						// Input row.
+						inputRow := kui.Row().FillWidth().Gap(10).Align(kui.AlignStart)
+						inputRow.Children(func() {
+							_, focusInput = buildDraftTextArea(a, ctrl.DraftSig, func() string {
+								switch a.LoadStateSig.Get() {
+								case "loading":
+									return "载入后可继续输入。"
+								case "failed":
+									return "载入失败，暂不可发送。"
+								default:
+									return "向 gax 描述任务，⌘回车发送。运行中投递调整方向。"
 								}
-								return false
-							}
-							return completionKeys(ev)
-						}, func() { ctrl.SubmitDraft(false) })
-					})
-
-					// Draft notice line (image save status, submit feedback).
-					kui.Show(func() bool { return ctrl.NoticeSig.Get() != "" }, func() {
-						kui.Text(func() string { return ctrl.NoticeSig.Get() }).FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
-					})
-
-					// Bottom bar.
-					buildComposerBottomBar(a, composerBarConfig{
-						modelLabelFn: func() string {
-							switch a.LoadStateSig.Get() {
-							case "loading":
-								return "载入中"
-							case "failed":
-								return "模型未知"
-							}
-							if modelUnavailable() {
-								return "无可用模型"
-							}
-							s := ctrl.SnapSig.Get()
-							if s.Model.Model != "" {
-								return s.Model.Model
-							}
-							return "选择模型"
-						},
-						cwdFn:   func() string { return ctrl.SnapSig.Get().CWD },
-						draftFn: func() string { return ctrl.DraftSig.Get() },
-						iconFn: func() string {
-							s := ctrl.SnapSig.Get()
-							if len(s.Admitting) > 0 || s.State == session.StateRunning || s.State == session.StateWaiting {
-								return "square"
-							}
-							return "arrow-up"
-						},
-						activeFn: func() bool {
-							s := ctrl.SnapSig.Get()
-							return len(s.Admitting) > 0 || s.State == session.StateRunning || s.State == session.StateWaiting
-						},
-						disabledFn: sendDisabled,
-						actionTextFn: func() string {
-							if inputDisabled() {
-								return ""
-							}
-							if ctrl.attachmentsBlockSubmitOnUI() {
-								for _, it := range ctrl.AttachmentsSig.Get() {
-									if it.Status == AttachmentSaving {
-										return "附件正在存入本地…"
+							}, inputDisabled, func(ev kui.KeyEvent) bool {
+								if inputDisabled() {
+									return false
+								}
+								if isPasteImageChord(ev) {
+									if path, ok := a.clipboardImageTempOnUI(); ok {
+										ctrl.AttachImages([]string{path})
+										return true
 									}
+									return false
 								}
-								return "请重试或移除保存失败的附件"
-							}
-							s := ctrl.SnapSig.Get()
-							if s.State == session.StateStopping {
-								return "停止期间不可提交"
-							}
-							if s.State == session.StateRunning || s.State == session.StateWaiting {
-								return "⌘回车 投递调整方向"
-							}
-							if (s.LastRun != nil && s.LastRun.Outcome == session.RunStopped) || strings.TrimSpace(ctrl.DraftSig.Get()) != "" ||
-								len(ctrl.PendingFilesSig.Get()) > 0 {
-								return "⌘回车 发送"
-							}
-							return ""
-						},
-						onPress: func() { ctrl.PrimaryButtonAction() },
+								return completionKeys(ev)
+							}, func() { ctrl.SubmitDraft(false) })
+						})
+
+						// Draft notice line (image save status, submit feedback).
+						kui.Show(func() bool { return ctrl.NoticeSig.Get() != "" }, func() {
+							kui.Text(func() string { return ctrl.NoticeSig.Get() }).FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+						})
+
+						// Bottom bar.
+						buildComposerBottomBar(a, composerBarConfig{
+							modelLabelFn: func() string {
+								switch a.LoadStateSig.Get() {
+								case "loading":
+									return "载入中"
+								case "failed":
+									return "模型未知"
+								}
+								if modelUnavailable() {
+									return "无可用模型"
+								}
+								s := ctrl.SnapSig.Get()
+								if s.Model.Model != "" {
+									return s.Model.Model
+								}
+								return "选择模型"
+							},
+							cwdFn:   func() string { return ctrl.SnapSig.Get().CWD },
+							draftFn: func() string { return ctrl.DraftSig.Get() },
+							iconFn: func() string {
+								s := ctrl.SnapSig.Get()
+								if len(s.Admitting) > 0 || s.State == session.StateRunning || s.State == session.StateWaiting {
+									return "square"
+								}
+								return "arrow-up"
+							},
+							activeFn: func() bool {
+								s := ctrl.SnapSig.Get()
+								return len(s.Admitting) > 0 || s.State == session.StateRunning || s.State == session.StateWaiting
+							},
+							disabledFn: sendDisabled,
+							actionTextFn: func() string {
+								if inputDisabled() {
+									return ""
+								}
+								if ctrl.attachmentsBlockSubmitOnUI() {
+									for _, it := range ctrl.AttachmentsSig.Get() {
+										if it.Status == AttachmentSaving {
+											return "附件正在存入本地…"
+										}
+									}
+									return "请重试或移除保存失败的附件"
+								}
+								s := ctrl.SnapSig.Get()
+								if s.State == session.StateStopping {
+									return "停止期间不可提交"
+								}
+								if s.State == session.StateRunning || s.State == session.StateWaiting {
+									return "⌘回车 投递调整方向"
+								}
+								if (s.LastRun != nil && s.LastRun.Outcome == session.RunStopped) || strings.TrimSpace(ctrl.DraftSig.Get()) != "" ||
+									len(ctrl.PendingFilesSig.Get()) > 0 {
+									return "⌘回车 发送"
+								}
+								return ""
+							},
+							onPress: func() { ctrl.PrimaryButtonAction() },
+						})
 					})
 				})
 			})

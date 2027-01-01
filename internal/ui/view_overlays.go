@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/amu/gax/sdk/message"
+	"github.com/amu/gax/sdk/model"
 	"github.com/amu/gax/sdk/session"
 	kui "github.com/amuluze/kite/ui"
 )
@@ -26,6 +27,35 @@ func (a *DesktopApp) modalTextInput(sig *kui.Signal[string], placeholder string)
 		Background(func() kui.Color { return a.activePaletteOnUI().BgInput }).
 		Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
 	return ti
+}
+
+func (a *DesktopApp) modalPasswordInput(sig *kui.Signal[string], placeholder string) *kui.Node {
+	return a.modalTextInput(sig, placeholder).Password()
+}
+
+// editProviderKeyState reports the stored key state for the provider being
+// edited, used for copy inside the edit-provider modal.
+func editProviderKeyState(c *CatalogState) model.KeyState {
+	id := c.EditTargetSig.Get()
+	for _, p := range c.ViewSig.Peek().Providers {
+		if p.Spec.ID == id {
+			return p.KeyState
+		}
+	}
+	return model.KeyMissing
+}
+
+// currentBuiltinPreset reports the selected built-in preset in add mode.
+func currentBuiltinPreset(c *CatalogState) (model.ProviderPreset, bool) {
+	pi := c.AddPresetSig.Get()
+	if pi < 0 || pi >= len(c.Presets) {
+		return model.ProviderPreset{}, false
+	}
+	p := c.Presets[pi]
+	if p.PresetID == "custom" || p.PresetID == "" {
+		return model.ProviderPreset{}, false
+	}
+	return p, true
 }
 
 func (a *DesktopApp) modalSelect(options []string, sel *kui.Signal[string]) *kui.Node {
@@ -389,7 +419,15 @@ func (a *DesktopApp) buildCatalogOverlays() {
 				return "添加服务商"
 			}, func() { c.AddOpenSig.Set(false) }, "btn-close-provider-add")
 
-			kui.Text("密钥不在这里填写，只填读取它的环境变量名。").FontSize(a.fs(FontXS)).
+			kui.Text(func() string {
+				if c.EditTargetSig.Get() != "" {
+					if c.IsBuiltinProvider(c.CurrentEditProvider()) {
+						return "更新 API 密钥；留空保持不变，输入新密钥将覆盖已保存密钥。"
+					}
+					return "修改服务商配置；API 密钥留空保持不变。"
+				}
+				return "内建服务商只需填 API 密钥；自定义可展开高级字段。"
+			}).FontSize(a.fs(FontXS)).
 				Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
 
 			card := kui.Column().FillWidth().Background(func() kui.Color { return a.activePaletteOnUI().BgCard }).Radius(RadiusCard).PadXY(16, 14).Gap(12)
@@ -402,7 +440,7 @@ func (a *DesktopApp) buildCatalogOverlays() {
 						lr.Children(func() {
 							kui.Text("服务商").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
 							kui.Spacer()
-							kui.Text("内建服务商会预填下面的字段").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+							kui.Text("内建服务商已内置接口与地址").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
 						})
 						field := kui.Row().FillWidth().Height(30).PadXY(10, 6).Gap(8).Align(kui.AlignCenter).
 							Background(func() kui.Color { return a.activePaletteOnUI().BgInput }).Radius(RadiusControl).Key("btn-preset-dropdown")
@@ -531,86 +569,142 @@ func (a *DesktopApp) buildCatalogOverlays() {
 								}
 							})
 						})
+					})
 
-						// Lower form fields (hidden while preset list is expanded).
-						kui.Show(func() bool { return !presetOpen.Get() }, func() {
-							// 名称
-							nameF := kui.Column().FillWidth().Gap(4)
-							nameF.Children(func() {
-								kui.Text("名称").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
-								a.modalTextInput(c.NameSig, "我的服务商")
-							})
+				})
 
-							// Demo hides API type / Endpoint / env fields and shows offline hint (.docs/design/desktop.md §5.4).
-							kui.Show(func() bool { return c.ProtoSig.Get() == "demo" }, func() {
-								kui.Text("离线回放，不需要 Endpoint 与密钥。").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
-							})
+				// Shared advanced fields for custom providers and edit mode.
+				// Built-in edit mode hides protocol/endpoint/credential labels
+				// because those presets are fixed; only name + API key remain.
+				renderAdvanced := func(edit, builtin bool) {
+					nameF := kui.Column().FillWidth().Gap(4)
+					nameF.Children(func() {
+						kui.Text("名称").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+						a.modalTextInput(c.NameSig, "我的服务商")
+					})
 
-							kui.Show(func() bool { return c.ProtoSig.Get() != "demo" }, func() {
-								// 接口类型 (non-demo protocols only; built-in presets lock via Disabled)
-								protoLabels := []string{}
-								protoByLabel := map[string]string{}
-								labelByAPI := map[string]string{}
-								for _, p := range c.Protocols {
-									if p.APIType == "demo" {
-										continue
-									}
-									protoLabels = append(protoLabels, p.DisplayName)
-									protoByLabel[p.DisplayName] = p.APIType
-									labelByAPI[p.APIType] = p.DisplayName
-								}
-								curLabel := labelByAPI[c.ProtoSig.Peek()]
-								if curLabel == "" && len(protoLabels) > 0 {
-									curLabel = protoLabels[0]
-								}
-								pSig := kui.NewSignal(curLabel)
-								protoF := kui.Column().FillWidth().Gap(4)
-								protoF.Children(func() {
-									kui.Text("接口类型").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
-									sel := a.modalSelect(protoLabels, pSig)
-									sel.Style(kui.Disabled(func() bool {
-										if c.EditTargetSig.Get() != "" {
-											return true
-										}
-										pi := c.AddPresetSig.Get()
-										return pi >= 0 && pi < len(c.Presets) && c.Presets[pi].LockedAPIType
-									}))
-									kui.Watch(pSig.Get, func(v, _ string) {
-										if api, ok := protoByLabel[v]; ok && api != c.ProtoSig.Peek() {
-											c.ProtoSig.Set(api)
-										}
-									})
-									kui.Watch(c.ProtoSig.Get, func(api, _ string) {
-										if lbl := labelByAPI[api]; lbl != "" && lbl != pSig.Peek() {
-											pSig.Set(lbl)
-										}
-									})
-								})
-							})
+					showTechnical := func() bool { return !(edit && builtin) }
+					kui.Show(func() bool { return showTechnical() && c.ProtoSig.Get() == "demo" }, func() {
+						kui.Text("离线回放，不需要 Endpoint 与密钥。").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+					})
 
-							kui.Show(func() bool { return c.ProtoSig.Get() != "demo" }, func() {
-								epF := kui.Column().FillWidth().Gap(4)
-								epF.Children(func() {
-									kui.Text("Endpoint").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
-									a.modalTextInput(c.EndpointSig, "填服务商文档里的 API 地址")
-								})
-							})
-
-							ollamaSelected := func() bool {
-								pi := c.AddPresetSig.Get()
-								return pi >= 0 && pi < len(c.Presets) && c.Presets[pi].PresetID == "ollama"
+					kui.Show(func() bool { return showTechnical() && c.ProtoSig.Get() != "demo" }, func() {
+						protoLabels := []string{}
+						protoByLabel := map[string]string{}
+						labelByAPI := map[string]string{}
+						for _, p := range c.Protocols {
+							if p.APIType == "demo" {
+								continue
 							}
-							kui.Show(func() bool { return c.ProtoSig.Get() != "demo" && !ollamaSelected() }, func() {
-								envF := kui.Column().FillWidth().Gap(4)
-								envF.Children(func() {
-									kui.Text("密钥环境变量").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
-									a.modalTextInput(c.EnvSig, "OPENAI_API_KEY").Monospace()
-									kui.Text("密钥从这个环境变量读取，不保存到 gax。").FontSize(a.fs(FontXS)).
-										Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
-								})
+							protoLabels = append(protoLabels, p.DisplayName)
+							protoByLabel[p.DisplayName] = p.APIType
+							labelByAPI[p.APIType] = p.DisplayName
+						}
+						curLabel := labelByAPI[c.ProtoSig.Peek()]
+						if curLabel == "" && len(protoLabels) > 0 {
+							curLabel = protoLabels[0]
+						}
+						pSig := kui.NewSignal(curLabel)
+						protoF := kui.Column().FillWidth().Gap(4)
+						protoF.Children(func() {
+							kui.Text("接口类型").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+							sel := a.modalSelect(protoLabels, pSig)
+							sel.Style(kui.Disabled(func() bool {
+								return edit || c.EditTargetSig.Get() != ""
+							}))
+							kui.Watch(pSig.Get, func(v, _ string) {
+								if api, ok := protoByLabel[v]; ok && api != c.ProtoSig.Peek() {
+									c.ProtoSig.Set(api)
+								}
+							})
+							kui.Watch(c.ProtoSig.Get, func(api, _ string) {
+								if lbl := labelByAPI[api]; lbl != "" && lbl != pSig.Peek() {
+									pSig.Set(lbl)
+								}
 							})
 						})
 					})
+
+					kui.Show(func() bool { return showTechnical() && c.ProtoSig.Get() != "demo" }, func() {
+						epF := kui.Column().FillWidth().Gap(4)
+						epF.Children(func() {
+							kui.Text("Endpoint").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+							a.modalTextInput(c.EndpointSig, "填服务商文档里的 API 地址")
+						})
+					})
+
+					kui.Show(func() bool { return showTechnical() && c.ProtoSig.Get() != "demo" }, func() {
+						envF := kui.Column().FillWidth().Gap(4)
+						envF.Children(func() {
+							kui.Text("凭据标识").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+							a.modalTextInput(c.EnvSig, "OPENAI_API_KEY").Monospace()
+							kui.Text("仅作为本地数据库键名，不读环境变量。").FontSize(a.fs(FontXS)).
+								Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+						})
+					})
+
+					if edit {
+						kui.Show(func() bool { return c.ProtoSig.Get() != "demo" && c.EnvSig.Get() != "" }, func() {
+							keyF := kui.Column().FillWidth().Gap(4)
+							keyF.Children(func() {
+								kui.Text("API 密钥").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+								a.modalPasswordInput(c.AddKeySig, "粘贴新的 API 密钥（留空保持不变）").Key("input-edit-provider-key")
+								kui.Text(func() string {
+									if editProviderKeyState(c) == model.KeyMissing {
+										return "当前未保存 API 密钥；填入后保存即可生效。"
+									}
+									return "已设置密钥；留空保持不变，输入新密钥将加密覆盖。"
+								}).FontSize(a.fs(FontXS)).LineHeight(16).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+							})
+						})
+					}
+				}
+
+				// Add mode: lower form fields (hidden while preset list is expanded).
+				kui.Show(func() bool { return c.EditTargetSig.Get() == "" && !presetOpen.Get() }, func() {
+					isBuiltin := func() bool {
+						_, ok := currentBuiltinPreset(c)
+						return ok
+					}
+					// Built-in presets keep name/type/endpoint/env internal and ask
+					// only for the API key.
+					kui.Show(isBuiltin, func() {
+						kui.Show(func() bool {
+							p, _ := currentBuiltinPreset(c)
+							return p.EnvVar != ""
+						}, func() {
+							keyF := kui.Column().FillWidth().Gap(4)
+							keyF.Children(func() {
+								kui.Text("API 密钥").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+								a.modalPasswordInput(c.AddKeySig, "粘贴 API Key").Key("input-add-provider-key")
+								kui.Text(func() string {
+									p, _ := currentBuiltinPreset(c)
+									return "已内置 " + p.DisplayName + " 的接口、地址与模型发现；密钥加密保存在本地数据库，保存后立即生效。"
+								}).FontSize(a.fs(FontXS)).LineHeight(16).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+							})
+						})
+						kui.Show(func() bool {
+							p, _ := currentBuiltinPreset(c)
+							return p.EnvVar == ""
+						}, func() {
+							kui.Text(func() string {
+								p, _ := currentBuiltinPreset(c)
+								if p.PresetID == "demo" {
+									return "离线回放，不需要 Endpoint 与密钥。"
+								}
+								return "已内置 " + p.DisplayName + " 的本地地址与模型发现，无需 API 密钥。"
+							}).FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+						})
+					})
+
+					// Custom add form keeps advanced fields; the API key can be
+					// filled later in the edit-provider modal.
+					kui.Show(func() bool { return !isBuiltin() }, func() { renderAdvanced(false, false) })
+				})
+
+				// Edit mode: advanced fields plus the only API key update entry.
+				kui.Show(func() bool { return c.EditTargetSig.Get() != "" }, func() {
+					renderAdvanced(true, c.IsBuiltinProvider(c.CurrentEditProvider()))
 				})
 			})
 
@@ -775,10 +869,6 @@ func (a *DesktopApp) buildConfirmOverlays() {
 				addBtn.Style(kui.Disabled(func() bool { return a.AddWDPathSig.Get() == "" }))
 			})
 		})
-		// Open the native folder picker as soon as the dialog mounts.
-		if a.opts.PickDirectory != nil {
-			kui.NewEffect(func() { a.pickWorkspaceFolder() })
-		}
 	})
 
 	// Remove workspace confirmation (400).

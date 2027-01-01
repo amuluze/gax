@@ -140,11 +140,8 @@ func TestSettingsModelDiscoveryListIntegration(t *testing.T) {
 	if tester.FindKey("refresh-discovery-p1") == nil {
 		t.Fatal("provider refresh discovery button missing")
 	}
-	if tester.FindKey("discovery-status-p1") == nil {
-		t.Fatal("discovery status row missing")
-	}
-	if !tester.HasText("模型发现已缓存") {
-		t.Fatalf("discovery cached status missing: %v", tester.Texts())
+	if tester.FindKey("discovery-status-p1") != nil || tester.HasText("模型发现已缓存") {
+		t.Fatal("fresh cached discovery status should stay silent in provider card")
 	}
 	if tester.FindKey("model-radio-p1-discovered") == nil {
 		t.Fatal("discovered model row missing from settings model list")
@@ -256,6 +253,39 @@ func TestSettingsModelAccordionAndMissingKeyRadioDisabled(t *testing.T) {
 	if noKey == nil || toggle == nil {
 		t.Fatalf("missing key chip or provider toggle: chip=%v toggle=%v", noKey, toggle)
 	}
+	if tester.FindKey("input-provider-key-deepseek") != nil || tester.FindKey("btn-save-provider-key-deepseek") != nil {
+		t.Fatal("provider card must not expose inline API key editing; key updates belong to edit-provider modal")
+	}
+	if tester.FindKey("edit-provider-deepseek") == nil {
+		t.Fatal("edit-provider action missing")
+	}
+	if !tester.ClickKey("edit-provider-deepseek") {
+		t.Fatal("edit-provider action not clickable")
+	}
+	tester.Pump()
+	tester.Pump()
+	tester.Pump()
+	if app.catState.EditTargetSig.Peek() != "deepseek" || app.catState.AddPresetSig.Peek() != -1 || !app.catState.AddOpenSig.Peek() {
+		t.Fatalf("edit modal state: target=%q preset=%d open=%v", app.catState.EditTargetSig.Peek(), app.catState.AddPresetSig.Peek(), app.catState.AddOpenSig.Peek())
+	}
+	if tester.FindKey("input-edit-provider-key") == nil {
+		t.Fatalf("edit-provider modal should expose API key input; addKey=%v dropdown=%v name=%v texts=%v",
+			tester.FindKey("input-add-provider-key") != nil, tester.FindKey("btn-preset-dropdown") != nil, tester.FindKey("input-edit-provider-key") != nil, tester.Texts())
+	}
+	if !tester.HasText("更新 API 密钥；留空保持不变，输入新密钥将覆盖已保存密钥。") {
+		t.Fatalf("edit-provider modal key hint missing: %v", tester.Texts())
+	}
+	if !tester.HasText("当前未保存 API 密钥；填入后保存即可生效。") {
+		t.Fatalf("edit-provider modal key state copy missing: %v", tester.Texts())
+	}
+	if tester.HasText("接口类型") || tester.HasText("Endpoint") || tester.HasText("凭据标识") {
+		t.Fatalf("built-in edit modal must hide technical fields; texts=%v", tester.Texts())
+	}
+	// Close edit modal again so the remaining assertions exercise the card.
+	if !tester.ClickKey("btn-cancel-provider-add") {
+		t.Fatal("edit-provider cancel not clickable")
+	}
+	tester.Pump()
 	if noKey.Bounds().Y < toggle.Bounds().Y+toggle.Bounds().H {
 		t.Fatalf("missing-key chip should sit in provider description row below header: chip.y=%.1f header.bottom=%.1f", noKey.Bounds().Y, toggle.Bounds().Y+toggle.Bounds().H)
 	}

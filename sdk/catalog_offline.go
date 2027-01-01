@@ -67,6 +67,9 @@ func (c *offlineCatalog) Presets() []model.ProviderPreset {
 func (c *offlineCatalog) SaveProvider(ctx context.Context, _ model.ProviderSpec, _ model.CatalogRevision) (model.CatalogRevision, error) {
 	return 0, c.rejectWrite(ctx)
 }
+func (c *offlineCatalog) SaveProviderKey(ctx context.Context, _, _ string) error {
+	return c.rejectWrite(ctx)
+}
 func (c *offlineCatalog) SetProviderEnabled(ctx context.Context, _ string, _ bool, _ model.CatalogRevision) (model.CatalogRevision, error) {
 	return 0, c.rejectWrite(ctx)
 }

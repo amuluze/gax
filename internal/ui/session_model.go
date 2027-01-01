@@ -123,6 +123,8 @@ type SessionController struct {
 	syncedDraft            string
 	syncedFiles            []message.Blob
 	submitAfterAttachments bool
+	autoSubmitOnLoad       bool
+	autoSubmitFiles        []string
 	draftRev               uint64
 	draftTimer             *time.Timer
 	// histFetch* is shared with historyEntryWorker; guarded by histFetchMu and
@@ -401,6 +403,40 @@ func (c *SessionController) installBaselineOnUI(snap session.Snapshot, page sess
 	c.StreamsSig.Set(orderedStreams(c.blocks))
 	c.syncSideChannelsOnUI(snap)
 	c.applyPageOnUI(page)
+	c.maybeAutoSubmitAfterLoadOnUI()
+}
+
+// AutoSubmitWhenReadyOnUI queues the pending new-chat handoff until the first
+// snapshot is applied, so an unconfirmed target never auto-admits a Prompt and
+// turns the first message into a target_unconfirmed run failure.
+func (c *SessionController) AutoSubmitWhenReadyOnUI(paths []string) {
+	c.autoSubmitOnLoad = true
+	c.autoSubmitFiles = append([]string(nil), paths...)
+	c.maybeAutoSubmitAfterLoadOnUI()
+}
+
+func (c *SessionController) maybeAutoSubmitAfterLoadOnUI() {
+	if c.closedOnUI || !c.autoSubmitOnLoad {
+		return
+	}
+	paths := append([]string(nil), c.autoSubmitFiles...)
+	c.autoSubmitOnLoad = false
+	c.autoSubmitFiles = nil
+	if c.snap.Stamp.At.Instance == "" {
+		return // first load will retry this once the snapshot is known
+	}
+	if !c.snap.TargetConfirmed {
+		if len(paths) > 0 {
+			c.AttachImages(paths)
+		}
+		c.ActionErrSig.Set("发送目标未确认，请先确认发送目标。")
+		return
+	}
+	if len(paths) > 0 {
+		c.AttachImagesThenSubmit(paths)
+		return
+	}
+	c.SubmitDraft(false)
 }
 
 // syncDraftFromSnapshotOnUI adopts the authoritative persisted draft without
@@ -1617,6 +1653,12 @@ func (c *SessionController) saveDraftWorker(d message.DraftState, origText strin
 // SubmitDraft submits Prompt (idle) or Steer (running) with DraftRevision.
 func (c *SessionController) SubmitDraft(continueRun bool) {
 	if c.SubmitInFlightSig.Peek() || c.CancellingAdmissionSig.Peek() {
+		return
+	}
+	if s := c.snap; s.Stamp.At.Instance != "" && !s.TargetConfirmed {
+		// Keep the draft and never let an unconfirmed target reach admission/run:
+		// the target banner is the explicit confirmation surface.
+		c.ActionErrSig.Set("发送目标未确认，请先确认发送目标。")
 		return
 	}
 	rawDraft := c.DraftSig.Peek()

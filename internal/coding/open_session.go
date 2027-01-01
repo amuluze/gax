@@ -155,9 +155,10 @@ func openResumed(ctx context.Context, cfg Config, params OpenOptions, onClose fu
 			guard.Close()
 			return nil, err
 		}
-		cwdMatch := sameCleanPath(params.CWD, m.CWD)
-		if cfg.Offline {
-			cwdMatch = params.CWD == "" || filepath.Clean(params.CWD) == filepath.Clean(m.CWD)
+		// 可写 Resume 允许省略 CWD：按 ID 读取绑定目录并验证其目录身份。
+		cwdMatch := params.CWD == "" || sameCleanPath(params.CWD, m.CWD)
+		if cfg.Offline && params.CWD != "" {
+			cwdMatch = filepath.Clean(params.CWD) == filepath.Clean(m.CWD)
 		}
 		if m.CWD == "" || !cwdMatch {
 			lease.Close()
@@ -355,6 +356,9 @@ func openResumed(ctx context.Context, cfg Config, params OpenOptions, onClose fu
 	}
 	if updated, mErr := cfg.Meta.LoadManifest(ctx, id); mErr == nil {
 		manifest = updated
+	}
+	if params.CWD == "" {
+		params.CWD = nextMeta.CWD
 	}
 	return assembleSession(cfg, params, openAssembly{
 		meta: nextMeta, manifest: manifest, entries: entries, leaf: leaf, pos: pos, bounds: bounds, lease: lease, guard: guard,

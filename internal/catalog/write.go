@@ -18,6 +18,7 @@ var discoveryKinds = map[string]bool{
 	"":                      true,
 	"openai-models-list":    true,
 	"anthropic-models-list": true,
+	"gemini-models-list":    true,
 	"ollama":                true,
 }
 
@@ -402,6 +403,64 @@ func (c *Catalog) runWrite(ctx context.Context, expectedRevision model.CatalogRe
 	return c.commitWrite(ctx, commitOptions{expectedRev: &expectedRevision}, build)
 }
 
+// SaveProviderKey persists a static API key for the provider's env:<VAR>
+// credential source in the configured credential store. It never touches
+// models.yml, so CatalogRevision is unchanged and concurrent catalog writes are
+// unaffected.
+func (c *Catalog) SaveProviderKey(ctx context.Context, providerID, apiKey string) error {
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	if err := ctx.Err(); err != nil {
+		return err
+	}
+	if c.cfg.IsClosed != nil && c.cfg.IsClosed() {
+		return model.ErrCatalogClosed
+	}
+	c.mu.RLock()
+	le := c.loadErr
+	var p storedProvider
+	found := false
+	for _, cand := range c.providers {
+		if cand.ID == providerID {
+			p = cand
+			found = true
+			break
+		}
+	}
+	c.mu.RUnlock()
+	if le != nil {
+		return model.ErrCatalogCorrupt
+	}
+	if !found {
+		return model.ErrCatalogNotFound
+	}
+	if p.APIType == "demo" || p.EnvVar == "" {
+		return model.ErrCatalogInvalid
+	}
+	key := strings.TrimSpace(apiKey)
+	if key == "" || len(key) > 8192 {
+		return model.ErrCatalogInvalid
+	}
+	for _, r := range key {
+		if r < 0x20 || r == 0x7f {
+			return model.ErrCatalogInvalid
+		}
+	}
+	writer, ok := c.cfg.Auth.(model.APIKeyStore)
+	if !ok {
+		return model.ErrCredentialStoreUnavailable
+	}
+	source := model.CredentialSourceForEnv(p.EnvVar)
+	if err := writer.SaveAPIKey(ctx, source, key); err != nil {
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		return model.ErrCredentialStoreUnavailable
+	}
+	return nil
+}
+
 func (c *Catalog) SaveProvider(ctx context.Context, spec model.ProviderSpec, expectedRevision model.CatalogRevision) (model.CatalogRevision, error) {
 	return c.runWrite(ctx, expectedRevision, func(providers []storedProvider, def model.ModelRef) (mutationResult, error) {
 		if err := validateProviderFields(c.protocolSet, spec); err != nil {
@@ -523,7 +582,7 @@ func (c *Catalog) SetDefaultModel(ctx context.Context, ref model.ModelRef, expec
 			return mutationResult{}, model.ErrCatalogNotFound
 		}
 		p := providers[idx]
-		if !p.Enabled || keyStateFor(p) == model.KeyMissing {
+		if !p.Enabled || c.keyStateFor(ctx, p) == model.KeyMissing {
 			return mutationResult{}, model.ErrCatalogInvalid
 		}
 		if ref.Model == "" {

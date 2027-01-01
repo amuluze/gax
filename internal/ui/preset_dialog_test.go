@@ -31,7 +31,7 @@ func TestProviderPresetPanelTwoColumnAndDemoOllamaFields(t *testing.T) {
 		t.Fatal("preset panel not mounted after opening dropdown")
 	}
 	// Expanded preset list replaces lower form fields (名称 / Endpoint) per pg-settings-model-presets.
-	if tt.HasText("填服务商文档里的 API 地址") || tt.HasText("密钥从这个环境变量读取，不保存到 gax。") {
+	if tt.HasText("填服务商文档里的 API 地址") || tt.HasText("仅作为本地加密数据库中的键名，不会从环境变量读取。") {
 		t.Fatalf("form fields should be hidden while preset panel is expanded")
 	}
 	for _, g := range []string{"官方 API", "网关", "本地", "离线"} {
@@ -102,15 +102,15 @@ func TestProviderPresetPanelTwoColumnAndDemoOllamaFields(t *testing.T) {
 	if !tt.HasText("离线回放，不需要 Endpoint 与密钥。") {
 		t.Fatalf("demo offline hint missing; texts=%v", tt.Texts())
 	}
-	if tt.HasText("密钥从这个环境变量读取，不保存到 gax。") || tt.HasText("填服务商文档里的 API 地址") {
-		t.Fatal("demo preset must hide Endpoint and env inputs")
+	if tt.HasText("凭据标识") || tt.HasText("填服务商文档里的 API 地址") {
+		t.Fatal("demo preset must hide Endpoint and credential identifier inputs")
 	}
 	// 名称 label/input remains visible for Demo (shows Demo value).
 	if !tt.HasText("Demo") {
 		t.Fatal("Demo name value should be prefilled and visible")
 	}
 
-	// Reopen dropdown and pick Ollama: hides env field, keeps Endpoint visible.
+	// Reopen dropdown and pick Ollama: built-in metadata is hidden, no API key asked.
 	tt.ClickKey("btn-preset-dropdown")
 	tt.Pump()
 	tt.Pump()
@@ -125,18 +125,36 @@ func TestProviderPresetPanelTwoColumnAndDemoOllamaFields(t *testing.T) {
 	}
 	tt.Pump()
 	tt.Pump()
-	if tt.HasText("密钥从这个环境变量读取，不保存到 gax。") {
-		t.Fatal("Ollama preset must hide API key env field")
+	if tt.HasText("凭据标识") || tt.HasText("填服务商文档里的 API 地址") {
+		t.Fatal("Ollama built-in preset must hide advanced fields")
 	}
-	// Endpoint input itself is a TextInput whose value is Ollama URL.
-	foundEp := false
-	for _, txt := range tt.Texts() {
-		if txt == "http://127.0.0.1:11434/v1" {
-			foundEp = true
+	if !tt.HasText("已内置 Ollama 的本地地址与模型发现，无需 API 密钥。") {
+		t.Fatalf("Ollama built-in hint missing; texts=%v", tt.Texts())
+	}
+
+	// Built-in API-key providers (Anthropic) show only the API key field.
+	tt.ClickKey("btn-preset-dropdown")
+	tt.Pump()
+	tt.Pump()
+	anthIdx := -1
+	for i, p := range app.catState.Presets {
+		if p.PresetID == "anthropic" {
+			anthIdx = i
 		}
 	}
-	if !foundEp {
-		t.Fatalf("Ollama endpoint value not rendered in Endpoint input; texts=%v", tt.Texts())
+	if !tt.ClickKey("preset-opt-" + itoa(anthIdx)) {
+		t.Fatal("click anthropic preset failed")
+	}
+	tt.Pump()
+	tt.Pump()
+	if tt.FindKey("input-add-provider-key") == nil {
+		t.Fatal("Anthropic preset should show API key input")
+	}
+	if tt.HasText("填服务商文档里的 API 地址") || tt.HasText("凭据标识") || tt.HasText("名称") {
+		t.Fatalf("Anthropic built-in preset must hide advanced fields; texts=%v", tt.Texts())
+	}
+	if !tt.HasTextContaining("已内置 Anthropic 的接口、地址与模型发现") {
+		t.Fatalf("Anthropic built-in hint missing; texts=%v", tt.Texts())
 	}
 }
 

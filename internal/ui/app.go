@@ -828,11 +828,7 @@ func (a *DesktopApp) attachSessionOnUI(sess session.Session, selectTab bool) {
 		a.pendingAttachPaths = nil
 		a.NewChatDraftSig.Set("")
 		ctrl.OnDraftEdited(text)
-		if len(paths) > 0 {
-			ctrl.AttachImagesThenSubmit(paths)
-		} else {
-			ctrl.SubmitDraft(false)
-		}
+		ctrl.AutoSubmitWhenReadyOnUI(paths)
 	} else if selectTab && (a.pendingStarter != "" || len(a.pendingAttachPaths) > 0) {
 		text := a.pendingStarter
 		if cur := a.NewChatDraftSig.Peek(); strings.TrimSpace(cur) != "" {

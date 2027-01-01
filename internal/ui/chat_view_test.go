@@ -91,7 +91,7 @@ func TestContextBarAndChatColumnGeometry(t *testing.T) {
 		t.Fatalf("expected chat-column width 840, got %.1f", w)
 	}
 
-	// Unknown context: percentage — and no fill node.
+	// Unknown context: integrated top-edge track remains, no fill and no label dash.
 	s := ctrl.SnapSig.Peek()
 	s.Context = session.ContextUsage{}
 	ctrl.SnapSig.Set(s)
@@ -99,11 +99,26 @@ func TestContextBarAndChatColumnGeometry(t *testing.T) {
 	if tst.FindKey("ctx-fill") != nil {
 		t.Fatal("ctx-fill must not render when context is unknown")
 	}
-	if !tst.HasText("—") {
-		t.Fatalf("expected — percentage for unknown context; texts=%v", tst.Texts())
+	track := tst.FindKey("ctx-track")
+	if track == nil {
+		t.Fatal("context progress track missing for unknown context")
+	}
+	card := tst.FindKey("composer-card")
+	if card == nil {
+		t.Fatal("composer-card missing")
+	}
+	if math.Abs(track.Bounds().Y-card.Bounds().Y) > 0.5 {
+		t.Fatalf("context progress track y = %.1f, want top edge of composer card y = %.1f", track.Bounds().Y, card.Bounds().Y)
+	}
+	expectedTrackW := card.Bounds().W - 2*RadiusSurface
+	if math.Abs(track.Bounds().W-expectedTrackW) > 1.0 {
+		t.Fatalf("context progress track width = %.1f, want ≈ %.1f", track.Bounds().W, expectedTrackW)
+	}
+	if tst.HasText("—") {
+		t.Fatalf("integrated context bar must not render placeholder label; texts=%v", tst.Texts())
 	}
 
-	// Known 8% context: fill exists with width ≈ 8% of track.
+	// Known 8% context: fill exists with width ≈ 8% of the full top-edge track.
 	s = ctrl.SnapSig.Peek()
 	s.Context = session.ContextUsage{Known: true, WindowTokens: 100000, InputTokens: 8000}
 	ctrl.SnapSig.Set(s)
@@ -112,14 +127,21 @@ func TestContextBarAndChatColumnGeometry(t *testing.T) {
 	if fill == nil {
 		t.Fatal("ctx-fill missing for 8% known context")
 	}
-	expectedFill := math.Round((840.0 - 32.0 - 28.0 - 6.0) * 8.0 / 100.0)
+	expectedFill := math.Round((840.0 - 2*RadiusSurface) * 8.0 / 100.0)
 	gotW := fill.Bounds().W
-	if math.Abs(gotW-expectedFill) > 2.0 || gotW <= 0 || gotW >= 100 {
+	if math.Abs(gotW-expectedFill) > 1.5 || gotW <= 0 || gotW >= 100 {
 		t.Fatalf("ctx-fill width = %.1f, want ≈ %.1f", gotW, expectedFill)
 	}
-	if !tst.HasText("8%") {
-		t.Fatalf("expected 8%% percentage label, texts=%v", tst.Texts())
+	if tst.HasText("8%") {
+		t.Fatalf("composer context bar must not render inline percentage label; texts=%v", tst.Texts())
 	}
+	ctrl.ShowContextPopSig.Set(true)
+	tst.Pump()
+	if !tst.HasText("上下文 8% 已用") {
+		t.Fatalf("expected context popover percentage, texts=%v", tst.Texts())
+	}
+	ctrl.ShowContextPopSig.Set(false)
+	tst.Pump()
 
 	// Known 0%: no fill node.
 	s = ctrl.SnapSig.Peek()
@@ -248,6 +270,9 @@ func TestVerificationTwoStepRecordsOnlyOnSaveK39(t *testing.T) {
 	env := newChatViewTestEnv(t, prov, []tool.Registration{flakyReg})
 	ctrl, tst := env.ctrl, env.tester
 
+	if !tst.HasText("仅支持只读对话；启用后才能修改文件或运行命令，执行前仍按审批规则确认。") {
+		t.Fatalf("workspace enable banner missing explanation; texts=%v", tst.Texts())
+	}
 	// Banner button opens first-run modal via EnableDialogSig (not inline form).
 	if !tst.ClickKey("btn-open-enable-workspace") {
 		t.Fatal("btn-open-enable-workspace not clickable")
@@ -394,6 +419,78 @@ func TestComposerPrimaryCircleIconStates(t *testing.T) {
 	})
 }
 
+func TestSubmitDraftRequiresConfirmedTarget(t *testing.T) {
+	env := newChatViewTestEnv(t, &uiScriptProvider{}, nil)
+	ctrl, tst := env.ctrl, env.tester
+	snap := ctrl.SnapSig.Peek()
+	if snap.Stamp.At.Instance == "" {
+		t.Fatal("baseline snapshot missing")
+	}
+	snap.TargetConfirmed = false
+	snap.TargetChanged = false
+	ctrl.snap = snap
+	ctrl.SnapSig.Set(snap)
+	tst.Pump()
+	if !tst.HasText("发送目标待确认，确认前不会发送") || tst.HasText("发送目标已变化，确认前不会发送") {
+		t.Fatalf("first-use target copy wrong; texts=%v", tst.Texts())
+	}
+	snap.TargetChanged = true
+	ctrl.snap = snap
+	ctrl.SnapSig.Set(snap)
+	tst.Pump()
+	if !tst.HasText("发送目标已变化，确认前不会发送") || tst.HasText("发送目标待确认，确认前不会发送") {
+		t.Fatalf("changed target copy wrong; texts=%v", tst.Texts())
+	}
+	snap.TargetChanged = false
+	ctrl.snap = snap
+	ctrl.SnapSig.Set(snap)
+	tst.Pump()
+
+	ctrl.OnDraftEdited("先别发出去")
+	ctrl.SubmitDraft(false)
+	tst.Pump()
+	if ctrl.SubmitInFlightSig.Peek() {
+		t.Fatal("unconfirmed target must not enter submit in-flight")
+	}
+	if got := ctrl.ActionErrSig.Peek(); got != "发送目标未确认，请先确认发送目标。" {
+		t.Fatalf("unconfirmed target notice = %q", got)
+	}
+	for _, h := range ctrl.HistSig.Peek() {
+		if h.Message != nil {
+			for _, p := range h.Message.Parts {
+				if _, ok := p.(message.Text); ok && p.(message.Text) == "先别发出去" {
+					t.Fatal("unconfirmed submit must not put draft text into history")
+				}
+			}
+		}
+	}
+}
+
+func TestAutoSubmitAfterBaselineRequiresConfirmedTarget(t *testing.T) {
+	env := newChatViewTestEnv(t, &uiScriptProvider{}, nil)
+	ctrl, tst := env.ctrl, env.tester
+	snap := ctrl.SnapSig.Peek()
+	if snap.Stamp.At.Instance == "" {
+		t.Fatal("baseline snapshot missing")
+	}
+	snap.TargetConfirmed = false
+	ctrl.snap = snap
+	ctrl.SnapSig.Set(snap)
+	tst.Pump()
+
+	ctrl.AutoSubmitWhenReadyOnUI(nil)
+	tst.Pump()
+	if ctrl.SubmitInFlightSig.Peek() {
+		t.Fatal("pending new-chat handoff must not auto-submit an unconfirmed target")
+	}
+	if got := ctrl.ActionErrSig.Peek(); got != "发送目标未确认，请先确认发送目标。" {
+		t.Fatalf("pending new-chat handoff notice = %q", got)
+	}
+	if got := ctrl.DraftSig.Peek(); got != "" {
+		t.Fatalf("draft should remain editable after skipped auto-submit, got %q", got)
+	}
+}
+
 func TestComposerNewChatDraftBinding(t *testing.T) {
 	prov := &uiScriptProvider{}
 	r, dataDir := newUITestRuntime(t, prov, nil)
@@ -418,6 +515,20 @@ func TestComposerNewChatDraftBinding(t *testing.T) {
 	}
 	if app.NewChatDraftSig.Peek() != "" && tester.FindKey("icon-arrow-up") == nil {
 		t.Fatal("expected arrow-up icon on idle new-chat circle button")
+	}
+	if tester.FindKey("context-edge-bar") == nil || tester.FindKey("ctx-track") == nil {
+		t.Fatal("new-chat composer must keep context progress bar integrated with card top edge")
+	}
+	if tester.FindKey("ctx-fill") != nil {
+		t.Fatal("new-chat context progress bar must not render fill without session usage")
+	}
+	if tester.FindKey("btn-context-popover") != nil || tester.FindKey("icon-text-cursor-input") != nil {
+		t.Fatal("new-chat composer must not render interactive context popover or leftmost cursor icon")
+	}
+	for _, starter := range []string{"试试这样问", "说明当前仓库的模块结构", "修复当前失败的测试", "检查没有测试覆盖的改动"} {
+		if tester.HasText(starter) {
+			t.Fatalf("new-chat starter %q should be removed; texts=%v", starter, tester.Texts())
+		}
 	}
 	app.NewChatDraftSig.Set("说明当前仓库的模块结构")
 	tester.Pump()

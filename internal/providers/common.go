@@ -166,6 +166,9 @@ func httpStatusError(status int, header http.Header, body []byte, emittedVisible
 	case status == http.StatusUnauthorized || status == http.StatusForbidden:
 		e.Category = model.ErrorAuth
 		e.Replayable = false
+	case status == http.StatusPaymentRequired || strings.Contains(lower, "insufficient_balance") || strings.Contains(lower, "insufficient balance"):
+		e.Category = model.ErrorQuota
+		e.Replayable = false
 	case status == http.StatusTooManyRequests || status == 529:
 		e.Category = model.ErrorRateLimited
 		e.Replayable = !emittedVisible

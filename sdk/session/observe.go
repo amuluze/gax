@@ -85,6 +85,7 @@ type Snapshot struct {
 	ApprovalFloor                       ApprovalMode
 	TargetID                            string
 	TargetConfirmed                     bool
+	TargetChanged                       bool // 曾经确认过目标且与当前目标不同（首次未确认=false）
 	CompactID                           string
 	FailedStreams                       []StreamPreview   // 未完成预览，仅当前实例
 	PendingJobs                         []message.EntryID // 已记录、主请求尚未确认的作业结果

@@ -1,14 +1,14 @@
-# gax 桌面设计规范 v1.21（产品面模块）
+# gax 桌面设计规范 v1.25（产品面模块）
 
 > **定位**：gax 桌面窗口（唯一产品面）的设计规格模块，是 [DESIGN.md](../../DESIGN.md) 根总纲的下游载体：承载 token 表、页面地图、布局、组件、状态表达、文案表、响应式、视觉验收口径与设计缺口台账。设计意图、通用文案 / 无障碍底线、改稿流程与裁决顺序以根总纲为准；稿件 `.pen/gax.ax`（设计即代码，ax 1.6）承载「长什么样」。
 >
-> **裁决顺序**：[架构设计 v4.19](../architecture.md) 行为契约 → [Go 内核设计 v2.18](../go-kernel.md) 跨包交接契约 → [DESIGN.md](../../DESIGN.md) 根总纲 → 本文件 → `.pen/gax.ax` → 实现代码。
+> **裁决顺序**：[架构设计 v4.22](../architecture.md) 行为契约 → [Go 内核设计 v2.21](../go-kernel.md) 跨包交接契约 → [DESIGN.md](../../DESIGN.md) 根总纲 → 本文件 → `.pen/gax.ax` → 实现代码。
 >
 > **事实时态**：本文件写应然，不标「已实现」。稿件、实现与本文件的差异集中登记在 §8.3 缺口台账，不反向改写本规范。
 >
 > **章节编号**：除两文件各自的 §0 阅读导航外，编号全局统一——本文件未列出的编号（1–2、3.1–3.2、6.1–6.3、7.1、8.1、9）属于根总纲；本文件引用根总纲章节写 `DESIGN.md §x`，根总纲引用本文件章节写 `desktop.md §x`。
 >
-> **当前基线**：v1.21（2027-01-01）：同步架构 v4.19 / 内核 v2.18 / 批次 v2.19 与验收矩阵 v1.2，并扩展 TC-06 内置协议枚举；v1.20（2027-01-01）：同步架构 v4.18 / 内核 v2.17 / 批次 v2.18 与验收矩阵 v1.2，并更新 TC-06 内置协议枚举；v1.19（2027-01-01）：同步架构 v4.17 / 内核 v2.16 / 批次 v2.17 与验收矩阵 v1.2；v1.18（2027-01-01）：同步架构 v4.16 / 内核 v2.15 / 批次 v2.16 与验收矩阵 v1.1；TC-34 补记文档视图自动化测试覆盖；v1.17（2027-01-01）：§8.4 登记稿面与应用差异清单（2027-01-01 逐页核对，未回写稿面）；`decided` 行统一括注四类并把 TC-04/08 改记 `wontfix`、TC-11/21 改记 `fixed`、TC-06/09/10 补实现落点；v1.16（2026-12-31）：v1.14 承接 v1.13 的产品面内容并自根总纲拆出；v1.15 把原「终端」设置页的配置卡并入常规页「终端」卡并移除终端导航项（§5.4、TC-40）；v1.16 把会话窗口增量 TC-41–TC-50 并入规范（§5.3–§5.5、§6.4、§7.2、§8.3）：未投递输入气泡、已完成思考行、连续读取分组、复制动作、运行阶段计时、消息列键盘滚动与提交后跟随、用户气泡附件标签、本地命令输出与续跑说明、输入区附件与图片预览、斜杠 / Skill / `@file` 内联补全；明确思考行只在当前窗口保留、`@file` 只插入纯文本相对路径、剪贴板图片粘贴仅 macOS 宿主、新会话无工作区确认后打开会话且不自动提交。桌面验收仍属[批次 2](../batches.md)，`未执行`。
+> **当前基线**：v1.25（2027-01-01）：添加工作区弹窗不再在挂载时自动打开系统文件夹选择器，改为点击「选择文件夹…」触发（重新绑定仍挂载自动打开）；v1.24（2027-01-01）：同步架构 v4.22 / 内核 v2.21 / 批次 v2.22（模型密钥改为本地加密 SQLite：`<数据目录>/gax.db`，AES-256-GCM，不读环境变量，卡片显示 `gax.db · 加密存储`，自定义字段改称「凭据标识」；新增 TC-52）；v1.23（2027-01-01）：同步架构 v4.21 / 内核 v2.20 / 批次 v2.21（模型配置简化：内建预设仅需 API Key、密钥保存至加密凭据库、自动模型发现与 Gemini 发现；新增 TC-51 登记稿面差异）；v1.22（2027-01-01）：同步架构 v4.20 / 内核 v2.19 / 批次 v2.20（sdk/auth 凭据解析扩展，无界面变更）；v1.21（2027-01-01）：同步架构 v4.19 / 内核 v2.18 / 批次 v2.19 与验收矩阵 v1.2，并扩展 TC-06 内置协议枚举；v1.20（2027-01-01）：同步架构 v4.18 / 内核 v2.17 / 批次 v2.18 与验收矩阵 v1.2，并更新 TC-06 内置协议枚举；v1.19（2027-01-01）：同步架构 v4.17 / 内核 v2.16 / 批次 v2.17 与验收矩阵 v1.2；v1.18（2027-01-01）：同步架构 v4.16 / 内核 v2.15 / 批次 v2.16 与验收矩阵 v1.1；TC-34 补记文档视图自动化测试覆盖；v1.17（2027-01-01）：§8.4 登记稿面与应用差异清单（2027-01-01 逐页核对，未回写稿面）；`decided` 行统一括注四类并把 TC-04/08 改记 `wontfix`、TC-11/21 改记 `fixed`、TC-06/09/10 补实现落点；v1.16（2026-12-31）：v1.14 承接 v1.13 的产品面内容并自根总纲拆出；v1.15 把原「终端」设置页的配置卡并入常规页「终端」卡并移除终端导航项（§5.4、TC-40）；v1.16 把会话窗口增量 TC-41–TC-50 并入规范（§5.3–§5.5、§6.4、§7.2、§8.3）：未投递输入气泡、已完成思考行、连续读取分组、复制动作、运行阶段计时、消息列键盘滚动与提交后跟随、用户气泡附件标签、本地命令输出与续跑说明、输入区附件与图片预览、斜杠 / Skill / `@file` 内联补全；明确思考行只在当前窗口保留、`@file` 只插入纯文本相对路径、剪贴板图片粘贴仅 macOS 宿主、新会话无工作区确认后打开会话且不自动提交。桌面验收仍属[批次 2](../batches.md)，`未执行`。
 >
 > **稿件基线**：2026-12-29 版起为 38 页、14 个 symbol（§5.6）；2026-12-31 v1.16 会话窗口增量已同步入稿（`pg-new` 添加图片、`pg-no-workspace` 待附加 chip、`pg-run` 运行阶段计时 / 未投递气泡 / 附件 chip / 内联补全、`pg-completed` 已完成思考行 / 读取分组 / 用户气泡附件标签 / 复制、`pg-stopped` 本地命令输出卡），稿面图标词表 33 个（25 个已实例化 + 8 个仅在 symbol 枚举内，§5.5）；图片预览弹层无独立稿页（§5.4、TC-49），v1.13 新增的侧栏 / 文档 / 文件夹选择 / 终端 rail 精简见 TC-32–TC-39（稿面未同步，实现已落地）；v1.15 终端设置卡并入常规页见 TC-40（稿面 `pg-settings-terminal` 与终端导航项待移除）。已同步单 Steer 通道、数据目录和快捷键文案，保留稿内 `state` 定位字段；ax 1.6 闭集合规化、`ToolCard` 图标枚举与 `WorkspaceRow` 参数化见 TC-17、TC-18、TC-20。v1.9 采用 Kite（`github.com/amuluze/kite/app`、`github.com/amuluze/kite/ui`，G36），模块钉版 `v1.5.3-0.20261230152923-4b631661e9a8`（Kite 展示版本 `v1.5.2`），关于页对应 TC-22；终端引擎自研实现见 TC-19。历史改稿与依赖验证记录见 [实现批次](../batches.md)。
 
@@ -41,7 +41,7 @@
 | 状态 | gax 的表达 |
 |------|-----------|
 | 默认 | 内容直接呈现；选中会话行以 `bg-card` 底标识，不只靠字重 |
-| Hover | 只换表面、不改尺寸与位置：壳面（侧栏行、标题栏图标按钮）用 `bg-hover`，卡面用 `bg-input`；不出现仅 hover 可见的操作按钮；上下文统计在悬停或聚焦上下文行时以浮层显示（§5.3），静态稿只画触发区、不表达浮层；稿内暂无 `bg-hover` 实例 |
+| Hover | 只换表面、不改尺寸与位置：壳面（侧栏行、标题栏图标按钮）用 `bg-hover`，卡面用 `bg-input`；不出现仅 hover 可见的操作按钮；上下文统计在悬停或聚焦输入卡片顶部上下文进度条时以浮层显示（§5.3），静态稿只画触发区、不表达浮层；稿内暂无 `bg-hover` 实例 |
 | Focus | 仅键盘焦点呈现：2px `text-secondary` 环、外偏移 2、跟随控件圆角（§7.2） |
 | Disabled | `text-tertiary` 文字 + `bg-input` 底；不可用原因由上下文可知：读取失败时「添加服务商」按钮禁用（`pg-settings-model-error`）；无模型的供应商「测试连接」图标禁用（`pg-settings-model-nomodels`）；缺密钥的服务商模型不能设为默认，服务商说明行的 chip「缺密钥」说明原因（`pg-settings-model-nokey`） |
 | 运行中 | `accent` 状态点（呼吸，reduced motion 下常亮）+ chip「运行中」；侧栏行与标题栏标签页同步（`pg-run`、`pg-rail`） |
@@ -129,8 +129,8 @@
 | `space-1` `space-3` `space-18` | 1 / 3 / 18px | 预留：稿已定义、未被引用；新组件消费前先在稿中落实例 |
 | `space-2` | 2px | chip 纵向内边距、空列表标题与说明的间距、会话列表与归档列表行间距、预设列表行间距 |
 | `space-4` | 4px | 侧栏纵向 gap、行内操作按钮间距、分支图标与文字间距、队列操作间距 |
-| `space-5` | 5px | 快速开始建议按钮 与预设行的纵向内边距 |
-| `space-6` | 6px | 上下文行 gap、状态条、按键行与空会话列表的纵向内边距 / gap、分隔线与提示的间距 |
+| `space-5` | 5px | 预设行的纵向内边距 |
+| `space-6` | 6px | 状态条、按键行与空会话列表的纵向内边距 / gap、分隔线与提示的间距 |
 | `space-7` | 7px | 会话行、新会话行、设置导航行的纵向内边距；模型选择按钮图标与文字间距 |
 | `space-8` | 8px | 基准间隙：行内 gap、卡片内 gap、窗口主体 padding、主卡片与 rail 的间距、按钮组 gap |
 | `space-10` | 10px | 标题栏 gap、用户气泡纵向内边距、设置行纵向内边距、模型 / 服务商行纵向内边距、卡片标题下内边距 |
@@ -175,7 +175,7 @@
 
 | 分组 | 页 | 稿页 id · 视口 | 用途 | 稿 |
 |------|----|----------------|------|----|
-| session | 新会话 | `pg-new` · 1180×780 | 会话工作区空态 + 居中输入窗口（含「添加图片」）+ 快速开始行 | 有 |
+| session | 新会话 | `pg-new` · 1180×780 | 会话工作区空态 + 居中输入窗口（含「添加图片」）；顶部边缘内嵌上下文进度条，无输入光标图标与快速开始行 | 有 |
 | session | 新会话 · 空会话列表 | `pg-first-run` · 1180×780 | 首次启动：侧栏会话列表为空（标题 + 一句因果） | 有 |
 | session | 无工作区 | `pg-no-workspace` · 1180×780 | workspace=none；添加工作区；待附加图片 chip | 有 |
 | session | 工作区失效 | `pg-workspace-missing` · 1180×780 | workspace=missing；重新绑定 | 有 |
@@ -201,12 +201,12 @@
 | settings-general | 设置 · 常规（暗） | `pg-settings` · 1180×780 | 设置壳 + 界面 / 工作区（含审批模式） | 有 |
 | settings-general | 设置 · 常规（亮） | `pg-settings-light` · 1180×780 | theme=light；亮色对等 | 有 |
 | settings-general | 设置 · 常规（窄） | `pg-settings-narrow` · 800×600 | viewport=narrow；弹窗 760×560 | 有 |
-| settings-model | 设置 · 模型 | `pg-settings-model` · 1180×780 | 已添加服务商列表：展开 Anthropic（密钥行 + 模型表 + 添加模型按钮），折叠 OpenAI / Ollama | 有 |
+| settings-model | 设置 · 模型 | `pg-settings-model` · 1180×780 | 已添加服务商列表：展开 Anthropic（密钥状态 chip + 模型表 + 添加模型按钮），折叠 OpenAI / Ollama；API 密钥更新在编辑服务商弹窗 | 有 |
 | settings-model | 设置 · 模型 · 空列表 | `pg-settings-model-empty` · 1180×780 | 没有服务商：一句因果，入口是头行的「添加服务商」（空态） | 有 |
 | settings-model | 设置 · 模型 · 服务商还没有模型 | `pg-settings-model-nomodels` · 1180×780 | Ollama 展开但无模型：空模型列表 + 默认展开的添加模型表单；折叠 Anthropic 带「默认」chip | 有 |
-| settings-model | 设置 · 模型 · 已添加但缺密钥 | `pg-settings-model-nokey` · 1180×780 | DeepSeek 展开但缺密钥：说明行「缺密钥」chip + 密钥提示 + 禁用单选环；折叠 Anthropic 带「默认」chip | 有 |
+| settings-model | 设置 · 模型 · 已添加但缺密钥 | `pg-settings-model-nokey` · 1180×780 | DeepSeek 展开但缺密钥：说明行「缺密钥」chip + 禁用单选环（点击编辑图标在编辑弹窗更新 API 密钥）；折叠 Anthropic 带「默认」chip | 有 |
 | settings-model | 设置 · 模型 · 读取失败 | `pg-settings-model-error` · 1180×780 | models.yml 损坏：错误行 + 重试，添加禁用，列表不回退为空（错误态） | 有 |
-| settings-model | 设置 · 模型 · 添加服务商 | `pg-settings-model-add` · 1180×780 | 添加服务商弹窗（480）：服务商预设下拉 + 名称 / 接口类型 / Endpoint / 密钥环境变量 | 有 |
+| settings-model | 设置 · 模型 · 添加服务商 | `pg-settings-model-add` · 1180×780 | 添加服务商弹窗（480）：服务商预设下拉 + 内建预设仅 API 密钥（自定义保留高级字段） | 有 |
 | settings-model | 设置 · 模型 · 添加服务商 · 预设展开 | `pg-settings-model-presets` · 1180×780 | 服务商下拉展开：自定义 + 四组内建预设 | 有 |
 | settings-model | 确认弹窗 · 移除服务商 | `pg-settings-model-remove` · 1180×780 | 危险操作确认（400） | 有 |
 | settings-other | 设置 · 终端 | `pg-settings-terminal` · 1180×780 | 字体 / 字号 / 回滚行数（v1.15 规范已并入常规页，稿面待移除，见 TC-40） | 有 |
@@ -276,9 +276,8 @@
 意图：直接说出任务，并知道 gax 在哪里做事。主卡片内纵向居中列（内边距 40 / 24，gap 32）：
 
 1. 问候块（gap 8）：标题「在 gax 中开始新任务」`text-2xl`/500 `text-primary`；说明「gax 在当前工作区读代码、改文件、跑命令，每一步都在对话里可见。」`text-md`/400 `text-secondary`。
-2. 输入区（最大宽 840，纵向 gap 12）：输入窗口（见下）+ 快速开始行。
-3. 快速开始行（左对齐、与输入窗口同宽，alignItems center，gap 8）：标签「试试这样问」`text-xs` `text-tertiary` + 三个建议按钮（`bg-input` r8，内边距 5 / 10，`text-xs` `text-secondary`）：「说明当前仓库的模块结构」/「修复当前失败的测试」/「检查没有测试覆盖的改动」。激活建议按钮把文案填入输入行、不直接发送。
-4. 图片附件（v1.16）：输入区支持拖入、文件选择器（底栏「添加图片」，`file-text` 13 `accent` + `text-xs` `text-secondary`）与 macOS 宿主剪贴板图片粘贴（⌘/Ctrl+V；剪贴板同时有文本时文本粘贴优先；其他平台不声称支持图片粘贴）。首次添加图片即打开当前工作区会话并把草稿文本与图片路径交给会话 composer（按 §5.3 输入窗口逐项保存并显示状态），不自动提交；无工作区或打开会话失败时保留草稿文本与图片路径，在新会话页 / 无工作区页显示「待附加」chip（`file-text` 13 + 文件名 + 「待附加」+ 移除，高 26、`bg-input` r8），支持逐项移除；确认添加工作区（§5.4）且当前无活动会话时自动打开会话并保留草稿与附件，不自动提交。剪贴板临时文件以 `gax-clip-*` 目录存放「剪贴板图片.*」，存入或移除后清理。
+2. 输入区（最大宽 840）：输入窗口（见下）。新会话没有会话用量，顶部边缘的上下文进度条仍渲染空轨道（不画填充、不显示百分比占位符，也不绑定可交互浮层）；输入行不渲染 `text-cursor-input` 左侧图标；原「试试这样问」标签与三个建议按钮已移除，避免引导文案干扰直接输入。
+3. 图片附件（v1.16）：输入区支持拖入、文件选择器（底栏「添加图片」，`file-text` 13 `accent` + `text-xs` `text-secondary`）与 macOS 宿主剪贴板图片粘贴（⌘/Ctrl+V；剪贴板同时有文本时文本粘贴优先；其他平台不声称支持图片粘贴）。首次添加图片即打开当前工作区会话并把草稿文本与图片路径交给会话 composer（按 §5.3 输入窗口逐项保存并显示状态），不自动提交；无工作区或打开会话失败时保留草稿文本与图片路径，在新会话页 / 无工作区页显示「待附加」chip（`file-text` 13 + 文件名 + 「待附加」+ 移除，高 26、`bg-input` r8），支持逐项移除；确认添加工作区（§5.4）且当前无活动会话时自动打开会话并保留草稿与附件，不自动提交。剪贴板临时文件以 `gax-clip-*` 目录存放「剪贴板图片.*」，存入或移除后清理。
 
 #### 会话 · 消息列
 
@@ -311,14 +310,14 @@
 
 #### 会话 · 输入窗口
 
-意图：分清正在执行的任务、等待发送的消息和还在编辑的草稿。输入窗口是一张 `bg-card` r14 卡片，内部 gap 4，卡片 body 内边距 10 / 16 / 12 / 16、gap 10；自上而下：上下文行 → 输入行 → 底栏；上下文行收在卡片内顶部，不悬在卡片外。最大宽 840 居中，外层输入区垂直内边距 8 / 24；rail 展开时宽随主卡片内容（`pg-rail` 中约 444）。
+意图：分清正在执行的任务、等待发送的消息和还在编辑的草稿。输入窗口是一张 `bg-card` r12 卡片；卡片顶部边缘内嵌 2px 上下文进度条（高 8 的悬停触发区，轨道左右各内缩 12 贴合圆角平边），下方 body 内边距 4 / 16 / 12 / 16、gap 10；自上而下：顶部进度条 → 输入行 → 底栏；进度条不单独占据卡片内一行，也不悬在卡片外。最大宽 840 居中，外层输入区垂直内边距 8 / 24；rail 展开时宽随主卡片内容（`pg-rail` 中约 444）。
 
 | 部件 | 规格 |
 |------|------|
-| 上下文行 | 位于输入卡片内顶部；gap 6：百分比 `font-mono` `text-2xs`/500 `text-tertiary`（定宽 28、高 14，左对齐；轨道起点不随位数移动）+ 2px 轨道 `bg-input` r1 + 填充 r1（`pg-run`/`pg-rail`）。填充宽度 = 轨道宽 × 百分比（取整；0% 不画填充节点；`pg-rail` 轨道 378，8% 填充 30）。颜色随预算：未达软预算 `accent`，达软预算 `warn`，达硬预算 `diff-red`；悬停或聚焦整行显示上下文浮层，移出且失焦或按 Esc 隐藏，未知时不显示 |
-| 上下文浮层 | 悬停或聚焦上下文行时显示，锚在上下文行上方（可叠在卡片上缘之上），不占布局位置；底 `bg-input` r8，内边距 8 / 10，gap 2，宽 fit（内容自适应），不画描边与投影。左对齐最多三行：①「上下文 <百分比> 已用」`text-xs`/600 `text-primary` ②「<已用> / <窗口> tokens」`font-mono` `text-xs` `text-secondary` ③「输入 <N> · 输出 <N>」`font-mono` `text-xs` `text-tertiary`（无用量时省略；用量与窗口必须属于同一模型，估算值标明估算）。静态稿只画触发区，不留浮层实例 |
-| 输入行 | `text-cursor-input` 15 `text-tertiary` + 仅当前草稿 `text-md` `text-primary`，空时用 `text-secondary` 占位；多行自增高至 8 行后内滚动 |
-| 内联补全 | 输入卡片内上下文行下方、输入行上方显示候选列表：外层 1px `border-subtle`、r8、内边距 1，内层 `bg-card` r8、内边距 4、gap 2；行高 26、横向内边距 8、gap 8、align center，选中行 `bg-input`；主文 `font-mono` `text-sm`/600 `text-primary`（`/` 候选）或同号主文，说明 `text-xs` `text-tertiary` 单行省略。草稿以 `/` 开头且尚无空白参数时显示扩展命令 `/name` 与 `/skill:<name>`（大小写不敏感前缀过滤，最多 8 项）；草稿末尾 token 以 `@` 开头时显示当前工作区（或活动会话 CWD）相对路径候选（后台 WalkDir 缓存、跳过隐藏 / 依赖 / 构建目录、最多 2000 文件与 8 层，前缀优先再子串匹配，最多 8 项）。`↑` `↓` 选择，`Tab` / `Enter` 填入不直接发送，`Esc` 关闭并抑制同一前缀直到草稿离开；点击候选同样填入并回焦输入框；输入由 TextArea `OnKey` 拦截，`⌘/Ctrl+Enter` 仍发送；新会话与会话 composer 共用。`@` 仅插入工作区相对路径纯文本 + 空格，不创建附件引用或上下文，命令面板仍保留 |
+| 上下文进度条 | 与输入卡片顶部边缘结合：2px 轨道 `bg-input` r1，左右各内缩 `RadiusSurface`（12）贴合卡片圆角平边；轨道横跨卡片内容宽（主列 840 时轨道宽 816）。填充 r1，宽度 = 轨道宽 × 百分比（取整；0% 不画填充节点；`pg-rail` 轨道宽按同公式）。颜色随预算：未达软预算 `accent`，达软预算 `warn`，达硬预算 `diff-red`。不显示内联百分比文字或占位「—」；整条轨道置于高 8 的顶部触发区，悬停 / 聚焦 / 点击触发上下文浮层，移出且失焦或按 Esc 隐藏；用量未知时不画填充且不绑定浮层（新会话页仍保留空轨道作结构结合） |
+| 上下文浮层 | 悬停或聚焦顶部上下文进度条时显示，锚在进度条上方（可叠在卡片上缘之上），不占布局位置；底 `bg-input` r8，内边距 8 / 10，gap 2，宽 fit（内容自适应），不画描边与投影。左对齐最多三行：①「上下文 <百分比> 已用」`text-xs`/600 `text-primary` ②「<已用> / <窗口> tokens」`font-mono` `text-xs` `text-secondary` ③「输入 <N> · 输出 <N>」`font-mono` `text-xs` `text-tertiary`（无用量时省略；用量与窗口必须属于同一模型，估算值标明估算）。静态稿只画触发区，不留浮层实例 |
+| 输入行 | 仅当前草稿 `text-md` `text-primary`，空时用 `text-secondary` 占位；不渲染左侧 `text-cursor-input` 竖线图标；多行自增高至 8 行后内滚动 |
+| 内联补全 | 输入卡片内顶部进度条下方、输入行上方显示候选列表：外层 1px `border-subtle`、r8、内边距 1，内层 `bg-card` r8、内边距 4、gap 2；行高 26、横向内边距 8、gap 8、align center，选中行 `bg-input`；主文 `font-mono` `text-sm`/600 `text-primary`（`/` 候选）或同号主文，说明 `text-xs` `text-tertiary` 单行省略。草稿以 `/` 开头且尚无空白参数时显示扩展命令 `/name` 与 `/skill:<name>`（大小写不敏感前缀过滤，最多 8 项）；草稿末尾 token 以 `@` 开头时显示当前工作区（或活动会话 CWD）相对路径候选（后台 WalkDir 缓存、跳过隐藏 / 依赖 / 构建目录、最多 2000 文件与 8 层，前缀优先再子串匹配，最多 8 项）。`↑` `↓` 选择，`Tab` / `Enter` 填入不直接发送，`Esc` 关闭并抑制同一前缀直到草稿离开；点击候选同样填入并回焦输入框；输入由 TextArea `OnKey` 拦截，`⌘/Ctrl+Enter` 仍发送；新会话与会话 composer 共用。`@` 仅插入工作区相对路径纯文本 + 空格，不创建附件引用或上下文，命令面板仍保留 |
 | 底栏（高 30） | gap 14：会话模型选择按钮（`sparkles` 14 `accent` + 模型名 `text-md`/500 + `chevron-down` 12，gap 7）· 分支（`git-branch` 12 + `font-mono` `text-xs`，gap 4）· 新会话页「添加图片」文本按钮（`file-text` 13 `accent` + `text-xs` `text-secondary`，高 30、gap 6）· 弹性 · 当前快捷键提示 · 圆钮 30×30 r999。会话 composer 的「添加图片」位于上下文浮层操作行（次级按钮，高 26）；底栏无排队黄点或计数 |
 | 待发摘要 | 在输入卡片上方独立成行，与卡片同宽。只统计 `Snapshot.Pending` 中的 Steer，按序预览与管理；首条任务交接、暂存、待领取分别说明，不计作调整方向 |
 
@@ -328,7 +327,7 @@
 - 首条提交还没有 Run 时，按 `Snapshot.Admitting` 中对应的 `PromptID` 提供「取消提交」，禁用重复发送与「停止并取回」。调用 `Control.CancelAdmission` 后显示「正在取消提交…」；未派发保留来源，保存中等待对账，已保存则原子转暂存，不启动任务。接纳先完成而报 `ErrConflict` 时核对原回执，只对匹配的 Run 停止或对可撤回的输入执行单条撤回；不可改用当前最新 Run。取消接纳不造「已停止」运行记录。
 - 接纳不等于生成回复。按真实进度区分「已接纳」「已写入历史」「历史已同步」以及「本次请求已包含此输入」（包含该输入的正常主请求成功，不代表远端已读）。只在正式历史出现时原位呈现一次用户气泡，提交后停止不撤销气泡。重开时按稳定 `InputID` 对齐已验证的用户记录，未匹配项按序转暂存一次，不自动提交。
 - 单条编码过大提示「这条输入过大，请缩短后重试」；队列总量超限（含正在认领的条目）提示「待发内容已达上限，请等待或撤回未投递的内容」。均保留文本、附件和来源，不造气泡。附件空间不足另报原因，清理前不承诺已释放空间。限额以架构契约为准。
-- 输入行支持添加或粘贴图片，按项显示文件名与「正在存入本地… / 已存入本地 / 保存失败」。输入卡片内、上下文行（及补全列表）下方与输入行上方以 `Flow` 渲染每项附件 chip：保存中 `text-tertiary`、已存入 `diff-green`、失败 `diff-red`（失败可 tooltip 原因），提供失败「重试」与移除；保存中或失败项禁用发送并提示，提交只消费已保存引用且不误清新加项。`PutAttachment` 成功前不写入草稿引用、不允许连同本条提交；类型、大小、内容校验或落盘失败时保留编辑，允许重试或移除。迟到回执不把已移除项放回。支持文件拖入、选择器添加与 macOS 宿主剪贴板图片粘贴（剪贴板同时有文本时文本粘贴优先；临时文件 `剪贴板图片.*` 置于 `gax-clip-*` 目录并在存入 / 移除后清理；其他平台不提供图片粘贴）。已保存的 PNG / JPEG / GIF / WebP 图片可从输入区 chip 或用户气泡附件标签打开 760 宽图片预览弹层（§5.4，`ImageView` 720×480 上限），Esc / 关闭 / 切换标签释放 `OpenAttachment` 流；WebP 经 `golang.org/x/image/webp` 解码预览，其余 `image/*` 以 tooltip 说明不支持应用内预览。
+- 输入行支持添加或粘贴图片，按项显示文件名与「正在存入本地… / 已存入本地 / 保存失败」。输入卡片内、顶部上下文进度条（及补全列表）下方与输入行上方以 `Flow` 渲染每项附件 chip：保存中 `text-tertiary`、已存入 `diff-green`、失败 `diff-red`（失败可 tooltip 原因），提供失败「重试」与移除；保存中或失败项禁用发送并提示，提交只消费已保存引用且不误清新加项。`PutAttachment` 成功前不写入草稿引用、不允许连同本条提交；类型、大小、内容校验或落盘失败时保留编辑，允许重试或移除。迟到回执不把已移除项放回。支持文件拖入、选择器添加与 macOS 宿主剪贴板图片粘贴（剪贴板同时有文本时文本粘贴优先；临时文件 `剪贴板图片.*` 置于 `gax-clip-*` 目录并在存入 / 移除后清理；其他平台不提供图片粘贴）。已保存的 PNG / JPEG / GIF / WebP 图片可从输入区 chip 或用户气泡附件标签打开 760 宽图片预览弹层（§5.4，`ImageView` 720×480 上限），Esc / 关闭 / 切换标签释放 `OpenAttachment` 流；WebP 经 `golang.org/x/image/webp` 解码预览，其余 `image/*` 以 tooltip 说明不支持应用内预览。
 - 本地保存不是上传。发送前可核对目标及将发送的图片；仅最终可见的用户附件和工具结果图片可随请求发送。图片缺失或模型不支持时在发送前说明原因，不静默去图、改投其他目标或降级为本地路径；保留输入或历史，提供修复、改选模型等可用操作。
 - 上下文浮层或菜单提供「立即压缩」。等待后台命令时禁用并解释原因；空闲压缩期间禁发新任务、禁树操作，草稿可编辑。`Snapshot.Compacting` 为真时显示「正在压缩…」并防重入；手动操作按 `CompactID` 提供「取消压缩」，只取消所示操作，不复用停止圆钮。等待超时刷新进度，不视为取消；关闭会话时取消。无收益、已取消、失败分别提示，不误报已写入摘要。 再次压缩延续上次摘要，只沿当前合法路径推进；尚待交付的输入、作业结果不能标成已摘要。无可压缩区间或摘要本身过长时提示原因，不循环压缩。独立摘要目标未确认时在此提供核对入口（§5.4）。
 - 无活动任务且无接纳时圆钮为 `arrow-up` 15：可提交的有效输入用 `accent` + `text-inverse`，无输入或不可提交时弱化为 `accent-soft` + `accent`。首条接纳中为 `square` 12「取消提交」；有活动任务时为 `square` 12 停止，模型失效、待发输入或后台等待都不能夺走停止入口。正在取消提交或正在停止时禁用。按钮提示与可访问名称随实际动作改变。
@@ -338,7 +337,7 @@
 | 状态 | 消息列与输入区 | 关联动作与反馈 |
 |------|----------------|----------------|
 | 无工作区 / 工作区失效 | 无工作区显示「添加工作区」；原目录缺失仍可按会话 ID 只读 `Resume`，保留历史与 `Snapshot.CWD` 原路径，提示「工作区不可用，只能查看历史」，显示「重新绑定」 | 依据 `ReadOnly` 禁止提交、应答、修改、修复写回与启动终端；只读预览不创建目录、不执行项目内容。可写路径不符提示 `ErrWorkspaceChanged`，不自动换到当前目录 |
-| 未启用工程操作 | 显示当前会话绑定路径与「启用工程操作」（§5.4）；与只读历史不同，可在其他条件满足时提出只读任务 | 未启用时非读取操作一律不执行，提示「尚未启用工程操作」；启用不意味着放行所有命令 |
+| 未启用工程操作 | 显示当前会话绑定路径、「启用工程操作」（§5.4）与说明「仅支持只读对话；启用后才能修改文件或运行命令，执行前仍按审批规则确认。」；与只读历史不同，可在其他条件满足时提出只读任务 | 未启用时非读取操作一律不执行，提示「尚未启用工程操作」；启用不意味着放行所有命令 |
 | 载入中 / 载入失败 | 保留消息列高度，显示「正在载入会话…」或原因与「重试载入」，不退回空会话 | 标签不画状态点，隐藏归档，禁止提交和停止；切换后旧结果不得覆盖当前视图 |
 | 正在接纳 | 短暂显示正在提交，超时先核对，未收到消息事件时不造用户气泡 | 首条可按原提交取消；接纳失败保留输入；单条撤回只针对尚未认领的 Steer |
 | 等待确认 / 等待后台 / 正在压缩 | 等待确认时展示审批请求来源、最终参数、影响与「允许 / 拒绝」（`pg-waiting`）；等待后台命令时显示会话内后台 Shell 作业摘要与终止入口；手动或阈值压缩中在运行提示位显示「正在压缩…」 | 可查看进度、应答或停止指定运行；不能显示已完成，审批请求过期或运行撤销后禁用应答；手动压缩可定向取消，不隐式重启已停止任务 |
@@ -348,7 +347,7 @@
 | 已完成 | 最终答复和「已完成」仅在成功终态后呈现 | 单次循环让出不算完成；终态先于静稳，未收口时仍禁用依赖静稳的操作；新任务不覆盖旧结果 |
 | 运行失败 | 错误卡与部分输出保留，未提交到历史的输入暂存；可用时提供「继续请求」 | 标签 `diff-red` 点、侧栏「失败」；状态条追加「运行失败：<脱敏原因>」 |
 | 模型不可用 | 显示原模型与原因，保留草稿；不做未经用户确认的全局默认替换 | 提供「打开模型设置」与切换模型后继续请求入口；切换模型只改当前会话选择，不改全局默认 |
-| 模型目标待确认 | 模型选择处说明「发送目标已变化，确认前不会发送」并展示脱敏目标，见 §5.4 | 未确认时阻止向该目标发送会话内容；可核对目标或改选模型。拒绝不丢草稿、不关闭历史，不把缺少授权说成缺密钥 |
+| 模型目标待确认 | 模型选择处展示脱敏目标：首次使用说明「发送目标待确认，确认前不会发送」，曾经确认过但目标变化说明「发送目标已变化，确认前不会发送」，见 §5.4 | 未确认时阻止向该目标发送会话内容；可核对目标或改选模型。新会话首条草稿等首帧快照再决定是否自动提交，未确认时保留草稿 / 附件并显示提示，不产生 `target_unconfirmed` 失败运行。拒绝不丢草稿、不关闭历史，不把缺少授权说成缺密钥 |
 
 **错误卡**：`bg-card` r8，内边距 8 / 12，纵向 gap 8。头行 `circle-x` 13 `diff-red` +「运行失败」`text-sm`/600 + 弹性 + 可用时的次级按钮「继续请求」；下一行 `font-mono` `text-xs` `text-secondary` 按列宽换行。按真实尝试展示错误与退避状态（精简核心无自动模型回退）。仅可安全重放且目标不变的请求才展示退避；上下文溢出在安全时至多压缩后重试一次。不可重放时保留失败原因，不提示已自动重试。正在退避重试不是最终失败。会话确认可以安全续接时才提供「继续请求」，不重做已完成工具。
 
@@ -437,7 +436,7 @@
   - 暂存项说明真实来源（如「来自 调整方向 · 未投递」或「来自 上次任务 · 未提交」）。编辑与移除按 `StagedInput.InputID` 定位，旧 `OriginPromptID` 仅作溯源。显式重交带 `Input.OriginInputID` 与新的 `PromptID`，产生新 `InputID`，接纳时才一并移除来源，不覆盖已有草稿。
   - 「停止并取回」把仍可撤回的内容按原顺序保存在待领取批次。`StopResult.RestoreID` 与 `Restored` 是同一批次的回执，不另造一份；按 `Snapshot.Restores` 的批次 ID 去重，超时、关闭、重开仍能找到未处理项。无取回项时不清空草稿。用户选择「转入暂存」或确认含文本与附件的「合并到草稿」后，由 `Inbox.ResolveRestore` 一次提交；合并须带期望草稿修订。成功才移除待领取批次，取消或失败保留，冲突刷新两方内容并重新确认，超时先重读，绝不重复合并、覆盖新编辑或自动发送。
 - **选择模型**（`pg-model-picker`）：区分会话当前模型与全局默认模型；注明「下一次请求生效」，不修改在途请求。展示 `Snapshot.Model / Thinking / ApprovalMode` 的已生效值，按 `ConfigRevision` 识别配置变化；保存中不预先标为生效，失败保留原选择与原因，超时重读再判断。重开恢复会话选择，审批服从项目收紧，切叶不回滚配置。全局默认只在设置中修改；原模型被停用、移除或缺密钥时仍展示原选择与不可用原因，提供「打开模型设置」，不自动回退。
-- **确认发送目标**：首次使用未确认的网络目标，或实际绑定、协议、Endpoint、凭据来源及路由代次等发生变化时，在模型选择区域列出实际绑定的服务商、模型、协议、脱敏 Endpoint、凭据来源名称和目标标识，说明会话内容将发往何处。即使服务商与模型 ID 相同也须重新核对。按当前展示的 `TargetID` 确认：显式选模可随 `ModelSelection.TargetID` 提交，原选择用 `Config.ConfirmTarget`；只在 `Snapshot.TargetConfirmed` 为真时解除该阻止。旧确认失效须刷新再问，取消不发送。修改目录、默认模型、测试连接、启用工程操作和全部自动模式都不能代替确认；目录与实际绑定不一致时禁用发送和连接测试，提示重新载入。只有内建离线 Demo 免网络确认，不能按名称判断。
+- **确认发送目标**：首次使用未确认的网络目标，或实际绑定、协议、Endpoint、凭据来源及路由代次等发生变化时，在模型选择区域列出实际绑定的服务商、模型、协议、脱敏 Endpoint、凭据来源名称和目标标识，说明会话内容将发往何处；首次使用标题为「发送目标待确认，确认前不会发送」，曾经确认过但当前目标变化时为「发送目标已变化，确认前不会发送」，均由 `Snapshot.TargetChanged`（曾确认且与当前目标不同）区分。目标描述按列宽换行，不溢出横幅或遮挡确认按钮。新会话首条草稿在控制器首帧快照后才自动提交；目标未确认时保留草稿与附件、显示「发送目标未确认，请先确认发送目标。」，确认后由用户再次发送。即使服务商与模型 ID 相同也须重新核对。按当前展示的 `TargetID` 确认：显式选模可随 `ModelSelection.TargetID` 提交，原选择用 `Config.ConfirmTarget`；只在 `Snapshot.TargetConfirmed` 为真时解除该阻止。旧确认失效须刷新再问，取消不发送。修改目录、默认模型、测试连接、启用工程操作和全部自动模式都不能代替确认；目录与实际绑定不一致时禁用发送和连接测试，提示重新载入。只有内建离线 Demo 免网络确认，不能按名称判断。
 - **确认摘要目标**：与主请求同目标时共享确认；使用不同目标时在上下文菜单单列实际目的地和「摘要将把历史内容发送到这里」，按所示 `SummaryTargetID` 调 `Config.ConfirmSummaryTarget`。仅 `SummaryTargetConfirmed` 为真才可向该目标发送；取消或失效阻止手动、自动和溢出压缩向其发请求，不改变主目标授权。
 - **命令面板**（`pg-command-palette`）：⌘K 打开，聚焦搜索；按工作区、会话和焦点过滤窗口动作、斜杠命令、Skills 与扩展命令。无结果提示修改搜索词；↑ ↓ 移动，Enter 执行可用项，危险操作仍走确认。 命令返回的后续输入绑定原会话实例、运行、路径与停止边界；过期时按来源列入暂存，保存失败明确提示，不自动投给下一任务、不把开头的斜杠再当命令。关闭后不会由回调启动任务。
 
@@ -445,7 +444,7 @@
 
 #### 添加工作区 / 重新绑定（v1.13，无稿页）
 
-- **添加工作区**：400 宽确认弹窗（`add-workspace-dialog`，无稿页），标题「添加工作区」+ 关闭；说明「选择本机项目文件夹；只在宿主记录工作区，不修改目录内文件。」；路径块 `bg-input` r6 内边距 10/8（已选路径 `font-mono` `text-sm` `text-primary` 换行，未选「尚未选择文件夹」`text-sm` `text-tertiary`）；错误行 `text-xs` `diff-red`；按钮行右对齐「取消」（次级）/「选择文件夹…」（次级，`btn-pick-add-ws`）/「添加」（主按钮，空路径禁用）。弹窗挂载时若宿主提供 `PickDirectory` 则自动打开系统文件夹选择器；只接受存在的目录，规范为绝对路径，取消保留原值。无选择器时错误「当前环境不支持系统文件夹选择器」；打开失败「打开文件夹选择器失败：<原因>」；无效路径「所选路径无效，请重新选择」/「所选路径不是文件夹，请重新选择」。
+- **添加工作区**：400 宽确认弹窗（`add-workspace-dialog`，无稿页），标题「添加工作区」+ 关闭；说明「选择本机项目文件夹；只在宿主记录工作区，不修改目录内文件。」；路径块 `bg-input` r6 内边距 10/8（已选路径 `font-mono` `text-sm` `text-primary` 换行，未选「尚未选择文件夹」`text-sm` `text-tertiary`）；错误行 `text-xs` `diff-red`；按钮行右对齐「取消」（次级）/「选择文件夹…」（次级，`btn-pick-add-ws`）/「添加」（主按钮，空路径禁用）。不在弹窗挂载时自动打开系统文件夹选择器，点击「选择文件夹…」时若宿主提供 `PickDirectory` 才打开；只接受存在的目录，规范为绝对路径，取消保留原值。无选择器时错误「当前环境不支持系统文件夹选择器」；打开失败「打开文件夹选择器失败：<原因>」；无效路径「所选路径无效，请重新选择」/「所选路径不是文件夹，请重新选择」。
 - **重新绑定**：480 宽确认弹窗（`rebind-dialog`），标题「重新绑定工作区路径」+ 关闭；「原路径：」+ 原路径 `font-mono` `text-xs`；说明「选择新的工作区文件夹后将立即重新绑定；将先释放打开的会话句柄，成功后重新打开并重新启用授权与确认目标，不自动续跑。」；错误行同上；按钮「取消」/「选择文件夹…」（`btn-pick-rebind`）。弹窗挂载自动打开选择器；选中有效目录后直接调用 `ConfirmRebind`，不再提供文本路径输入框；失败保留弹窗与错误。
 - **彻底删除会话**：确认弹窗 400 宽，标题「彻底删除会话「<标题>」？」；归档会话说明「只从本机彻底删除这条归档会话及其消息，不影响工作区里的文件。删除后应用内不可恢复，仅清理不再被引用的附件。」；非归档活动会话说明「只从本机彻底删除这条会话及其消息（会先归档再删除），不影响工作区里的文件。删除后应用内不可恢复，仅清理不再被引用的附件。」；取消 / 危险按钮「彻底删除」（活动会话走先归档再删除并可幂等重试）。
 
@@ -477,7 +476,7 @@
 | 分类 | 分组卡与行 | 稿页 |
 |------|-----------|------|
 | 常规 | 「界面」：主题（下拉）/ 界面字号（下拉）/ 状态条（开关，默认开）；「工作区」：数据目录（值框 + `folder-open`）/ 审批模式（下拉）；「终端」：字体（下拉）/ 字号（值框，px）/ 回滚行数（值框） | `pg-settings`、`pg-settings-light`、`pg-settings-narrow`（终端卡稿面见 TC-40） |
-| 模型 | 头行之下单张服务商列表卡：每行一个已添加的服务商；展开行追加说明行、密钥行、模型表与添加模型表单；头行右侧主按钮「添加服务商」 | `pg-settings-model` 等 8 页 |
+| 模型 | 头行之下单张服务商列表卡：每行一个已添加的服务商；展开行追加按需状态行（缺密钥 / 发现中 / 发现过期 / 测试中 / 测试失败）、模型表与添加模型表单；头行右侧主按钮「添加服务商」 | `pg-settings-model` 等 8 页 |
 | 快捷键 | 「快捷键」卡：动作 + 键帽；卡下一句「非 macOS 平台把 ⌘ 换成 Ctrl。快捷键暂不可自定义。」 | `pg-settings-keys` |
 | 会话 | 头行「已归档的会话」+ 总数「N 个」；按工作区分组的归档会话列表（标题 + 日期 · 消息数 + 恢复 / 删除）；底部说明条 | `pg-settings-sessions` |
 | 关于 | 品牌块（色标 18 + gax `text-2xl`/700 + 版本 + 平台信息）+「运行环境」卡 +「致谢」卡 | `pg-settings-about` |
@@ -501,19 +500,19 @@
 
 #### 模型页（`pg-settings-model*`）
 
-结构是「服务商 → 模型」两级：用户添加过的服务商排成一张列表，每个服务商名下挂它的模型。内容区在头行之下只有一张服务商列表卡（内容宽 520）；没有常驻的供应商目录，内建服务商移进「添加服务商」弹窗的预设下拉。一个服务商 = 预设（自定义时为所选接口类型）+ 名称 + Endpoint + 认证来源（稿示例为环境变量）+ 启用状态；Endpoint 属于服务商，不逐模型填。每个模型行包含 模型 ID / 模型名 / 上下文窗口 / 输出上限，默认模型跨服务商单选。
+结构是「服务商 → 模型」两级：用户添加过的服务商排成一张列表，每个服务商名下挂它的模型。内容区在头行之下只有一张服务商列表卡（内容宽 520）；没有常驻的供应商目录，内建服务商移进「添加服务商」弹窗的预设下拉。内建预设的接口类型、Endpoint、凭据标识、模型发现方式与种子模型由应用内置；添加内建服务商只需选择预设并填入 API 密钥，其他配置不暴露给用户。一个服务商 = 预设（自定义时为所选接口类型）+ 名称 + Endpoint + 本地加密凭据 + 启用状态；Endpoint 属于服务商，不逐模型填。每个模型行包含 模型 ID / 模型名 / 上下文窗口 / 输出上限，默认模型跨服务商单选。
 
 **头行**：「模型」`text-lg`/600 + 弹性 + 主按钮「添加服务商」（`accent` 底 r8，内边距 6 / 14，gap 6，`plus` 13 `text-inverse` + `text-sm`/500 `text-inverse`）+ 间距 12 + 关闭 28×28 r8。
 
 **服务商列表卡**（`bg-card` r10，内边距 14 / 16，纵向）：
 
-- 服务商行之间 1px `border-subtle` 分隔线；服务商行 = 行头（折叠态只有行头；展开态追加说明行 / 密钥行 / 模型表 / 添加模型表单）；同一时间只展开一行，点行头切换、再点收起。
-- 行头（高 28，gap 8；展开态内边距 10 / 0 / 2 / 0，折叠态内边距 10 / 0 / 10 / 0）：`chevron-down` 13 `text-tertiary`（展开后换 `chevron-up`）+ 名称 `text-md`（展开行 `text-primary`/500，其余 `text-secondary`/400）+ 模型数「N 个模型」`text-xs` `text-tertiary`（还没有模型时不显示）+ 默认 chip（`accent-soft` + `accent`，pill 内边距 2/8，`text-2xs`/600「默认」，仅当全局默认模型在本服务商下且该行折叠时显示）+ 弹性 + 展开态行内操作：测试连接（`plug-zap` 15）/ 编辑（`file-pen` 15）/ 删除（`trash` 15）图标按钮各 28×28 r8，间距 4，再隔 8 是启用开关；折叠态只保留开关。图标 `text-secondary`；三个按钮没有文字标签，提示分别为「测试连接」「编辑」「删除」（稿内不画）。
+- 服务商行之间 1px `border-subtle` 分隔线；服务商行 = 行头（折叠态只有行头；展开态追加按需状态行 / 模型表 / 添加模型表单）；同一时间只展开一行，点行头切换、再点收起。
+- 行头（高 28，gap 8；展开态内边距 10 / 0 / 2 / 0，折叠态内边距 10 / 0 / 10 / 0）：`chevron-down` 13 `text-tertiary`（展开后换 `chevron-up`）+ 名称 `text-md`（展开行 `text-primary`/500，其余 `text-secondary`/400）+ 模型数「N 个模型」`text-xs` `text-tertiary`（还没有模型时不显示）+ 默认 chip（`accent-soft` + `accent`，pill 内边距 2/8，`text-2xs`/600「默认」，仅当全局默认模型在本服务商下且该行折叠时显示）+ 弹性 + 展开态行内操作：刷新模型发现（`refresh-cw` 15）/ 测试连接（`plug` 15）/ 编辑服务商（`pencil` 15）/ 删除（`trash` 15）图标按钮各 28×28 r8，间距 4，再隔 8 是启用开关；折叠态只保留开关。图标 `text-secondary`；四个按钮没有文字标签，提示分别为「刷新模型发现」「测试连接」「编辑服务商」「删除服务商」（稿内不画）。
 - 启用开关：36×20，r10，内边距 2；开 = `accent` 轨 + 16 `text-inverse` 旋钮在右；关 = `bg-input` 轨 + 16 `text-secondary` 旋钮在左。
-- 说明行（仅展开态；左缩进 21 = 展开箭头 13 + 间距 8，下内边距 10，gap 8，alignItems center）：接口类型 `text-xs` `text-tertiary` +「·」+ 脱敏 Endpoint（`font-mono` `text-xs` `text-tertiary`，定宽 280 换行，行高 1.4）+ 弹性 + 密钥状态 chip（已设置 / 缺密钥 / 无需密钥，见 §5.5）。接口类型显示名：Anthropic / OpenAI 兼容 / Demo（首批内置三类，与架构 §7.1 接口类型保留字一一对应；后期注册的协议如 OpenAI Responses 由其适配器登记显示名，未注册前不出现）。缺密钥只在服务商说明行表达一次，模型行不重复该 chip。
-- 展开部分（左缩进 21，底部内边距 2，纵向）：1px 线 → 密钥行 → 模型表 → 添加模型表单。
+- 状态行（仅展开态；左缩进 21 = 展开箭头 13 + 间距 8，下内边距 10，gap 6，alignItems center）：**常态不显示**——已设置 / 无需密钥 / 模型发现已缓存均不占位；协议类型、Endpoint 与凭据标识不在卡片展示，统一放进「编辑服务商」弹窗。按需显示：缺密钥 chip「缺密钥」（`warn-soft` + `warn`）、发现中「正在刷新模型列表…」、发现过期「模型列表已过期」、测试中「正在测试连接…」、测试失败 `circle-x` +「连接失败：<脱敏原因>」。成功提醒改为卡片内短暂反馈：刷新成功 `refresh-cw` 13 `diff-green` +「模型列表已刷新」、连接成功 `plug` 13 `diff-green` +「连接正常」，约 3 秒后自动消失，不写顶部常驻 notice。缺密钥只在服务商状态行表达一次，模型行不重复该 chip。
+- 展开部分（左缩进 21，底部内边距 2，纵向）：1px 线 → 模型表 → 添加模型表单；卡片内不再内联 API 密钥输入。
 
-1. **密钥行**（仅需要密钥的服务商；上内边距 10，gap 8）：左侧标签 `text-xs`/600 `text-tertiary`「API 密钥」（定宽 56）+ 变量名 `font-mono` `text-xs` `text-secondary`。未设置时下方一行提示（行内边距 `0 / 0 / 8 / 0`，gap 6，alignItems start）：图标框高 15 内 `triangle-exclamation-point` 13 `warn` + 文字「设置这个环境变量后重启 gax，模型才可用。」（`text-xs` `text-secondary`，定宽 290，行高 1.4）。无需密钥的服务商没有密钥行（稿 `pg-settings-model-nomodels` 的 Ollama）。行尾不重复「从环境变量读取」。
+1. **状态与更新入口**：卡片不提供内联密钥输入，常态也不重复显示已设置 / 无需密钥 / 发现已缓存；除缺密钥、发现中 / 过期、测试中 / 失败外，刷新模型列表成功与测试连接成功只在卡片内短暂显示绿色反馈约 3 秒后自动消失（新动作开始即清除旧反馈，定时器按 provider 代次防旧定时器误清）。更新 API 密钥统一在「编辑服务商」弹窗（行头 `pencil` 图标，提示「编辑服务商」）：密码掩码输入框（占位「粘贴新的 API 密钥（留空保持不变）」）留空保存保持原密钥，输入新密钥则调用 `Catalog.SaveProviderKey` 以 AES-256-GCM 加密写入数据目录下的 SQLite 凭据库 `<DataDir>/gax.db`，不写 `models.yml`、不读环境变量、不要求重启；保存后缺密钥 chip 消失并触发模型发现。
 2. **模型表**（上内边距 10）：
    - 表头行（内边距 10 / 0 / 8 / 0，alignItems center）：「模型」`text-xs`/600 `text-tertiary` + 弹性 +「添加模型」次级按钮（`bg-input` r8，内边距 6 / 14，gap 6，`plus` 13 `text-primary` + `text-sm` `text-primary`；表单展开时改「收起」，无图标，如 `pg-settings-model-nomodels`）。
    - 列头（内边距 0 / 0 / 4 / 0，gap 8）：`默认` 宽 22 / `模型` fill / `上下文` 宽 40 右对齐 / `输出上限` 宽 44 右对齐 / 删除列占位宽 28；`text-2xs` `text-tertiary`。
@@ -525,11 +524,11 @@
      - 一行内联参数（gap 12，alignItems center）：`上下文窗口` 标签 + 数值框 88×30（`bg-input` r6，内边距 6 / 10，`font-mono` `text-md` `text-primary`，默认 `200000`）；`输出上限` 标签 + 数值框 88×30（默认 `8192`）。
      - 按钮行（上内边距 2，gap 8，右对齐）：取消（次级按钮 `bg-input` r8，内边距 6 / 14，`text-sm` `text-primary`）→ 添加（主按钮 `accent` r8，内边距 6 / 14，`text-sm`/500 `text-inverse`）。
 - **行内操作与交互状态**：
-  - 测试连接：无模型的服务商禁用（`text-tertiary`，`pg-settings-model-nomodels` 的 Ollama 行）；停用或缺密钥时提示原因，不发请求。只对与实际绑定核对一致的已展示目标发送固定测试消息，不发送会话内容、工具或附件，不计入任务和用量。测试结果不授权会话，目标变化时不把旧结果标给新目标。点击后行尾出现「正在测试…」chip，禁用重复点击，结果在说明行下方追加一行：成功 `plug-zap` 13 `diff-green` +「连接正常」，失败 `circle-x` 13 `diff-red` +「连接失败：<脱敏原因>」（`text-xs` `text-secondary`，定宽换行）；说明行的密钥状态 chip 保留，测试结果不替换它。
+  - 测试连接：无模型的服务商禁用（`text-tertiary`，`pg-settings-model-nomodels` 的 Ollama 行）；停用或缺密钥时提示原因，不发请求。只对与实际绑定核对一致的已展示目标发送固定测试消息，不发送会话内容、工具或附件，不计入任务和用量。测试结果不授权会话，目标变化时不把旧结果标给新目标。点击后测试中显示「正在测试连接…」、失败显示 `circle-x` 13 `diff-red` +「连接失败：<脱敏原因>」；成功在卡片内显示 `plug` 13 `diff-green` +「连接正常」约 3 秒后自动消失，不作为顶部常驻 notice；重复点击或新动作会重置旧反馈。
   - 启用开关：停用后不再用于新请求，不能设为默认；命中默认时清空默认。展示受影响的会话与默认设置；已被某会话选用时说明「这些会话下一次请求前需改选模型」，不自动静默换到别的模型。关闭状态轨道 `bg-input` + 左置 `text-secondary` 旋钮（稿 `pg-settings-model` Ollama 行）。保存、启停与设置默认以当前目录版本提交，成功后更新；冲突刷新并保留用户编辑供核对，读取失败禁写，修复后点「重试」重载。
   - 删除服务商：走 400 确认弹窗（`pg-settings-model-remove`）；删除模型走同形确认（无稿页）。
-- **空列表**（`pg-settings-model-empty`）：服务商列表卡内两行（gap 4，内边距 14 / 16）：标题「还没有添加服务商」`text-md`/500 `text-primary` + 说明「点「添加服务商」选一个内建服务商，或填自定义地址；添加后在这里为它添加模型。」`text-xs` `text-tertiary`，定宽 440，行高 1.4；入口是头行主按钮。
-- **服务商缺密钥**（`pg-settings-model-nokey`）：展开 DeepSeek；说明行密钥状态 chip「缺密钥」（`warn-soft` + `warn`）+ 密钥行下提示；模型行不重复该 chip，单选环全部为未选中态（禁用，原因由说明行 chip 给出）；折叠的 Anthropic 行带「默认」chip。
+- **空列表**（`pg-settings-model-empty`）：服务商列表卡内两行（gap 4，内边距 14 / 16）：标题「还没有添加服务商」`text-md`/500 `text-primary` + 说明「点「添加服务商」选一个内建服务商并填入 API 密钥即可；模型会自动发现，自定义服务商可填地址与凭据标识。」`text-xs` `text-tertiary`，定宽 440，行高 1.4；入口是头行主按钮。
+- **服务商缺密钥**（`pg-settings-model-nokey`）：展开 DeepSeek；状态行 chip「缺密钥」（`warn-soft` + `warn`）；点击行头编辑图标打开「编辑服务商」弹窗，其中 API 密钥输入为空且提示「当前未保存 API 密钥；填入后保存即可生效。」；保存成功后缺密钥 chip 消失且无需重启即可测试、发现与设为默认；模型行不重复该 chip，单选环全部为未选中态（禁用，原因由状态行 chip 给出）；折叠的 Anthropic 行带「默认」chip。
 - **读取失败**（`pg-settings-model-error`）：头行主按钮禁用（`bg-input` 底 + `plus`/文字 `text-tertiary`）；内容区顶部错误行（gap 8，alignItems center）：
   - 图标框高 15 内 `circle-x` 14 `diff-red`；
   - 文字列（fill，gap 2，纵向，两行各定宽 412，`text-xs` `text-primary`，行高 1.4）：「models.yml 无法解析，已拒绝读取：<原因>。」/「列表不会回退为空，添加服务商在修复前不可用。」；
@@ -538,32 +537,35 @@
 
 **「添加服务商」弹窗**（`pg-settings-model-add`，宽 480；编辑视图标题「编辑服务商」、预设下拉锁定、按钮「保存」）：
 
-- 标题行（gap 8，alignItems center）：`添加服务商` `text-lg`/600 `text-primary` + 弹性 + 关闭 28×28 r8（`x` 16 `text-secondary`）。
-- 说明：「密钥不在这里填写，只填读取它的环境变量名。」`text-xs` `text-secondary`，定宽 440，行高 1.4。
+- 标题行（gap 8，alignItems center）：`添加服务商`（编辑态 `编辑服务商`）`text-lg`/600 `text-primary` + 弹性 + 关闭 28×28 r8（`x` 16 `text-secondary`）。
+- 说明：添加态「选择内建服务商并填入 API 密钥即可，其余配置已内置；自定义服务商可展开高级字段。」；编辑态「修改服务商配置；API 密钥留空保持不变，输入新密钥将加密覆盖本地数据库中的密钥。」`text-xs` `text-secondary`，定宽 440，行高 1.4。
 - 字段卡（`bg-card` r10，内边距 14 / 16，gap 12，纵向）：
-  1. 服务商：字段标签 row（gap 8）：`服务商` `text-xs` `text-tertiary` + 弹性 + 提示「内建服务商会预填下面的字段」`text-xs` `text-tertiary`；下拉整行高 30，`bg-input` r6，内边距 6 / 10，gap 8，值 `自定义` `text-md` `text-primary` + `chevron-down` 13 `text-tertiary`（展开后换 `chevron-up`）。
-  2. 名称：标签 `text-xs` `text-tertiary`；输入框整行高 30，`bg-input` r6，内边距 6 / 10，`text-md`（占位「我的服务商」`text-tertiary`；选预设预填预设显示名）。
-  3. 接口类型：标签 `text-xs` `text-tertiary`；下拉整行高 30，值 `OpenAI 兼容`（或 `Anthropic`）+ `chevron-down` 13 `text-tertiary`；选项动态取当前 Runtime 已注册的协议适配器（精简核心内置为 `Anthropic` 与 `OpenAI 兼容` 两类，外加无需选类型的离线 `Demo`）。后期通过 `model.ProtocolFactory` 注册并由 `Catalog.Protocols()` 列出的协议（如 OpenAI Responses）在未注册前不可选、已存在配置遇到未注册类型时明确提示「未注册该协议的 Provider 适配器」而不静默降级；内建预设锁定为对应类型、只读（不复用下拉）。
-  4. Endpoint：标签 `text-xs` `text-tertiary`；输入框整行高 30，占位「填服务商文档里的 API 地址」`text-md` `text-tertiary`；预填与已填值用 `font-mono`。
-  5. 密钥环境变量：标签 `text-xs` `text-tertiary`；输入框整行高 30，值 `OPENAI_API_KEY`（或对应预设变量）`font-mono` `text-md` `text-primary`；下方说明「密钥从这个环境变量读取，不保存到 gax。」`text-xs` `text-tertiary`。Ollama 隐藏密钥环境变量字段，Demo 隐藏接口类型 / Endpoint / 密钥并显示「离线回放，不需要 Endpoint 与密钥。」。
+  1. 服务商：字段标签 row（gap 8）：`服务商` `text-xs` `text-tertiary` + 弹性 + 提示「内建服务商已内置接口与地址」`text-xs` `text-tertiary`；下拉整行高 30，`bg-input` r6，内边距 6 / 10，gap 8，值（选中的服务商名称）`text-md` `text-primary` + `chevron-down` 13 `text-tertiary`（展开后换 `chevron-up`）；默认打开第一个内建服务商。
+  2. 内建预设（添加模式）：仅显示「API 密钥」字段（标签 `text-xs` `text-tertiary`；密码掩码输入框整行高 30、`bg-input` r6、占位「粘贴 API Key」）与说明「已内置 <名称> 的接口、地址与模型发现；密钥加密保存在本地数据库，保存后立即生效。」`text-xs` `text-tertiary`；API 密钥为空时保存按钮在本地报「请填入 API 密钥」，不发写请求。Ollama / Demo 不显示 API 密钥，分别显示「已内置 Ollama 的本地地址与模型发现，无需 API 密钥。」与「离线回放，不需要 Endpoint 与密钥。」。添加成功后自动保存种子模型并触发模型发现。
+  3. 自定义服务商与编辑视图保留高级字段：名称（占位「我的服务商」）、接口类型（动态取 `Catalog.Protocols()`，编辑时只读）、Endpoint（占位「填服务商文档里的 API 地址」）、凭据标识（占位 `OPENAI_API_KEY`，说明「仅作为本地加密数据库中的键名，不会从环境变量读取。」）；编辑视图另显示「API 密钥」字段（密码掩码，占位「粘贴新的 API 密钥（留空保持不变）」，说明「当前未保存 API 密钥；填入后保存即可生效。」或「已设置密钥；留空保持不变，输入新密钥将加密覆盖。」）。
 - 按钮行（gap 8，justifyContent end）：取消（次级按钮）→ 添加（主按钮；编辑视图为「保存」）。
-- 校验：名称不能为空；Endpoint 需为 `http://` 或 `https://` 地址；密钥环境变量需为合法变量名；校验失败在对应字段下显示原因，不关闭弹窗。
-- **预设下拉展开**（`pg-settings-model-presets`）：列表紧接在「服务商」字段下方，展开时替换下方字段区域（稿内展开态字段卡内只有服务商字段与列表）；列表 gap 2，上内边距 4。列表 = 自定义（整行）+ 官方 API（Anthropic / OpenAI / Google Gemini / DeepSeek / 智谱 GLM / Kimi / MiniMax）+ 网关（OpenCode Go / Command Code / OrcaRouter）+ 本地（Ollama）+ 离线（Demo）。分组标签 `text-xs`/600 `text-tertiary`，外包内边距 `6 / 10 / 0 / 10`；预设行高约 29（内边距 5 / 10，r8），`text-md`/400 `text-secondary`；选中项 `bg-input` r8 + `text-primary`/500。分组内双列紧凑排布（行内 gap 4，每格宽 `fill_container`，奇数项右补空格子；单一项的本地 / 离线组占整行）。
+- 校验：名称不能为空；Endpoint 需为 `http://` 或 `https://` 地址；凭据标识需为合法变量名；编辑态 API 密钥非空时不能含控制字符；校验失败在对应字段下显示原因，不关闭弹窗。
+- **预设下拉展开**（`pg-settings-model-presets`）：列表紧接在「服务商」字段下方，展开时替换下方字段区域（稿内展开态字段卡内只有服务商字段与列表）；列表 gap 2，上内边距 4。列表 = 自定义（整行）+ 官方 API（Anthropic / OpenAI / Google Gemini / DeepSeek / 智谱 GLM / Kimi / MiniMax / MiniMax（中国站））+ 网关（OpenCode Go / Command Code / OrcaRouter）+ 本地（Ollama）+ 离线（Demo）。分组标签 `text-xs`/600 `text-tertiary`，外包内边距 `6 / 10 / 0 / 10`；预设行高约 29（内边距 5 / 10，r8），`text-md`/400 `text-secondary`；选中项 `bg-input` r8 + `text-primary`/500。分组内双列紧凑排布（行内 gap 4，每格宽 `fill_container`，奇数项右补空格子；单一项的本地 / 离线组占整行）。
 
-| 预设 | 分组 | 接口类型 | 默认 Endpoint | 密钥来源环境变量 |
-|------|------|----------|----------------|------------------|
-| Anthropic | 官方 API | Anthropic | `https://api.anthropic.com/v1/messages` | `ANTHROPIC_API_KEY` |
-| OpenAI | 官方 API | OpenAI 兼容 | `https://api.openai.com/v1` | `OPENAI_API_KEY` |
-| Google Gemini | 官方 API | OpenAI 兼容 | 未登记 | `GEMINI_API_KEY` |
-| DeepSeek | 官方 API | OpenAI 兼容 | `https://api.deepseek.com` | `DEEPSEEK_API_KEY` |
-| 智谱 GLM | 官方 API | OpenAI 兼容 | 未登记 | `ZHIPU_API_KEY` |
-| Kimi | 官方 API | OpenAI 兼容 | 未登记 | `MOONSHOT_API_KEY` |
-| MiniMax | 官方 API | OpenAI 兼容 | 未登记 | 无专属变量，取 `GAX_API_KEY` |
-| OpenCode Go / Command Code / OrcaRouter | 网关 | OpenAI 兼容 | 未登记 | 无专属变量，取 `GAX_API_KEY` |
-| Ollama | 本地 | OpenAI 兼容 | `http://localhost:11434/v1` | 无需密钥 |
-| 自定义 · OpenAI 兼容 | 自定义 | OpenAI 兼容 | 必填 | `OPENAI_API_KEY` |
-| 自定义 · Anthropic | 自定义 | Anthropic | 必填 | `ANTHROPIC_API_KEY` |
-| Demo | 离线 | `demo`（预设锁定，弹窗不显示类型选择） | — | 无需密钥 |
+| 预设 | 分组 | 接口类型 | 默认 Endpoint | 凭据标识（库内键名，不读环境变量） | 默认模型发现 |
+|------|------|----------|----------------|------------------|--------------|
+| Anthropic | 官方 API | Anthropic | `https://api.anthropic.com/v1/messages` | `ANTHROPIC_API_KEY` | `anthropic-models-list` |
+| OpenAI | 官方 API | OpenAI 兼容 | `https://api.openai.com/v1` | `OPENAI_API_KEY` | `openai-models-list` |
+| Google Gemini | 官方 API | Gemini | `https://generativelanguage.googleapis.com/v1beta` | `GEMINI_API_KEY` | `gemini-models-list` |
+| DeepSeek | 官方 API | OpenAI 兼容 | `https://api.deepseek.com/v1` | `DEEPSEEK_API_KEY` | `openai-models-list` |
+| 智谱 GLM | 官方 API | OpenAI 兼容 | `https://open.bigmodel.cn/api/paas/v4` | `ZHIPU_API_KEY` | `openai-models-list` |
+| Kimi | 官方 API | OpenAI 兼容 | `https://api.moonshot.cn/v1` | `MOONSHOT_API_KEY` | `openai-models-list` |
+| MiniMax | 官方 API | OpenAI 兼容 | `https://api.minimax.io/v1` | `MINIMAX_API_KEY` | `openai-models-list` |
+| MiniMax（中国站） | 官方 API | OpenAI 兼容 | `https://api.minimaxi.com/v1` | `MINIMAX_CN_API_KEY` | `openai-models-list` |
+| OpenCode Go | 网关 | OpenAI 兼容 | `https://opencode.ai/inference/go/openai/v1` | `OPENCODE_API_KEY` | `openai-models-list` |
+| Command Code | 网关 | OpenAI 兼容 | `https://api.commandcode.ai/provider/v1` | `COMMAND_CODE_API_KEY` | `openai-models-list` |
+| OrcaRouter | 网关 | OpenAI 兼容 | `https://api.orcarouter.ai/v1` | `ORCAROUTER_API_KEY` | `openai-models-list` |
+| Ollama | 本地 | OpenAI 兼容 | `http://localhost:11434/v1` | 无需密钥 | `ollama` |
+| 自定义 · OpenAI 兼容 | 自定义 | OpenAI 兼容 | 必填 | `OPENAI_API_KEY` | 不启用（卡片可手动添加模型） |
+| 自定义 · Anthropic | 自定义 | Anthropic | 必填 | `ANTHROPIC_API_KEY` | 不启用（卡片可手动添加模型） |
+| Demo | 离线 | `demo`（预设锁定，弹窗不显示类型选择） | — | 无需密钥 | — |
+
+> 凭据标识仅为数据库行键名（历史沿用 `*_API_KEY` 变量样式），不代表从环境变量读取。
 
 **确认弹窗 · 移除服务商**（`pg-settings-model-remove`）：宽 400，内边距 20，gap 12，`bg-main` r14。标题「移除服务商「<名称>」？」`text-lg`/600 `text-primary`；说明定宽 360，`text-md`/400 `text-secondary`，行高 1.5：「仅从 gax 移除 DeepSeek 和 2 个模型，不影响服务商账号。1 个会话正在使用该服务商；移除后下一次请求前需选择可用模型。无可用替代，默认模型将留空。」；按钮行（gap 8，justifyContent end）：取消（次级）→ 移除服务商（危险按钮：`diff-red` 底 r8，内边距 6 / 14，`text-inverse` `text-sm`/500）。无关闭图标；Esc 或取消不发请求。精简核心不做自动模型回退（未来 OAuth / 扩展模型能力作为扩展适配器另立项并补确认文案）。
 
@@ -625,15 +627,15 @@
 
 组件基线与色板不单设稿页，只存在于本节；改稿不得引用「基线页」。
 
-**图标词表**：稿内 `icon.name` 一律取 Lucide 的现行图标名，2026-12-28 核对 `lucide-icons/lucide` 现行 `icons/` 目录：当时的 30 个名字全部存在，无已弃用别名；2026-12-29 扩充 `ToolCard` 枚举时新增 `text-search`，已核对 `lucide-icons/lucide` 的 `icons/text-search.svg` 存在；2026-12-31 v1.16 把 `chevron-right`（已完成思考行 / 读取分组折叠指示，TC-42 / TC-43）与 `file-text`（附件标签 / 添加图片 / 待附加 chip，TC-47 / TC-49）实例化入稿，均取 Lucide 现行名并已核对 `icons/chevron-right.svg` 与 `icons/file-text.svg` 存在；实现另有 `circle-plus`（新任务，稿面尚未实例化）。当前词表 34 个（稿面静态扫描 33 个 + 实现新增 1 个）：`archive`、`archive-restore`、`arrow-up`、`chevron-down`、`chevron-right`、`chevron-up`、`circle-plus`、`circle-x`、`file-pen`、`file-search`、`file-text`、`folder`、`folder-open`、`git-branch`、`info`、`keyboard`、`message-square-plus`、`messages-square`、`panel-left`、`plug`、`plug-zap`、`plus`、`settings`、`sliders-horizontal`、`sparkles`、`square`、`square-plus`、`square-terminal`、`sun-moon`、`text-cursor-input`、`text-search`、`trash`、`triangle-exclamation-point`、`x`。**稿内 33 个名字的构成（2026-12-31 静态扫描 `.pen/gax.ax` 复核）**：25 个已作为 `icon` 节点实例化（`chevron-down`、`chevron-right`、`square-terminal`、`x`、`text-cursor-input`、`sparkles`、`git-branch`、`file-pen`、`file-text`、`arrow-up`、`plus`、`trash`、`archive`、`square`、`chevron-up`、`folder`、`folder-open`、`plug-zap`、`triangle-exclamation-point`、`circle-x`、`file-search`、`info`、`square-plus`、`message-square-plus`、`archive-restore`），另 8 个只出现在 symbol 的 `icon` 枚举契约里、尚无独立实例（`panel-left`、`settings`、`sun-moon`、`keyboard`、`messages-square`、`plug`、`sliders-horizontal`、`text-search`）。新增图标先确认现行名，不用 npm 包里仍保留的旧别名（如 `trash-2`、`file-json`、`triangle-alert`）。
+**图标词表**：稿内 `icon.name` 一律取 Lucide 的现行图标名，2026-12-28 核对 `lucide-icons/lucide` 现行 `icons/` 目录：当时的 30 个名字全部存在，无已弃用别名；2026-12-29 扩充 `ToolCard` 枚举时新增 `text-search`，已核对 `lucide-icons/lucide` 的 `icons/text-search.svg` 存在；2026-12-31 v1.16 把 `chevron-right`（已完成思考行 / 读取分组折叠指示，TC-42 / TC-43）与 `file-text`（附件标签 / 添加图片 / 待附加 chip，TC-47 / TC-49）实例化入稿，均取 Lucide 现行名并已核对 `icons/chevron-right.svg` 与 `icons/file-text.svg` 存在；实现另有 `circle-plus`（新任务，稿面尚未实例化）。当前词表 36 个（稿面静态扫描 33 个 + 实现新增 3 个）：`archive`、`archive-restore`、`arrow-up`、`chevron-down`、`chevron-right`、`chevron-up`、`circle-plus`、`circle-x`、`file-pen`、`file-search`、`file-text`、`folder`、`folder-open`、`git-branch`、`info`、`keyboard`、`message-square-plus`、`messages-square`、`panel-left`、`pencil`、`plug`、`plug-zap`、`plus`、`refresh-cw`、`settings`、`sliders-horizontal`、`sparkles`、`square`、`square-plus`、`square-terminal`、`sun-moon`、`text-cursor-input`、`text-search`、`trash`、`triangle-exclamation-point`、`x`。**稿内 33 个名字的构成（2026-12-31 静态扫描 `.pen/gax.ax` 复核）**：25 个已作为 `icon` 节点实例化（`chevron-down`、`chevron-right`、`square-terminal`、`x`、`text-cursor-input`、`sparkles`、`git-branch`、`file-pen`、`file-text`、`arrow-up`、`plus`、`trash`、`archive`、`square`、`chevron-up`、`folder`、`folder-open`、`plug-zap`、`triangle-exclamation-point`、`circle-x`、`file-search`、`info`、`square-plus`、`message-square-plus`、`archive-restore`），另 8 个只出现在 symbol 的 `icon` 枚举契约里、尚无独立实例（`panel-left`、`settings`、`sun-moon`、`keyboard`、`messages-square`、`plug`、`sliders-horizontal`、`text-search`）。新增图标先确认现行名，不用 npm 包里仍保留的旧别名（如 `trash-2`、`file-json`、`triangle-alert`）。
 
 | 组件 | 几何（token） | 变体 / 状态 |
 |------|---------------|-------------|
 | 图标按钮 | 28×28，r8，图标 16（列表行 / 模型行的行内操作 15） | 默认 `text-secondary` · hover `bg-hover` · 激活 `bg-active` + `accent` 图标 · 禁用 `text-tertiary`；没有文字标签的（行内操作、删除）带同名提示，稿内不画 |
 | 行（会话 / 导航 / 工作区 / 预设） | r8，内边距 7 / 10（会话行左 12；工作区行 6 / 8；预设行 5 / 10），高约 30（预设行约 29） | 默认 · hover `bg-hover` · 选中 `bg-card`（预设下拉内为 `bg-input`）· 禁用 |
-| 服务商行 | 列表卡内，行间 1px 线：行头（高 28）+ 说明行，纵向内边距 10 / 10，说明行与展开部分左缩进 21 | 收起（`chevron-down`，名称 `text-secondary`）· hover 行底 `bg-input` · 展开（`chevron-up`，名称 `text-primary`/500） |
+| 服务商行 | 列表卡内，行间 1px 线：行头（高 28）+ 按需状态行，纵向内边距 10 / 10，状态行与展开部分左缩进 21 | 收起（`chevron-down`，名称 `text-secondary`）· hover 行底 `bg-input` · 展开（`chevron-up`，名称 `text-primary`/500） |
 | 状态 chip | pill，内边距 2 / 8，`text-2xs`/600 | 运行中 `accent-soft` + `accent` · 默认 `accent-soft` + `accent`（折叠的服务商行）· 完成 `success-soft` + `diff-green` · 失败 `danger-soft` + `diff-red` · 已停止 `bg-input` + `text-tertiary` · 已中断 `bg-input` + `text-secondary` · 未获许可 / 执行结果待核实 / 作业状态未知 `warn-soft` + `warn` · 已取消 / 已跳过 `bg-input` + `text-secondary` · 等待后台 / 等待确认 `bg-input` + `text-secondary`；密钥状态：已设置 `success-soft` + `diff-green`、缺密钥 `warn-soft` + `warn`、无需密钥 `bg-input` + `text-tertiary`；说明 chip（`login shell`、`无需密钥`）`bg-input` + `text-tertiary`（`text-2xs`/400） |
-| 密钥行 | 上内边距 10：「API 密钥」`text-xs`/600 `text-tertiary`（宽 56）+ 变量名 `font-mono` `text-xs` `text-secondary`；未设置时下方一行 `triangle-exclamation-point` 13 `warn` + 提示（定宽 290 换行） | 展开的服务商行之下；无需密钥时整行不显示 |
+| 编辑服务商 · API 密钥 | 「API 密钥」`text-xs` `text-tertiary`；密码掩码输入框（高 30、`bg-input` r6、占位「粘贴新的 API 密钥（留空保持不变）」）；下方说明（缺密钥显示「当前未保存 API 密钥；填入后保存即可生效。」，已设置显示「已设置密钥；留空保持不变，输入新密钥将加密覆盖。」） | 仅编辑服务商弹窗；内建服务商隐藏接口类型 / Endpoint / 凭据标识，只保留名称与 API 密钥 |
 | 状态点 | 7（标签页：外框 7×7，内边距 1.5，内圆 4）· 8（提示行：外框 8×8，内边距 1.5，内圆 5）；外框 `radius-pill`，内圆半径由短边一半决定 | 常亮 · 呼吸（运行中）· 空心环（已中断 = 外框 `text-secondary` / 内圆 `bg-card`；已停止 = 外框 `text-tertiary` / 内圆 `bg-main`）；空心环写成「圆底 frame + 内层表面色 ellipse」 |
 | 单选环 | 14 外框，内边距 1.5，内圆 11 | 选中实心 `accent` · 未选中 `text-tertiary` 外环 + `bg-card` 内圆（模型列表；列头「默认」标明用途）· 禁用 = 与未选中同形，原因由说明行 chip 说明 |
 | 键帽 | `bg-input` r6，内边距 2 / 6，`font-mono` `text-xs` `text-secondary` | 快捷键页 |
@@ -651,8 +653,8 @@
 | 命令块 / 输出块 | `bg-input` r8，内边距 8 / 10，`font-mono` `text-xs`，行高 1.6 | 超 16 行块内滚动；错误输出可用 `text-primary`，摘要用 `text-secondary` |
 | 待发摘要 | 位于输入框上方，显示 Steer 待发条数、按序单行预览与管理按钮；暂存和待领取单独说明 | 单一 Steer 待投递队列按序排列，已认领禁单条撤回；暂存、待领取与草稿不计入待发 |
 | 发送 / 停止按钮 | 30×30 圆 r999 | 发送 `accent` + `arrow-up`（无输入时弱化为 `accent-soft` 底 + `accent` 图标）· 取消提交 / 停止 `accent` + `text-inverse` `square` 12 · 正在取消提交或停止时禁用 |
-| 上下文条 | 输入卡片内顶部；2px 轨道 `bg-input` r1 + 填充 r1 | `accent` / `warn` / `diff-red`；0% 不画填充 |
-| 上下文浮层 | `bg-input` r8，内边距 8 / 10，gap 2，宽 fit；不画描边与投影 | 悬停或聚焦上下文行显示，最多三行：首行 `text-xs`/600 `text-primary`，数据行 `font-mono` `text-xs` `text-secondary` / `text-tertiary`；移出且失焦或 Esc 隐藏，载入中不显示 |
+| 上下文条 | 与输入卡片顶部边缘结合；2px 轨道 `bg-input` r1 + 填充 r1，左右内缩 12 贴合圆角 | `accent` / `warn` / `diff-red`；0% 不画填充；未知用量留空轨道 |
+| 上下文浮层 | `bg-input` r8，内边距 8 / 10，gap 2，宽 fit；不画描边与投影 | 悬停或聚焦顶部上下文进度条显示，最多三行：首行 `text-xs`/600 `text-primary`，数据行 `font-mono` `text-xs` `text-secondary` / `text-tertiary`；移出且失焦或 Esc 隐藏，载入中不显示 |
 | 开关 | 36×20，r10，内边距 2；旋钮 16 | 开 = `accent` 轨 + `text-inverse` 旋钮在右 · 关 = `bg-input` 轨 + `text-secondary` 旋钮在左（轨道与卡面只有 1.17:1，状态靠旋钮位置分辨）· 禁用 |
 | 下拉 / 值框 | `bg-input` r6，内边距 6 / 10，高 30，宽 180（模型下拉、添加服务商的服务商与接口类型下拉整行）；`text-md` + `chevron-down` 13 `text-tertiary`（展开后 `chevron-up`） | 默认 · 展开 · 禁用；模型下拉展开后为目录表（模型 / 上下文 / 输出上限），预设下拉展开后为分组列表（§5.4） |
 | 会话标签页 | `bg-card` r8，内边距 6 / 10，gap 8 | 运行中（`accent` 点 7）/ 失败（`diff-red` 点 7）/ 已停止（空心环 7，`text-tertiary`）/ 已中断（空心环 7，`text-secondary`）/ 载入中（不画状态点） |
@@ -712,7 +714,7 @@
 | 审批请求 | 需要确认：执行命令 / 来源 / 审批模式 / 影响 / 最终参数 / 拒绝 / 允许 / 请求过期或运行撤销后不能再应答。 |
 | 并行服务 | 服务可与其他操作同时修改文件。停止任务不会终止服务。 / 拒绝 / 允许本次并行运行 / 终止作业 |
 | 未知作业 | 作业状态未知 / 请先检查进程是否已退出 / 记录作业核实 / 只记录核实，不会终止进程 |
-| 模型目标 | 发送目标已变化，确认前不会发送 / 取消 / 确认发送目标 / 确认摘要目标 |
+| 模型目标 | 发送目标待确认，确认前不会发送 / 发送目标已变化，确认前不会发送 / 取消 / 确认发送目标 / 确认摘要目标 |
 | 恢复入口 | 添加工作区 / 重新绑定 / 重试载入 / 打开模型设置 |
 | 保存与导出 | 立即保存 / 重试保存 / 分享脱敏副本 / 私有备份 / 导出救援副本 / 副本已导出，原会话仍有未保存内容 |
 | 工具核实 | 执行结果待核实 / 查看变更 / 记录核实结果 / 已生效 / 未生效 / 部分生效 |
@@ -720,7 +722,7 @@
 | 运行提示 / 停止提示 | 正在生成… / 等待后台命令 / 等待确认 / 正在重试… / 正在压缩… / 取消压缩 / 正在停止… / 已停止 / 已中断 / 已完成 |
 | 载入提示 | 正在载入会话… |
 | 空会话列表 | 还没有会话 / 发送第一条任务后会出现在这里。 |
-| 快速开始 | 试试这样问 / 说明当前仓库的模块结构 / 修复当前失败的测试 / 检查没有测试覆盖的改动 |
+| 快速开始 | （已移除）新会话页不再显示「试试这样问」与三个建议按钮 |
 | 标题栏标签页工具提示 | 关闭会话（`x` 图标按钮，稿内不画） |
 | 侧栏导航（v1.13） | 新任务 / ⌘⇧N / 文档 |
 | 侧栏工作区动作提示 | 新会话 ⌘⇧N / 移除工作区 / 添加工作区 / 归档会话（工作区行操作仅 hover 时显示；点击行折叠/展开会话列表） |
@@ -734,15 +736,16 @@
 | 设置导航 | 应用：常规 / 模型 / 快捷键；系统：会话 / 关于；品牌行「设置」 |
 | 设置 · 常规 | 界面：主题 / 界面字号 / 状态条；主题说明「跟随系统，或固定为深色 / 浅色。」，字号说明「界面文字按比例缩放，终端与代码块同比例跟随。」，状态条说明「在窗口底部显示工作区路径、分支与版本。」；工作区：数据目录 /「存放会话、模型配置与附件。」/ 审批模式 /「启用工程操作后，读取与写入自动允许；执行命令前请求确认。」；终端：字体 / 字号 / 回滚行数；说明「未安装时回退系统等宽字体。」/「终端 rail 与输出块共用。」/「超出后最早的输出被丢弃。」 |
 | 设置 · 快捷键 | 新会话 / 命令面板 / 终端 rail 开关 / 发送 / 调整方向 / 关闭最上层弹层 / 面板内移动与执行；说明「非 macOS 平台把 ⌘ 换成 Ctrl。快捷键暂不可自定义。」 |
-| 设置 · 模型 | 添加服务商；展开行内操作提示「测试连接」「编辑」「删除」；模型数「N 个模型」；密钥行「API 密钥」+ 变量名；模型表「模型」「添加模型」/「收起」、「默认」「模型」「上下文」「输出上限」；表单「上下文窗口」「输出上限」「取消」「添加」 |
-| 模型密钥提示 | 设置这个环境变量后重启 gax，模型才可用。 |
+| 设置 · 模型 | 添加服务商；展开行内操作提示「测试连接」「编辑」「删除」；模型数「N 个模型」；仅按需状态行（缺密钥 / 正在刷新模型列表… / 模型列表已过期 / 正在测试连接… / 连接失败：<原因> / 短暂成功提醒「模型列表已刷新」「连接正常」约 3 秒自动消失）；模型表「模型」「添加模型」/「收起」、「默认」「模型」「上下文」「输出上限」；表单「上下文窗口」「输出上限」「取消」「添加」；卡片不内联 API 密钥输入，常态不显示已设置 / 无需密钥 / 发现已缓存 |
+| 模型密钥提示 | 更新 API 密钥；留空保持不变，输入新密钥将覆盖已保存密钥。 / 修改服务商配置；API 密钥留空保持不变。 / 当前未保存 API 密钥；填入后保存即可生效。 / 已设置密钥；留空保持不变，输入新密钥将加密覆盖。 / 本地加密数据库不可用，无法保存 API 密钥 |
 | 添加模型的输入提示 | 选择或输入模型 ID / 填入供应商文档里的模型 ID |
-| 空模型列表 | 还没有添加 <服务商> 模型 / 填入模型 ID 后点「添加」，它会出现在这里。 |
-| 测试连接 | 正在测试… / 连接正常 / 连接失败：<原因>；密钥未设置时显示「缺密钥」提示；无模型时禁用 |
-| 空服务商列表 | 还没有添加服务商 / 点「添加服务商」选一个内建服务商，或填自定义地址；添加后在这里为它添加模型。 |
-| 添加服务商弹窗 | 添加服务商 / 编辑服务商；说明「密钥不在这里填写，只填读取它的环境变量名。」；字段：服务商（提示「内建服务商会预填下面的字段」）/ 名称（选预设预填，自定义占位「我的服务商」）/ 接口类型（自定义可选当前已注册协议类型，精简核心内置 OpenAI 兼容 / Anthropic；内建预设只读锁定）/ Endpoint（占位「填服务商文档里的 API 地址」）/ 密钥环境变量（说明「密钥从这个环境变量读取，不保存到 gax。」）；取消 / 添加 / 保存 |
-| 预设分组与选项 | 自定义；官方 API：Anthropic / OpenAI / Google Gemini / DeepSeek / 智谱 GLM / Kimi / MiniMax；网关：OpenCode Go / Command Code / OrcaRouter；本地：Ollama；离线：Demo |
-| 添加服务商校验 | 名称不能为空；Endpoint 需为 http:// 或 https:// 地址；密钥环境变量需为合法变量名；校验失败在字段下显示，不关闭弹窗 |
+| 空模型列表 | 还没有添加 <服务商> 模型 / 填入模型 ID 后点「添加」，它会出现在这里。 /（启用发现的服务商）填入并保存 API 密钥后会自动发现可用模型；也可点「添加模型」手动指定。 |
+| 测试连接 | 正在测试连接… / 连接失败：<原因> / 连接正常（卡片内绿色短暂提醒约 3 秒后自动消失）；密钥未设置时显示「缺密钥」chip；无模型时禁用 |
+| 刷新模型列表 | 正在刷新模型列表… / 模型列表已过期 / 模型列表已刷新（卡片内绿色短暂提醒约 3 秒后自动消失）；常态不显示缓存成功文案 |
+| 空服务商列表 | 还没有添加服务商 / 点「添加服务商」选一个内建服务商并填入 API 密钥即可；模型会自动发现，自定义服务商可填地址与凭据标识。 |
+| 添加服务商弹窗 | 添加服务商 / 编辑服务商；添加态说明「内建服务商只需填 API 密钥；自定义可展开高级字段。」，内建编辑态说明「更新 API 密钥；留空保持不变，输入新密钥将覆盖已保存密钥。」，自定义编辑态说明「修改服务商配置；API 密钥留空保持不变。」；内建预设（添加态）：服务商（提示「内建服务商已内置接口与地址」）+「API 密钥」（密码掩码，占位「粘贴 API Key」，说明「已内置 <名称> 的接口、地址与模型发现；密钥加密保存在本地数据库，保存后立即生效。」）/ 无需密钥提示；自定义添加 / 自定义编辑态：名称（占位「我的服务商」）/ 接口类型（动态列出已注册协议，编辑只读）/ Endpoint（占位「填服务商文档里的 API 地址」）/ 凭据标识（占位 `OPENAI_API_KEY`，说明「仅作为本地数据库键名，不读环境变量。」）；内建编辑态：仅名称 +「API 密钥」（占位「粘贴新的 API 密钥（留空保持不变）」，说明当前未保存 / 已设置密钥），隐藏接口类型 / Endpoint / 凭据标识；取消 / 添加 / 保存 |
+| 预设分组与选项 | 自定义；官方 API：Anthropic / OpenAI / Google Gemini / DeepSeek / 智谱 GLM / Kimi / MiniMax / MiniMax（中国站）；网关：OpenCode Go / Command Code / OrcaRouter；本地：Ollama；离线：Demo |
+| 添加服务商校验 | 内建预设：API 密钥不能为空（「请填入 API 密钥」）；自定义 / 编辑：名称不能为空；Endpoint 需为 http:// 或 https:// 地址；凭据标识需为合法变量名；校验失败在字段下显示，不关闭弹窗 |
 | 移除服务商确认 | 标题「移除服务商「<名称>」？」；稿例「仅从 gax 移除 DeepSeek 和 2 个模型，不影响服务商账号。1 个会话正在使用该服务商；移除后下一次请求前需选择可用模型。无可用替代，默认模型将留空。」；按 §5.4 的实际影响更新；取消 / 移除服务商 |
 | 移除模型确认 | 标题「移除模型「<名称>」？」；说明「仅从 gax 移除 <服务商> 的模型 <模型 ID>，不影响服务商账号。」；按 §5.4 追加受影响会话与默认模型影响；取消 / 移除模型 |
 | 设置读取失败 | 「models.yml 无法解析，已拒绝读取：<原因>。」/「列表不会回退为空，添加服务商在修复前不可用。」/ 重试；修复指引「修复或移除这个文件后点「重试」：」/ `~/.gax/models.yml` /「损坏时不会覆盖原文件。」 |
@@ -758,9 +761,9 @@
 | 设计视口 | 1180×780 |
 | 最小支持宽度 | 800×600；低于时窗口不再缩小（不支持更窄，不横向滚动） |
 | 断点 | ≥1180：侧栏默认 264，rail 基准宽 400；960–1179：rail 360，开 rail 且宽 <1130 时自动收起侧栏；800–959：默认收起侧栏，开 rail 时保持收起，rail 300。侧栏与 rail 宽度可分别拖拽 200–420 / 260–640，断点默认值只在跨断点时重置，同断点保留手动宽度；夹紧时始终保留主卡片 ≥320。消息列与输入卡同宽，取主卡片可用宽（按当前实际侧栏/rail 宽计算）减 48 与 840 中较小者 |
-| 窄窗 | `pg-narrow`：800−左右各 8−rail 300−间距 8−消息左右各 24 = 428。正文、原因与展开输出折行，气泡不超过列宽 80%；折叠卡参数、模型名与分支可省略，完整值可聚焦查看。优先保留状态、待发入口、快捷键及停止按钮，建议按钮换行 |
+| 窄窗 | `pg-narrow`：800−左右各 8−rail 300−间距 8−消息左右各 24 = 428。正文、原因与展开输出折行，气泡不超过列宽 80%；折叠卡参数、模型名与分支可省略，完整值可聚焦查看。优先保留状态、待发入口、快捷键及停止按钮 |
 | 弹层 | `pg-settings-narrow`：800×600 时弹窗 760×560，导航 200，标题和操作不随内容滚走。长表单、展开预设及待发 / 暂存列表均须在限高内可达 |
-| 最小可点区域 | 图标按钮 28×28；标签关闭、工作区添加 / 新会话 / 移除、归档均为独立 28×28 框，不以透明扩边互相覆盖。圆钮 30×30，开关 36×20，行高 ≥28。状态 chip 不可点；建议按钮和模型选择按钮可聚焦、可键盘激活 |
+| 最小可点区域 | 图标按钮 28×28；标签关闭、工作区添加 / 新会话 / 移除、归档均为独立 28×28 框，不以透明扩边互相覆盖。圆钮 30×30，开关 36×20，行高 ≥28。状态 chip 不可点；模型选择按钮可聚焦、可键盘激活 |
 | 焦点环 | 2px `text-secondary`，外偏移 2，跟随控件圆角；仅键盘焦点呈现 |
 | 溢出策略 | 页面级禁止；消息列、会话列表、终端内容区、设置导航与正文各自内滚动；单行路径与命令省略号；会话列表选中行标题一律定宽截断（定宽 = 行内容宽 − chip − 归档 28 − 间距 − 6；带归档按钮 `pg-stopped` / `pg-failed` / `pg-tool-unknown` / `pg-interrupted` 96、`pg-completed` / `pg-workspace-missing` 150，运行态无归档按钮 `pg-run` / `pg-rail` / `pg-rail-exited` / `pg-narrow` 140、`pg-waiting` / `pg-canceling` 128；稿内以定宽 + `clip` + `nowrap` 表达，省略号字形由实现侧渲染；被截断的会话标题在悬停或键盘聚焦时以提示显示完整值，锚在标题上方、不占布局、Esc 关闭，静态稿不画）；模型名 / 模型 ID 与 Endpoint / 错误原因按定宽换行 |
 | 消息列滚动与聚焦 | 消息列可点击聚焦；焦点在列内时 Home / End / PageUp / PageDown / Up / Down 滚动（翻页 80%、步进 48px，翻页 / 步进与滚轮一样关闭粘底跟随）；End 与提交（Prompt / Steer / 继续请求）重新启用跟随；输入框保留自身键位 |
@@ -768,7 +771,7 @@
 | 剪贴板与附件 | 剪贴板图片粘贴仅 macOS 宿主提供（文本优先，临时文件 `gax-clip-*` 清理）；附件保存中 / 失败禁用发送；图片预览 760 宽、720×480 上限，Esc / 关闭 / 切换标签释放流 |
 | 移动端 | 不适用（桌面单窗口） |
 | 快捷键 | ⌘⇧N 新会话 · ⌘K 命令面板 · ⌘T 终端 rail 开关 · ⌘回车 发送或投递调整方向（Steer） · Esc 关闭最上层弹层 · ↑ ↓ Enter 在面板内导航执行；非 macOS 平台 ⌘ 换 Ctrl；显示当前有效键位 |
-| 键盘与焦点 | 输入法组词优先。Tab 按阅读顺序到达建议、待发入口、工具展开与核实、审批应答与目标确认、取消提交、终止或核实作业、草稿选择、保存与导出、取消压缩、上下文统计和圆钮；Enter / 空格激活按钮。模态打开后焦点进入并限制在顶层，关闭返回触发控件，原项消失则落在相邻项或列表标题。终端焦点下普通输入只进用户 PTY |
+| 键盘与焦点 | 输入法组词优先。Tab 按阅读顺序到达待发入口、工具展开与核实、审批应答与目标确认、取消提交、终止或核实作业、草稿选择、保存与导出、取消压缩、上下文统计和圆钮；Enter / 空格激活按钮。模态打开后焦点进入并限制在顶层，关闭返回触发控件，原项消失则落在相邻项或列表标题。终端焦点下普通输入只进用户 PTY |
 | 辅助技术 | 纯图标提供含对象的名称，开关、选中、展开和禁用原因可读。任务切换、停止收口、待发 / 暂存 / 待领取数与阻塞变化按状态播报，不逐 token 播报；减少动效时运行点常亮，停止光标闪烁 |
 | 最小字号 | 正文与控件 13（`text-md`）；说明与元信息 11（`text-xs`）；10（`text-2xs`）仅限 chip 与等宽百分比 |
 | 对比度 | 文字与其底 ≥ 4.5:1（WCAG AA；10–13px 均按普通文本计），图标与控件边界 ≥ 3:1；soft 底按实际所在表面合成后计算（卡面上叠 `bg-card`，侧栏行与侧栏 chip 叠 `bg-sidebar`）。新组合入稿前按此门槛计算并记录 |
@@ -790,7 +793,7 @@
 
 ## 8.3 设计缺口台账
 
-以下为对照架构 v4.19 与 Go 内核设计 v2.18 的已知差异（v1.21，2027-01-01；内容基线 v1.13 起累积）。`.pen/gax.ax` 已于 2026-12-29 同步单 Steer 输入通道、数据目录与快捷键文案，并于 2026-12-31 同步 v1.16 会话窗口增量（图片预览弹层无独立稿页，TC-49）。批次 2 桌面实现已接入 Kite（伪版本 `v1.5.3-0.20261230152923-4b631661e9a8`，对应 `main` 提交 `4b631661`），并在真实原生窗口截取关键状态做初步自检（实测证据与未执行项见 [实现批次 §3.3](../batches.md)）；本节 `fixed` 仍只表示稿/规范差异消除，不代表全部真机验收完成。§5.1 是稿件索引，不计作行为或视觉验收证据。G28 的终端引擎与 G36 的 Kite 分别见 TC-19、TC-22。G37–G91 仅同步行为与验收口径，动态状态沿用既有交互位置，不声称稿件覆盖了竞态和失败路径。
+以下为对照架构 v4.20 与 Go 内核设计 v2.19 的已知差异（v1.22，2027-01-01；内容基线 v1.13 起累积）。`.pen/gax.ax` 已于 2026-12-29 同步单 Steer 输入通道、数据目录与快捷键文案，并于 2026-12-31 同步 v1.16 会话窗口增量（图片预览弹层无独立稿页，TC-49）。批次 2 桌面实现已接入 Kite（伪版本 `v1.5.3-0.20261230152923-4b631661e9a8`，对应 `main` 提交 `4b631661`），并在真实原生窗口截取关键状态做初步自检（实测证据与未执行项见 [实现批次 §3.3](../batches.md)）；本节 `fixed` 仍只表示稿/规范差异消除，不代表全部真机验收完成。§5.1 是稿件索引，不计作行为或视觉验收证据。G28 的终端引擎与 G36 的 Kite 分别见 TC-19、TC-22。G37–G91 仅同步行为与验收口径，动态状态沿用既有交互位置，不声称稿件覆盖了竞态和失败路径。
 
 状态枚举沿用四态口径：`open`（已确认差异，尚未处理）/ `decided`（已裁决处理方案，待执行）/ `fixed`（附改稿证据关闭稿/规范差异）/ `wontfix`（裁决不处理并说明原因）。注意：**本表 `fixed` 仅表示稿与规范文案/结构差异已消除**，不代表真机截图验收或行为测试已通过；真机与行为验收仍按 §8.2 与架构 §9.2 单独以 `未执行 / 通过 / 失败 / 不可验证` 记录（当前均未执行）。`decided` 行自 2027-01-01 起一律带括注：`规范已改，稿面未同步`（等稿面回写，见 §8.4）/ `实现已落地`（等真机或截图证据）/ `复用既有交互位，关闭依赖行为验收证据`（静态稿无法表达时序与失败路径）/ `部分执行`（剩余受 ax 格式限制）；裁决不做或推迟的行改记 `wontfix`，规范已补且稿面无需改动的行改记 `fixed`。
 
@@ -832,7 +835,7 @@
 | TC-34 | 文档视图 `docs-page` | 侧栏「文档」打开当前工作区 `README.md` / `readme.md` / `docs/README.md` / `docs/index.md`（≤1 MiB），Markdown 渲染，覆盖主卡片并保持会话挂载；切换标签自动关闭；无工作区 / 未找到 / 超限 / 读取失败各有错误文案 | 规范 §5.3 已定义；`.pen/gax.ax` 无该页（38 页计数不变）。实现已完成并有 `internal/ui/v113_host_interactions_test.go` 覆盖打开 / 关闭与无工作区、未找到、超限三类错误态；读取失败态与真机截图验收仍记 `未执行` | decided（无稿页，实现已落地） |
 | TC-35 | 侧栏 / rail 宽度 | 侧栏可拖 200–420（默认 264，手柄 `sidebar-resize`），rail 可拖 260–640（默认按断点 400/360/300，手柄 `rail-resize`）；断点默认只跨断点重置，主卡片始终 ≥320；宽度不持久化 | 规范 §5.2/§7.2 已定义；稿面固定 264/400。实现已落地；稿面与真机截图验收待补 | decided（规范已改，稿面未同步） |
 | TC-36 | 终端 rail 视觉与 `term-bg` | 去掉外卡/头行/脚注，仅保留内部 `term-bg` 卡片 r12 内边距 16/12；操作改右键菜单（终止用户终端 / 收起终端 ⌘T）；`term-bg` 亮 `#F8F7F3` / 暗 `#161514`；输入窗口卡片圆角改 `radius-surface` | `.pen/gax.ax` 已同步 `term-bg` token 值（v1.13）；稿面的头行/脚注/r14 与输入卡片 r14 未改。实现已落地；真机截图验收未执行 | decided（token 已同步，稿面结构未同步） |
-| TC-37 | 添加工作区 / 重新绑定弹窗 | 使用宿主 `AppOptions.PickDirectory` 原生文件夹选择器（挂载自动打开、路径块、错误行、添加空值禁用、只接受存在目录）；重新绑定选中有效目录即 `ConfirmRebind` | 规范 §5.4 已定义；稿面仍为文本输入框。实现已落地（`cmd/gax/desktop.go` 映射 Kite `OpenFile` `AllowDirectories`）；真机交互验收未执行 | decided（规范已改，稿面未同步） |
+| TC-37 | 添加工作区 / 重新绑定弹窗 | 使用宿主 `AppOptions.PickDirectory` 原生文件夹选择器（添加工作区点击「选择文件夹…」打开、重新绑定挂载自动打开；路径块、错误行、添加空值禁用、只接受存在目录）；重新绑定选中有效目录即 `ConfirmRebind` | 规范 §5.4 已定义；稿面仍为文本输入框。实现已落地（`cmd/gax/desktop.go` 映射 Kite `OpenFile` `AllowDirectories`）；真机交互验收未执行 | decided（规范已改，稿面未同步） |
 | TC-38 | 彻底删除会话确认 | 归档会话保留原文案；非归档活动会话文案改为「只从本机彻底删除这条会话及其消息（会先归档再删除）…」，提交走先归档再删除 | 规范 §5.4/§6.4 已定义；稿面只有归档态样本。实现已落地；归档后清理中断仍按「已删除，清理未完成」重试 | decided（规范已改，无活动会话稿样） |
 | TC-39 | 原生红绿灯与 `TitleBarHidden` | 保持系统原生红绿灯、不绘制假控件；`cmd/gax/trafficlights_darwin.go` 在主线程用 AppKit `standardWindowButton` 垂直对齐到 44pt 标题栏中心，其他平台空操作 | 规范 §5.2 已更新（原「仅由 Kite 提供 y 偏移配置」改为宿主原生对齐）；仅 go:build desktop && darwin 生效。真机截图验收未执行 | decided（实现已落地，真机未验） |
 | TC-40 | 设置 · 终端页与常规页 | v1.15 把终端配置卡（字体 / 字号 / 回滚行数）迁移到常规页「终端」分组卡，移除设置导航的「终端」项与独立终端设置页 | 规范 §5.4、§6.4 与实现已按迁移落地；`.pen/gax.ax` 仍含 `pg-settings-terminal` 页与各处「终端」导航项（38 页计数不变），稿面待移除。真机截图验收未执行 | decided（规范已改，稿面未同步） |
@@ -845,6 +848,11 @@
 | TC-47 | 用户气泡 · 附件标签 | 用户条目中的 `message.Attachment` 在气泡内按提交顺序渲染为附件标签（`file-text` 13 +「图片 · PNG · 1.1 MB」/「文件 · PDF · 19.5 KB」：类别、子类型大写、JPEG 显示 JPG、大小复用工具卡字节格式），纯附件提交也生成无文本的气泡；只读 `Blob` 元数据，不加载字节、不生成缩略图；系统说明与助手消息不渲染附件，仅模型可见的工具结果图片不渲染 | 规范 v1.16 已并入 §5.3 用户消息、§5.4 图片预览、§5.5、§6.4；`.pen/gax.ax` `pg-completed` 用户气泡已加附件标签示例（`file-text`）。纯函数（保序、纯附件气泡、说明 / 助手不附带、载荷容错）与渲染自动化测试已通过；真机窗口已验证 2026-12-31 | fixed（规范与稿面已同步；真机已验证） |
 | TC-48 | 消息列 · 本地命令输出与续跑记录 | 历史中 `Source=command` 的非模型 note（本地斜杠 / 扩展命令的输出）在原位置渲染为 `bg-input` 卡：「本地命令」标签 + 等宽 `text-xs` 命令行回显（`HistoryItem.Command`，旧记录缺失时不显示）+ 输出正文；`Summary=continue` 的续跑 note 渲染为「续跑 · 继续请求」说明行。两者都是内核已持久化的历史，随分支选择（挂在当前叶链上的非推进 note）与增量拉取一并显示，不进模型、不改写历史 | 规范 v1.16 已并入 §5.3 消息列、§5.5、§6.4 与架构 §5.4 / §8.1；`.pen/gax.ax` `pg-stopped` 已加本地命令输出卡示例，续跑行复用说明行样式。纯函数（分支选择保留、顺序、键稳定）、命令回显编解码往返与渲染自动化测试已通过；真机窗口已验证本地命令输出卡、`/vis-status` 命令回显与真实续跑输入后的「续跑 · 继续请求」行并截图 `s6b-continue-note.png`（2026-12-31） | fixed（规范与稿面已同步；真机与自动化均已验证） |
 | TC-49 | 输入区附件与预览 | 输入卡片内上下文行下方、输入行上方以 `Flow` 渲染每项附件 chip：文件名、状态「正在存入本地… / 已存入本地 / 保存失败」、失败重试、移除；保存中 / 失败项禁用发送并提示，提交只消费已保存引用且不误清新加项；支持文件拖入、选择器添加与 Cmd/Ctrl+V 粘贴剪贴板图片（剪贴板同时有文本时文本粘贴优先；宿主 `AppOptions.ReadClipboardImage` 读取 AppKit `generalPasteboard` 的 `NSImage` 并转 PNG，临时文件以 `剪贴板图片.*` 命名并在存入 / 移除 / 退出后清理，启动清理超过 24h 的 `gax-clip-*` 残留；剪贴板图片粘贴仅 macOS 宿主实现）；已保存的 PNG / JPEG / GIF / WebP 图片从 chip 或用户气泡打开 760 宽预览弹层（`ImageView` 720×480 上限），Esc / 关闭 / 切换标签释放 `OpenAttachment` 流；WebP 经 `golang.org/x/image/webp` 解码预览，其余 `image/*` 以 tooltip 说明；新会话页增加「添加图片」入口，拖入或选择 / 粘贴后立即创建会话并把草稿文本与图片路径交给新会话 composer 保存；无工作区或打开会话失败时保留草稿与已选图片路径，并在新会话页 / 无工作区页以「待附加」chip 显示文件名、支持逐项移除；确认添加工作区且无活动会话时自动打开会话并保留草稿与附件，不自动提交；带图文本提交等待全部附件保存后再发送，附件保存失败则停在可重试 / 移除状态 | 规范 v1.16 已并入 §5.3 新会话与输入窗口、§5.4 图片预览与待附加续跑、§5.5、§6.4、§7.2 与架构 §5.4 / §8.1；`.pen/gax.ax` 已同步 `pg-new`「添加图片」、`pg-no-workspace` 待附加 chip、`pg-run` 附件 chip，图片预览弹层无独立稿页（§5.4）。实现与自动化测试覆盖附件 chip 生命周期、延迟路径续跑、临时文件退出清理 / 24h 扫描、WebP 解码 / 流释放与剪贴板粘贴 / 文本优先；AppKit 取图桥 `NSImage → NSBitmapImageRep → PNG` 已在独立命名 pasteboard 上验证（不触碰系统剪贴板）；`THIRD_PARTY_NOTICES` 已登记 `golang.org/x/image v0.41.0`（BSD-3-Clause）；真机窗口已验证输入区附件 chip、320×180 PNG 与 WebP 图片预览弹层、新会话「添加图片」入口与无效工作区失败后的待附加 chip / 添加工作区自动续跑（`01a`/`01b`/`01b2` 截图）、隔离命名 pasteboard 的 `Cmd+V` 图片粘贴 chip（`s4d`）2026-12-31；真实 `generalPasteboard` 取图经保存/恢复原 items 的桌面测试 `TestReadClipboardImageGeneralPasteboardRoundTrip` 验证（2026-12-31） | fixed（规范与稿面已同步；图片预览弹层无独立稿页；所有自动化真机路径已验证） |
+| TC-55 | 会话 · 目标待确认与工程操作提示文案（v1.24） | 区分首次未确认与已确认后变化：`Snapshot.TargetChanged=false` 显示「发送目标待确认，确认前不会发送」，`TargetChanged=true` 显示「发送目标已变化，确认前不会发送」；顶部「工程操作未启用」横幅增加说明「仅支持只读对话；启用后才能修改文件或运行命令，执行前仍按审批规则确认。」 | 规范已并入 §5.3 状态流与 §5.4 确认发送目标 / 首次启用工程操作；UI 测试覆盖两种目标标题与工程横幅说明，SDK K43 覆盖 `TargetChanged` 首次 / 端点变化 / 确认清除 | fixed（文档、实现与测试已同步；`.pen/gax.ax` 文案未同步） |
+| TC-54 | 会话 · 目标未确认首次提交保护（v1.24） | 新会话新聊天草稿的自动提交等待首帧快照；`Snapshot.TargetConfirmed=false` 时不进入提交 / 运行，保留草稿与已选图片并显示「发送目标未确认，请先确认发送目标。」；手动提交同样在未确认时拒绝并保留草稿。目标确认横幅描述按列宽换行，确认按钮不溢出 | 规范已并入 §5.3 状态流与 §5.4 确认发送目标；UI 自动化覆盖未确认提交 / 延迟自动提交不产生历史或 in-flight；目标身份、确认与 `target_unconfirmed` 行为继续由 SDK 1E / 1F 验收覆盖 | fixed（UI 与规范已落地；既有失败会话确认后仍需用户重新发送） |
+| TC-53 | 会话 · 新会话页清理与上下文进度条结合（v1.24） | 上下文进度条与输入卡片顶部边缘结合：2px 轨道内嵌卡片顶边、左右内缩 12 贴合圆角，填充按百分比计算；移除内联百分比文字与「—」占位符，未知用量保留空轨道且不绑定浮层（会话页用量已知时仍显示浮层与压缩/添加图片操作）；新会话与会话 composer 的输入行移除最左 `text-cursor-input` 竖线图标；移除新会话底部「试试这样问」标签与三个建议按钮 | 规范 v1.24 已并入 §5.3、§5.4、§6.4 与 `DESIGN.md` §3；`.pen/gax.ax` `pg-new` 仍画 `text-cursor-input`、卡片内上下文行与快速开始行，稿面待设计画布工具链回写；相关 UI 测试已覆盖顶部几何、填充宽度、空轨道与不存在性 | decided（规范与实现已落地，稿面未同步） |
+| TC-52 | 设置 · 模型密钥本地加密 SQLite 与简化配置（v1.24） | API 密钥以 AES-256-GCM 加密存入数据目录 `<DataDir>/gax.db`（主密钥 `<DataDir>/gax.db.key` 0600），不读取环境变量也不使用系统 Keychain；卡片不内联密钥输入、常态不显示已设置 / 发现已缓存，仅按需显示缺密钥 / 刷新中或过期 / 测试中或失败；刷新模型列表成功「模型列表已刷新」与测试连接成功「连接正常」改为卡片内绿色短暂提醒约 3 秒后自动消失，不写顶部常驻 notice；内建服务商编辑弹窗只保留名称与 API 密钥，隐藏接口类型 / Endpoint / 凭据标识，API 密钥仅在编辑弹窗更新（留空保持不变）；保存后即时生效并跨重启保留 | 规范 v1.24 已并入 §5.4、§6.4 与架构 §5.1/§7.1/§7.3、内核 §1.2/§2；`.pen/gax.ax` 仍画环境变量文案与旧密钥提示，稿面待设计画布工具链回写 | decided（规范与实现已落地，稿面未同步） |
+| TC-51 | 设置 · 模型配置简化（v1.23） | 内建预设仅需 API Key；添加后自动补全内置接口 / Endpoint / 凭据标识 / 发现与种子模型；密钥写入本地加密数据库（v1.24）并即时更新 KeyState，不需要重启；卡片内联保存密钥并自动刷新模型发现；预设表补齐 | 规范 v1.23 已并入 §5.4、§5.5、§6.4 与架构 §7.1 / 内核 §1.2；`.pen/gax.ax` 的 `pg-settings-model-add` 仍画名称 / 接口类型 / Endpoint / 密钥环境变量四个字段，`pg-settings-model-nokey` 仍画「设置这个环境变量后重启 gax」提示；稿面待设计画布工具链回写 | decided（规范与实现已落地，稿面未同步） |
 | TC-50 | 输入框 · 斜杠 / Skill / @file 补全 | 草稿以 `/` 开头且尚无空白参数时，在输入卡片内显示候选列表（扩展命令 `/name` 与 `/skill:<name>`，大小写不敏感前缀过滤，最多 8 项）；草稿末尾 token 以 `@` 开头时显示当前工作区（或活动会话 CWD）的相对文件路径候选（后台 WalkDir 缓存、跳过隐藏 / 依赖 / 构建目录、最多 2000 文件 / 8 层，前缀优先再子串匹配，接受后替换 `@query` 为相对路径 + 空格）；↑↓ 选择、Tab / Enter 填入不直接发送、Esc 关闭并抑制同一前缀直到草稿离开；点击候选同样填入并回焦输入框；输入由 TextArea OnKey 拦截，Cmd/Ctrl+Enter 仍发送；新会话与会话 composer 共用；`@` 仅作为纯文本路径插入，不创建附件引用或上下文 | 规范 v1.16 已并入 §5.3 输入窗口、§5.4、§5.5、§6.4、§7.2 与架构 §5.4 / §8.1（`@file` 纯文本边界）；`.pen/gax.ax` `pg-run` 已同步内联补全候选列表与 `@render` 示例。自动化测试覆盖命令 / Skill 与 @file 过滤、token 边界、渲染 / 键盘 / 点击 / 抑制 / 点击回焦及后台文件索引缓存；真机窗口已验证 `/vis-status` 与 `@a → a.go 工作区文件` 候选显示，`@` 候选 `Down+Enter` 插入 `b.go`、候选点击插入 `a.go` 后焦点回输入框并接受字符、`Esc` 关闭候选并抑制（`s5d-completion-accepted.png`）2026-12-31；`Up` / `Tab` 仍仅自动化测试 | fixed（规范与稿面已同步；真机验证 Down/Enter/点击回焦/Esc，Up/Tab 以自动化测试为证据） |
 新增交互优先复用 `DESIGN.md` §3 与 `desktop.md` §4–§5 的视觉语言与既有弹层宽度档位（400 / 480 / 760）；确需独立页面时按 `DESIGN.md` §8.1 登记并更新本表后才关闭差异。
 

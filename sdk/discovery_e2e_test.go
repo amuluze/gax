@@ -101,7 +101,7 @@ func newDiscoveryRuntime(t *testing.T, dir string) (sdk.Runtime, *discoveryFake,
 	srv := httptest.NewServer(http.HandlerFunc(fake.handler))
 	t.Cleanup(srv.Close)
 	t.Setenv(discoveryKeyEnv, discoveryKey)
-	r, err := sdk.New(t.Context(), sdk.Options{DataDir: dir})
+	r, err := sdk.New(t.Context(), sdk.Options{DataDir: dir, Auth: testEnvAuth{}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -230,7 +230,7 @@ func TestDiscoverySecondRuntimeServesCacheWithoutNetwork(t *testing.T) {
 	hits := fake.listHits.Load()
 	fake.fail.Store(true) // any network fetch would now fail the test
 
-	r2, err := sdk.New(ctx, sdk.Options{DataDir: dir})
+	r2, err := sdk.New(ctx, sdk.Options{DataDir: dir, Auth: testEnvAuth{}})
 	if err != nil {
 		t.Fatal(err)
 	}

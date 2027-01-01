@@ -7,13 +7,14 @@ import (
 )
 
 var (
-	ErrCatalogConflict      = errors.New("model catalog: revision or file content changed")
-	ErrCatalogCorrupt       = errors.New("model catalog: models.yml is unreadable or corrupt")
-	ErrCatalogNotFound      = errors.New("model catalog: provider or model not found")
-	ErrCatalogInvalid       = errors.New("model catalog: invalid specification")
-	ErrCatalogClosed        = errors.New("model catalog: runtime is closed")
-	ErrDiscoveryUnavailable = errors.New("model catalog: discovery unavailable")
-	ErrDiscoveryFailed      = errors.New("model catalog: discovery failed")
+	ErrCatalogConflict            = errors.New("model catalog: revision or file content changed")
+	ErrCatalogCorrupt             = errors.New("model catalog: models.yml is unreadable or corrupt")
+	ErrCatalogNotFound            = errors.New("model catalog: provider or model not found")
+	ErrCatalogInvalid             = errors.New("model catalog: invalid specification")
+	ErrCatalogClosed              = errors.New("model catalog: runtime is closed")
+	ErrCredentialStoreUnavailable = errors.New("model catalog: credential store unavailable")
+	ErrDiscoveryUnavailable       = errors.New("model catalog: discovery unavailable")
+	ErrDiscoveryFailed            = errors.New("model catalog: discovery failed")
 )
 
 type CatalogRevision uint64
@@ -101,6 +102,7 @@ type ProviderPreset struct {
 	APIType         string
 	DefaultEndpoint string
 	EnvVar          string
+	Discovery       string // 内置模型发现方式；空表示不启用
 	LockedAPIType   bool
 	Models          []ModelSpec
 }
@@ -138,6 +140,11 @@ type Catalog interface {
 	SetDefaultModel(ctx context.Context, ref ModelRef, expectedRevision CatalogRevision) (CatalogRevision, error)
 	Impact(ctx context.Context, ref ModelRef) (CatalogImpact, error)
 	TestConnection(ctx context.Context, providerID, modelID string) (ConnectionTestResult, error)
+	// SaveProviderKey persists a static API key for the provider's credential
+	// label in the configured encrypted credential store (or an injected
+	// AuthResolver's APIKeyStore). It never writes the secret to models.yml,
+	// never reads environment variables, and does not change CatalogRevision.
+	SaveProviderKey(ctx context.Context, providerID, apiKey string) error
 	// RefreshDiscovery refreshes discovered models and capabilities for one provider
 	// (or all discovery-configured providers when providerID is empty), persists
 	// them in the cache, and publishes the updated catalog view.
