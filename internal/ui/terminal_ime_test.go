@@ -34,27 +34,21 @@ func TestTerminalKIMEMarkedEnterAndCommitThroughTester(t *testing.T) {
 	}
 	defer s.Close(context.Background())
 
-	rail := &TerminalRail{
-		sess: s,
-		pal:  DarkPalette(),
-		snap: s.Snapshot(),
-	}
-	ime := &railIME{rail: rail}
+	rail := NewTerminalRail(func(func()) bool { return true }, nil, "", DarkPalette())
+	rail.sess = s // inject the session; the view's resize driver applies snapshots through the rail
+	rail.snap = s.Snapshot()
 
+	// The production view: kite/ui/terminal hosts the IME surface and routes
+	// keys through ptyDriver into the real /bin/sh PTY.
 	var termNode *kui.Node
 	tester := kui.NewTester(func() {
 		root := kui.Column().Width(600).Height(400)
 		root.Children(func() {
-			g := kui.Column().Width(560).Height(320).IMESurface(ime).OnKey(func(ev kui.KeyEvent) bool {
-				_ = s.WriteKey(KeyEventToTerm(ev))
-				return true
-			})
-			g.Focusable(true)
+			g := rail.newViewOnUI().Node().Width(560).Height(320)
 			g.Key("term-focus")
 			termNode = g
 		})
 	}, 600, 400)
-	_ = termNode
 	eng := tester.Engine()
 	termNode.Focus()
 	if eng.Focused() != termNode {
@@ -139,7 +133,7 @@ func TestTerminalKCanvasDrawMonoLineAndZeroChatRelayout(t *testing.T) {
 	var rail *TerminalRail
 	tester := kui.NewTester(func() {
 		eng := kui.CurrentContext().Engine()
-		rail = NewTerminalRail(eng.Post, eng, nil, "", DarkPalette())
+		rail = NewTerminalRail(eng.Post, nil, "", DarkPalette())
 		// Inject session directly without Pool for deterministic PTY control.
 		rail.sess = s
 		rail.snap = s.Snapshot()

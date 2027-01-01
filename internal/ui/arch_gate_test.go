@@ -14,7 +14,7 @@ import (
 )
 
 func TestImportBoundariesAndDependencyGraph(t *testing.T) {
-	// 1) internal/ui Kite imports only kite/ui (and markdown); no kite/app, no internal kernel packages.
+	// 1) internal/ui Kite imports only kite/ui (and its markdown / terminal optional packages); no kite/app, no internal kernel packages.
 	files, err := filepath.Glob("*.go")
 	if err != nil {
 		t.Fatal(err)
@@ -30,7 +30,7 @@ func TestImportBoundariesAndDependencyGraph(t *testing.T) {
 		}
 		for _, imp := range af.Imports {
 			p, _ := strconv.Unquote(imp.Path.Value)
-			if strings.Contains(p, "kite") && p != "github.com/amuluze/kite/ui" && p != "github.com/amuluze/kite/ui/markdown" {
+			if strings.Contains(p, "kite") && p != "github.com/amuluze/kite/ui" && p != "github.com/amuluze/kite/ui/markdown" && p != "github.com/amuluze/kite/ui/terminal" {
 				t.Fatalf("%s imports disallowed Kite package %q", f, p)
 			}
 			for _, forbid := range []string{"internal/coding", "internal/store", "internal/jobs", "internal/shell", "github.com/vivaui"} {

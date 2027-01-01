@@ -52,11 +52,6 @@ func (a *DesktopApp) ApplyViewportOnUI(width, height float64) {
 	if a.viewportBand == 0 && width >= 960 {
 		a.viewportBand = newBand
 	}
-	if a.RailOpenSig.Peek() {
-		for _, r := range a.rails {
-			r.resizeToFitOnUI()
-		}
-	}
 	if newBand != a.viewportBand {
 		oldBand := a.viewportBand
 		a.viewportBand = newBand
@@ -1106,9 +1101,7 @@ func (a *DesktopApp) applyThemeOnUI(mode string) {
 	for _, r := range a.rails {
 		r.pal = pal
 		r.fontSize = FontXS * scale
-		if r.gridNode != nil {
-			r.gridNode.Repaint()
-		}
+		r.applyStyleOnUI()
 	}
 	a.eng.SetTheme(KiteTheme(dark, scale))
 	a.eng.Root().Repaint()

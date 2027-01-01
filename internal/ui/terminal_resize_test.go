@@ -9,8 +9,9 @@ import (
 )
 
 // TestTerminalRailResizesToFitContentBox proves the PTY and footer follow the
-// painted term-bg content box automatically after layout changes (400 -> 300)
-// without waiting for an external viewport poll or calling resizeToFitOnUI.
+// painted term-bg content box automatically after layout changes (400 -> 300):
+// the kite/ui/terminal view requests the grid that fits, ptyDriver resizes the
+// session and the rail applies the new snapshot, with no external viewport poll.
 func TestTerminalRailResizesToFitContentBox(t *testing.T) {
 	pool := termhost.NewPool(nil)
 	defer pool.CloseAll(t.Context())
@@ -19,7 +20,7 @@ func TestTerminalRailResizesToFitContentBox(t *testing.T) {
 	var rail *TerminalRail
 	tt := kui.NewTester(func() {
 		eng := kui.CurrentContext().Engine()
-		rail = NewTerminalRail(eng.Post, eng, pool, cwd, LightPalette())
+		rail = NewTerminalRail(eng.Post, pool, cwd, LightPalette())
 		holder := kui.Column().Width(func() float64 { return widthSig.Get() }).NoShrink().FillHeight()
 		holder.Children(func() {
 			rail.BuildNode(func() {})
@@ -29,23 +30,21 @@ func TestTerminalRailResizesToFitContentBox(t *testing.T) {
 	if rail.Session() == nil {
 		t.Fatal("rail session not started")
 	}
-	if rail.gridNode == nil {
-		t.Fatal("grid node missing after mount")
+	if rail.View() == nil {
+		t.Fatal("terminal view missing after mount")
 	}
-	tt.Pump() // drain initial post -> apply resize -> repaint
+	tt.Pump() // drain initial resize request -> session resize -> repaint
 	tt.Pump()
 
 	assertFit := func(label string) {
 		t.Helper()
 		snap := rail.Session().Snapshot()
 		foot := rail.FooterSig.Peek()
-		crW := rail.lastContentRect.W
-		wantCols := int(crW / (rail.fontSize * 0.6))
-		if wantCols < 20 {
-			wantCols = 20
-		}
+		// Content box = view node bounds minus the 16/12 inner padding the rail applies.
+		crW := rail.View().Node().Bounds().W - 32
+		wantCols := max(20, int(crW/(rail.fontSize*0.6)))
 		if crW <= 0 {
-			t.Fatalf("%s: lastContentRect not recorded by Draw", label)
+			t.Fatalf("%s: view node has no width", label)
 		}
 		if snap.Cols != wantCols {
 			t.Fatalf("%s: cols = %d, want %d (content W=%.1f)", label, snap.Cols, wantCols, crW)

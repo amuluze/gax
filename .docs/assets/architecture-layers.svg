@@ -111,7 +111,7 @@
   <!-- 边界与核验 -->
   <rect x="24" y="800" width="1032" height="150" rx="10" fill="#F2F3EF" stroke="#D8D9D1" data-node="false"/>
   <text x="40" y="828" font-size="14.5" fill="#232A2B">依赖方向：host → sdk → internal/coding；internal/store · internal/providers · internal/catalog 只被 sdk 引用。</text>
-  <text x="40" y="852" font-size="14.5" fill="#232A2B">Kite 只出现在 internal/ui（kite/ui · kite/ui/markdown）与 cmd/gax 的 desktop 标签文件；默认构建 go list -deps ./cmd/gax 不含 Kite。</text>
+  <text x="40" y="852" font-size="14.5" fill="#232A2B">Kite 只出现在 internal/ui（kite/ui 及其 markdown / terminal 可选包）与 cmd/gax 的 desktop 标签文件；默认构建 go list -deps ./cmd/gax 不含 Kite。</text>
   <text x="40" y="876" font-size="14.5" fill="#232A2B">internal/shell · internal/term · internal/gate 零第三方依赖；internal/term 不 import 任何 GUI 框架。</text>
   <text x="40" y="900" font-size="14.5" fill="#232A2B">sdk 另导入 internal/tools（仅 ReservedToolNames 装配期冲突校验）与 internal/history（作业核实）；sdk/message 为共享值类型，图中省略。</text>
   <text x="40" y="924" font-size="14.5" fill="#535957">图例：实线＝导入 / 构造；虚线＝装配注入；芯片副标题＝所实现的公开端口。核验：2027-01-01 go list 与源码静态阅读。</text>

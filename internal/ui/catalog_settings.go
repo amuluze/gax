@@ -125,24 +125,30 @@ func (c *CatalogState) flashOnUI(providerID, kind, text string) {
 	if ttl <= 0 {
 		ttl = defaultCatalogFlashTTL
 	}
-	time.AfterFunc(ttl, func() {
-		c.postUI(func() {
-			if c.flashSeq[providerID] != seq {
-				return
+	time.AfterFunc(ttl, func() { c.expireFlash(providerID, seq) })
+}
+
+// expireFlash runs on the timer goroutine and only re-posts to the UI thread,
+// where the flash is cleared unless a newer one has replaced it. Keeping the
+// UI closure out of the time.AfterFunc literal is what kite vet (KV103) reads
+// as "posted, not written from the timer goroutine".
+func (c *CatalogState) expireFlash(providerID string, seq uint64) {
+	c.postUI(func() {
+		if c.flashSeq[providerID] != seq {
+			return
+		}
+		delete(c.flashSeq, providerID)
+		cur := c.FlashSig.Peek()
+		if _, ok := cur[providerID]; !ok {
+			return
+		}
+		without := make(map[string]CatalogFlash, len(cur)-1)
+		for k, v := range cur {
+			if k != providerID {
+				without[k] = v
 			}
-			delete(c.flashSeq, providerID)
-			cur := c.FlashSig.Peek()
-			if _, ok := cur[providerID]; !ok {
-				return
-			}
-			without := make(map[string]CatalogFlash, len(cur)-1)
-			for k, v := range cur {
-				if k != providerID {
-					without[k] = v
-				}
-			}
-			c.FlashSig.Set(without)
-		})
+		}
+		c.FlashSig.Set(without)
 	})
 }
 

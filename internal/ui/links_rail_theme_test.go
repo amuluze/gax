@@ -101,7 +101,7 @@ func TestTerminalRailReactiveThemeColorsAndFontScale(t *testing.T) {
 	themeSig := kui.NewSignal("light")
 	scaleSig := kui.NewSignal(100)
 	// closed=true prevents OpenOnUI from spawning a real login shell for this pure view test.
-	rail := NewTerminalRail(func(fn func()) bool { return true }, nil, nil, "", LightPalette())
+	rail := NewTerminalRail(func(fn func()) bool { return true }, nil, "", LightPalette())
 	rail.closed.Store(true)
 	rail.ThemeModeSig = themeSig
 	rail.FontScalePctSig = scaleSig
