@@ -975,7 +975,7 @@ func (a *DesktopApp) ensureRailOnUI(cwd string) *TerminalRail {
 		return r
 	}
 	pal := a.activePaletteOnUI()
-	r := NewTerminalRail(a.eng.Post, a.eng, a.pool, cwd, pal)
+	r := NewTerminalRail(a.eng.Post, a.pool, cwd, pal)
 	r.ThemeModeSig = a.ThemeModeSig
 	r.FontScalePctSig = a.FontScalePctSig
 	r.IsDarkFn = func() bool { return a.activePaletteOnUI().Dark }

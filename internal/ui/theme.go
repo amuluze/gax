@@ -1,10 +1,9 @@
 // Package ui builds the Kite desktop interface for gax. It imports only
-// github.com/amuluze/kite/ui (and kite/ui/markdown) from Kite, never kite/app,
-// and never posts to the process-level ui.Post queue.
+// github.com/amuluze/kite/ui (with the markdown and terminal optional packages)
+// from Kite, never kite/app, and never posts to the process-level ui.Post queue.
 package ui
 
 import (
-	"github.com/amu/gax/internal/term"
 	kui "github.com/amuluze/kite/ui"
 )
 
@@ -34,7 +33,7 @@ type Palette struct {
 	TermText      kui.Color
 	TermDim       kui.Color
 	TermGreen     kui.Color
-	// TermANSI is the 16-color ANSI table used to resolve internal/term palette colors.
+	// TermANSI is the 16-color ANSI table handed to the terminal view for palette-indexed cells.
 	TermANSI [16][3]uint8
 	Dark     bool
 }
@@ -162,21 +161,4 @@ func KiteTheme(dark bool, fontScale float64) kui.Theme {
 	th.Metrics.FontSizeCaption = FontSM * fontScale
 	th.Metrics.FontSizeTitle = FontLG * fontScale
 	return th
-}
-
-// TermColor resolves an internal/term Color to a ui.Color using term-* defaults and ANSI palette.
-func (p Palette) TermColor(c term.Color, background bool) kui.Color {
-	switch c.Kind() {
-	case term.TrueColor:
-		r, g, b := c.Components()
-		return kui.RGB(r, g, b)
-	case term.PaletteColor:
-		r, g, b := term.Resolve(c.Index(), &p.TermANSI)
-		return kui.RGB(r, g, b)
-	default:
-		if background {
-			return p.TermBg
-		}
-		return p.TermText
-	}
 }

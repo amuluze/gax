@@ -11,7 +11,7 @@ Go 实现的桌面 Coding Agent，Kite 原生窗口（`github.com/amuluze/kite`�
 - 文档门禁：`go run ./scripts/doccheck`（或 `go test ./scripts/doccheck`，随 `go test ./...` 与 CI 运行）。
 - 任务快捷入口（`Taskfile.yml`，`task --list` 查看全部）：`task build`、`task build:desktop`、`task build:app`、`task test`、`task test:ui`、`task test:desktop`、`task doccheck`、`task doccheck:test`、`task vet`、`task check`、`task clean`。
 
-Kite 依赖通过标准 Go Modules 钉到 `v1.5.3-0.20261230152923-4b631661e9a8`（远端 `main` PR #45 合并提交 `4b631661e9a84c11eb90de2b2199b6f00e35e757`，`v1.5.2` 的直系后代，含 K-CANVAS、K-IME、`kite vet`、`ReadClipboardText`、`kite build -tags`）；`go.mod` 不含 `replace`，不要求同级目录存在 `../kite`。第三方声明见 [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES)。
+Kite 依赖通过标准 Go Modules 钉到 `v1.5.4-0.20270101160347-d41d08522095`（远端 `main` PR #46 合并提交 `d41d085220950032b773035e5d72b6161ebd3dee`，`v1.5.3` 的直系后代，新增可选包 `ui/terminal`；PR #45 交付的 K-CANVAS、K-IME、`kite vet`、`ReadClipboardText`、`kite build -tags` 仍在）；`go.mod` 不含 `replace`，不要求同级目录存在 `../kite`。第三方声明见 [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES)。
 
 ## 入口与已接入能力
 

@@ -8,30 +8,31 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/amu/gax/internal/term"
 	"github.com/amu/gax/internal/termhost"
 	kui "github.com/amuluze/kite/ui"
+	"github.com/amuluze/kite/ui/terminal"
 )
 
-// TerminalRail is the per-workspace user terminal view state using K-CANVAS
-// (Canvas.DrawMonoLine) and K-IME (Node.IMESurface) from the pinned Kite build.
-// Terminal updates repaint the canvas directly and never touch chat signals,
-// chat relayout or chat conversion cursor.
+// TerminalRail is the per-workspace user terminal controller. It owns the PTY
+// session, pumps snapshots to the UI thread and feeds them to a
+// kite/ui/terminal view, which paints the grid, hosts the IME surface and
+// routes keys, paste and input-method commits back into the session through
+// ptyDriver. Terminal updates repaint only that view and never touch chat
+// signals, chat relayout or the chat conversion cursor.
 type TerminalRail struct {
 	post     func(func()) bool // target window Engine().Post (return value checked)
 	delivery *UIDelivery       // coalesces full-grid snapshots: at most one in-flight UI apply
-	eng      *kui.Engine       // used only in UI-thread callbacks for clipboard; never captured by workers
 	pool     *termhost.Pool
 	cwd      string
 	pal      Palette
 
-	sess              *termhost.Session
-	snap              termhost.Snapshot
-	imeMarked         string // UI-thread source of truth for uncommitted IME preedit
-	fontSize          float64
-	gridNode          *kui.Node
-	lastContentRect   kui.Rect // last painted term content box (inside 12/16 padding), UI thread only
-	resizePostPending bool     // coalesces at most one queued resize per frame, UI thread only
+	sess      *termhost.Session
+	snap      termhost.Snapshot
+	view      *terminal.View // built by BuildNode; nil until the rail is mounted
+	fontSize  float64
+	closed    atomic.Bool
+	done      chan struct{}
+	closeOnce sync.Once
 
 	// OnExit runs on the UI thread once when the shell snapshot first reports
 	// exited. DesktopApp wires it to collapse the rail and drop the workspace
@@ -39,13 +40,10 @@ type TerminalRail struct {
 	OnExit func()
 
 	// Optional theme/scale signals wired by DesktopApp so style closures subscribe
-	// to changes (Draw still reads plain t.pal / t.fontSize updated on UI thread).
+	// to changes (applyStyleOnUI pushes the resolved values into the view).
 	ThemeModeSig    *kui.Signal[string]
 	FontScalePctSig *kui.Signal[int]
 	IsDarkFn        func() bool
-	closed          atomic.Bool
-	done            chan struct{}
-	closeOnce       sync.Once
 
 	FooterSig          *kui.Signal[string]
 	ExitedSig          *kui.Signal[bool]
@@ -55,11 +53,10 @@ type TerminalRail struct {
 
 // NewTerminalRail builds a rail for workspace cwd. post must be the target
 // window's Engine().Post method value.
-func NewTerminalRail(post func(func()) bool, eng *kui.Engine, pool *termhost.Pool, cwd string, pal Palette) *TerminalRail {
+func NewTerminalRail(post func(func()) bool, pool *termhost.Pool, cwd string, pal Palette) *TerminalRail {
 	return &TerminalRail{
 		post:               post,
 		delivery:           NewUIDelivery(post, "terminal-snapshot"),
-		eng:                eng,
 		pool:               pool,
 		cwd:                cwd,
 		pal:                pal,
@@ -109,96 +106,11 @@ func termFooterText(cwd string, cols, rows int, exited bool) string {
 	return fmt.Sprintf("bash · %d×%d · cwd %s", cols, rows, p)
 }
 
-func termCellMetrics(fontSize float64) (cellW, lineH float64) {
-	if fontSize <= 0 {
-		fontSize = FontXS
-	}
-	return fontSize * 0.6, fontSize * 1.6
-}
-
-func (t *TerminalRail) gridSizeForContent(innerW, innerH float64) (int, int) {
-	if t.fontSize <= 0 {
-		return 80, 24
-	}
-	cellW, lineH := termCellMetrics(t.fontSize)
-	cols := int(innerW / cellW)
-	rows := int(innerH / lineH)
-	if cols < 20 {
-		cols = 20
-	}
-	if rows < 5 {
-		rows = 5
-	}
-	return cols, rows
-}
-
-// scheduleResizeFromDrawOnUI records the painted content box and queues a PTY
-// resize for the next frame when cols/rows drift from the session. Running the
-// resize via Post keeps Signal.Set out of Draw (Kite forbids Signal.Set in Draw).
-func (t *TerminalRail) scheduleResizeFromDrawOnUI(r kui.Rect) {
-	if r.W <= 0 || r.H <= 0 {
-		return
-	}
-	t.lastContentRect = r
-	if t.sess == nil || t.closed.Load() || t.resizePostPending || t.post == nil {
-		return
-	}
-	cols, rows := t.gridSizeForContent(r.W, r.H)
-	if t.snap.Cols == cols && t.snap.Rows == rows {
-		return
-	}
-	t.resizePostPending = true
-	ok := t.post(func() {
-		t.resizePostPending = false
-		t.resizeToFitOnUI()
-	})
-	if !ok {
-		t.resizePostPending = false
-	}
-}
-
-// resizeToFitOnUI adapts PTY cols/rows to the visible term-bg content box (runs on UI thread).
-func (t *TerminalRail) resizeToFitOnUI() {
-	if t.sess == nil || t.gridNode == nil || t.closed.Load() {
-		return
-	}
-	innerW, innerH := t.lastContentRect.W, t.lastContentRect.H
-	if innerW <= 0 || innerH <= 0 {
-		b := t.gridNode.Bounds()
-		if b.W <= 0 || b.H <= 0 {
-			return
-		}
-		// Fallback before first paint: g has 16/12 inner padding.
-		innerW = b.W - 32
-		innerH = b.H - 24
-	}
-	cols, rows := t.gridSizeForContent(innerW, innerH)
-	snap := t.sess.Snapshot()
-	if snap.Cols != cols || snap.Rows != rows {
-		t.sess.Resize(cols, rows)
-		// Apply immediately so footer and next paint reflect the new grid size.
-		t.applyTermSnapshotOnUI(t.sess.Snapshot())
-	}
-}
-
-// contentRectOnUI returns the terminal content box in view coordinates. The
-// last painted content rect is authoritative; before the first paint fall back
-// to the grid node bounds minus its 16/12 inner padding.
-func (t *TerminalRail) contentRectOnUI() kui.Rect {
-	if t.lastContentRect.W > 0 && t.lastContentRect.H > 0 {
-		return t.lastContentRect
-	}
-	if t.gridNode != nil {
-		b := t.gridNode.Bounds()
-		if b.W > 32 && b.H > 24 {
-			return kui.Rect{X: b.X + 16, Y: b.Y + 12, W: b.W - 32, H: b.H - 24}
-		}
-	}
-	return kui.Rect{}
-}
-
 // Session returns the underlying user PTY session (nil before OpenOnUI).
 func (t *TerminalRail) Session() *termhost.Session { return t.sess }
+
+// View returns the kite/ui/terminal view (nil until BuildNode mounted it).
+func (t *TerminalRail) View() *terminal.View { return t.view }
 
 // OpenOnUI obtains or reuses the workspace's pooled PTY session and starts refresh.
 func (t *TerminalRail) OpenOnUI() {
@@ -264,7 +176,7 @@ func (t *TerminalRail) refreshWorker(s *termhost.Session, startRev uint64) {
 }
 
 // CloseOnUI stops this view's refresh loop. It does not terminate the pooled PTY
-// unless TerminateSessionOnUI is called explicitly (collapse keeps reading bytes).
+// unless TerminateUserShellOnUI is called explicitly (collapse keeps reading bytes).
 func (t *TerminalRail) CloseOnUI() {
 	t.closed.Store(true)
 	t.closeOnce.Do(func() {
@@ -311,8 +223,9 @@ func (t *TerminalRail) applyTermSnapshotOnUI(snap termhost.Snapshot) {
 	if foot != t.FooterSig.Peek() {
 		t.FooterSig.Set(foot)
 	}
-	if t.gridNode != nil {
-		t.gridNode.Repaint() // repaint display list only; zero chat relayout
+	if t.view != nil {
+		t.view.SetPalette(t.viewPalette())
+		t.view.SetScreen(railScreen{snap: snap}) // display list only; zero chat relayout
 	}
 }
 
@@ -333,10 +246,45 @@ func (t *TerminalRail) terminateWorker(s *termhost.Session) {
 	t.postSnapshotOnUI(s.Snapshot())
 }
 
+// viewPalette converts the gax term-* tokens into the view's content colors.
+func (t *TerminalRail) viewPalette() terminal.Palette {
+	p := t.pal
+	var ansi [16]kui.Color
+	for i, rgb := range p.TermANSI {
+		ansi[i] = kui.RGB(rgb[0], rgb[1], rgb[2])
+	}
+	return terminal.Palette{ANSI: ansi, Foreground: p.TermText, Background: p.TermBg, Cursor: p.TermGreen}
+}
+
+// newViewOnUI builds the kite/ui/terminal view over the current session state.
+// Call it inside the parent's Children closure. Without a session the view is
+// read-only: keys bubble and no resize is requested.
+func (t *TerminalRail) newViewOnUI() *terminal.View {
+	var drv terminal.Driver
+	if t.sess != nil {
+		drv = ptyDriver{rail: t}
+	}
+	return terminal.New(terminal.Options{
+		Screen:  railScreen{snap: t.snap},
+		Driver:  drv,
+		Palette: t.viewPalette(),
+		Metrics: terminal.Metrics{FontSize: t.fontSize},
+	})
+}
+
+// applyStyleOnUI pushes the current palette and font size into the view; a
+// grid that no longer fits is requested from the session on the next paint.
+func (t *TerminalRail) applyStyleOnUI() {
+	if t.view == nil {
+		return
+	}
+	t.view.SetPalette(t.viewPalette())
+	t.view.SetMetrics(terminal.Metrics{FontSize: t.fontSize})
+}
+
 // BuildNode constructs the Kite rail card once.
 func (t *TerminalRail) BuildNode(onToggleClose func()) *kui.Node {
 	t.OpenOnUI()
-	ime := &railIME{rail: t}
 
 	// Keep only the inner terminal operation card; no outer surface, header or footer.
 	container := kui.Column().FillWidth().FillHeight().Gap(6)
@@ -354,22 +302,13 @@ func (t *TerminalRail) BuildNode(onToggleClose func()) *kui.Node {
 				})
 			})
 		})
-		g := kui.Column().FillWidth().FillHeight().Grow(1).Background(func() kui.Color { return t.reactivePaletteOnUI().TermBg }).Radius(RadiusSurface).Key("term-canvas")
-		g.Style(kui.PaddingLTRB(16, 12, 16, 12))
-		g.Focusable(true)
-		g.IMESurface(ime)
-		g.OnPointerDown(func(pe kui.PointerEvent) bool {
-			g.Focus()
-			return false
-		})
-		g.OnKey(func(ev kui.KeyEvent) bool {
-			return t.onTermKeyOnUI(ev, g)
-		})
-		g.Draw(func(c *kui.Canvas, r kui.Rect) {
-			t.scheduleResizeFromDrawOnUI(r)
-			snap := t.snap // plain Go state updated on UI thread; no Signal.Set in Draw
-			drawTermGrid(c, r, snap, t.pal, t.fontSize, t.imeMarked)
-		})
+		t.view = t.newViewOnUI()
+		g := t.view.Node()
+		g.Grow(1).
+			Key("term-canvas").
+			Background(func() kui.Color { return t.reactivePaletteOnUI().TermBg }).
+			Radius(RadiusSurface).
+			Style(kui.PaddingLTRB(16, 12, 16, 12))
 		// Header actions remain reachable from the terminal card's context menu.
 		g.ContextMenu(
 			kui.MenuItem{Title: "终止用户终端", OnClick: func() { t.ShowConfirmTermSig.Set(true) }},
@@ -379,191 +318,6 @@ func (t *TerminalRail) BuildNode(onToggleClose func()) *kui.Node {
 				}
 			}},
 		)
-		t.gridNode = g
 	})
 	return container
-}
-
-func (t *TerminalRail) onTermKeyOnUI(ev kui.KeyEvent, node *kui.Node) bool {
-	s := t.sess
-	if s == nil {
-		return false
-	}
-	if t.ExitedSig.Peek() {
-		// Exited terminal never writes to the dead PTY; the rail is closing.
-		if ev.Mods&kui.ModCmd != 0 || ev.Key == "Escape" {
-			return false
-		}
-		return true
-	}
-	// Global shortcuts bubble to window root handler.
-	if ev.Mods&kui.ModCmd != 0 {
-		switch strings.ToLower(ev.Text) {
-		case "k", "t":
-			return false
-		case "n":
-			if ev.Mods&kui.ModShift != 0 {
-				return false
-			}
-		}
-		if strings.EqualFold(ev.Text, "v") {
-			if t.eng != nil {
-				clip := t.eng.ReadClipboardText()
-				_ = s.PasteText(clip)
-			}
-			return true
-		}
-		return false
-	}
-	tke := KeyEventToTerm(ev)
-	if err := s.WriteKey(tke); err != nil {
-		return true
-	}
-	return true
-}
-
-type railIME struct{ rail *TerminalRail }
-
-func (m *railIME) IMESurfaceState() kui.IMESurfaceState {
-	t := m.rail
-	cellW, lineH := termCellMetrics(t.fontSize)
-	cur := t.snap.Cursor
-	// Caret is in view coordinates (Kite maps it to the window/screen without
-	// adding node origin), so include the terminal content-box origin.
-	box := t.contentRectOnUI()
-	return kui.IMESurfaceState{
-		Text:     "",
-		SelStart: 0,
-		SelEnd:   0,
-		Marked:   t.imeMarked,
-		Caret: kui.Rect{
-			X: box.X + float64(cur.X)*cellW,
-			Y: box.Y + float64(cur.Y)*lineH,
-			W: cellW,
-			H: lineH,
-		},
-		HasCaret: cur.Visible && !t.snap.Exited,
-	}
-}
-
-func (m *railIME) SetMarkedText(text string, selected, replacement kui.TextRange) {
-	m.rail.imeMarked = text
-	if m.rail.gridNode != nil {
-		m.rail.gridNode.Repaint()
-	}
-	if m.rail.sess != nil {
-		m.rail.sess.SetMarked(text)
-	}
-}
-
-func (m *railIME) UnmarkText() {
-	m.rail.imeMarked = ""
-	if m.rail.gridNode != nil {
-		m.rail.gridNode.Repaint()
-	}
-	if m.rail.sess != nil {
-		m.rail.sess.SetMarked("")
-	}
-}
-
-func (m *railIME) CommitText(text string, replacement kui.TextRange) {
-	m.rail.imeMarked = ""
-	if m.rail.gridNode != nil {
-		m.rail.gridNode.Repaint()
-	}
-	if m.rail.sess == nil {
-		return
-	}
-	// Commit clears preedit and sends ONLY committed text to PTY.
-	m.rail.sess.SetMarked("")
-	_ = m.rail.sess.CommitText(text)
-}
-
-// drawTermGrid paints cells using K-CANVAS DrawMonoLine. Wide and narrow runs
-// are split so monospace glyph advance never misaligns after CJK characters.
-func drawTermGrid(c *kui.Canvas, r kui.Rect, snap termhost.Snapshot, pal Palette, fontSize float64, preedit string) {
-	cellW, lineH := termCellMetrics(fontSize)
-	spans := make([]kui.MonoSpan, 0, 256)
-	cur := snap.Cursor
-
-	maxRowY := r.Y + r.H
-	maxCols := int(r.W / cellW)
-	if maxCols < 0 {
-		maxCols = 0
-	}
-	// Draw the block cursor before text so the glyph under it stays visible:
-	// the cursor cell's span is recolored to TermBg below.
-	cursorRow, cursorCol := -1, -1
-	if cur.Visible && !snap.Exited && cur.X >= 0 && cur.Y >= 0 &&
-		float64(cur.X)*cellW < r.W && float64(cur.Y)*lineH < r.H {
-		cursorRow, cursorCol = cur.Y, cur.X
-		x := r.X + float64(cur.X)*cellW
-		y := r.Y + float64(cur.Y)*lineH
-		curW := fontSize * (7.0 / 11.0)
-		curH := fontSize * (13.0 / 11.0)
-		if curH > lineH {
-			curH = lineH
-		}
-		c.FillRect(kui.Rect{X: x, Y: y + (lineH-curH)/2, W: curW, H: curH}, pal.TermGreen)
-	}
-	for rowIdx, row := range snap.Lines {
-		baselineY := r.Y + float64(rowIdx)*lineH + lineH*0.78
-		if baselineY > maxRowY {
-			break
-		}
-		spans = spans[:0]
-		lastSpanWide := false
-		for col := 0; col < len(row.Cells) && col < maxCols; col++ {
-			cell := row.Cells[col]
-			if cell.Attr&term.WideTail != 0 {
-				continue
-			}
-			fg := pal.TermColor(cell.FG, false)
-			bg := pal.TermColor(cell.BG, true)
-			hasBG := cell.BG.Kind() != term.DefaultColor
-			if cell.Attr&term.Inverse != 0 {
-				fg, bg = bg, fg
-				hasBG = true
-			}
-			if cell.Attr&term.Hidden != 0 {
-				cell.R = ' '
-			}
-			rn := cell.R
-			if rn == 0 {
-				rn = ' '
-			}
-			wCells := 1
-			if cell.Attr&term.WideHead != 0 {
-				wCells = 2
-			}
-			if rowIdx == cursorRow && col <= cursorCol && cursorCol < col+wCells {
-				fg = pal.TermBg
-				hasBG = false
-			}
-			bold := cell.Attr&term.Bold != 0
-			curWide := wCells == 2
-			// Split on wide/narrow boundary, style change, or non-contiguous column.
-			// Track width kind per span: last.Cells is total span cells, not glyph width.
-			if len(spans) > 0 {
-				last := &spans[len(spans)-1]
-				if last.Col+last.Cells == col && last.Color == fg && last.BG == bg && last.HasBG == hasBG && last.Bold == bold && lastSpanWide == curWide {
-					last.Text += string(rn)
-					last.Cells += wCells
-					continue
-				}
-			}
-			lastSpanWide = curWide
-			spans = append(spans, kui.MonoSpan{Col: col, Cells: wCells, Text: string(rn), Color: fg, BG: bg, HasBG: hasBG, Bold: bold})
-		}
-		// Background default fill for whole row band is already TermBg from node.
-		c.DrawMonoLine(r.X, baselineY, lineH, cellW, fontSize, spans)
-	}
-	// Uncommitted IME preedit overlay above cursor line (not in PTY).
-	if preedit != "" {
-		x := r.X + float64(cur.X)*cellW
-		y := r.Y + float64(cur.Y)*lineH
-		c.FillRect(kui.Rect{X: x, Y: y, W: float64(len([]rune(preedit))) * cellW, H: lineH}, pal.BgInput)
-		c.DrawText(preedit, x, y+lineH*0.78, fontSize, pal.Accent, true)
-		c.FillRect(kui.Rect{X: x, Y: y + lineH - 2, W: float64(len([]rune(preedit))) * cellW, H: 1.5}, pal.Accent)
-	}
 }
