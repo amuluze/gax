@@ -84,8 +84,14 @@ func TestSystemDarkThemeAndIconBtnGeometry(t *testing.T) {
 	if app.activePaletteOnUI().BgMain != LightPalette().BgMain || app.activePaletteOnUI().Dark {
 		t.Fatal("system mode after SetSystemDark(false) must render LightPalette")
 	}
-	if app.fs(FontMD)() != FontMD {
-		t.Fatalf("default font scale = %v, want 13", app.fs(FontMD)())
+	if got := app.fs(FontMD)(); got < 14.03 || got > 14.05 {
+		t.Fatalf("default font scale = %v, want ~14.04 (14px)", got)
+	}
+	if got := fontPxForPct(app.FontScalePctSig.Peek()); got != 14 {
+		t.Fatalf("default interface font = %dpx, want 14px", got)
+	}
+	if app.ShowStatusBarSig.Peek() {
+		t.Fatal("status bar must default to off")
 	}
 	app.FontScalePctSig.Set(120)
 	tester.Pump()

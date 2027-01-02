@@ -589,7 +589,7 @@ func (p *wireProvider) readResponsesSSE(ctx context.Context, body io.Reader, sco
 		if asModelError(err, &me) {
 			return model.Final{}, err
 		}
-		e := &model.Error{Category: model.ErrorConnection, Replayable: !emittedVisible, Attempts: 1}
+		e := &model.Error{Category: model.ErrorConnection, Replayable: !emittedVisible, Attempts: 1, Cause: err}
 		if emittedVisible {
 			pm := state.partial(scope)
 			e.Partial = &pm
@@ -757,7 +757,7 @@ func (p *wireProvider) generateOpenAIResponses(ctx context.Context, target model
 		if ctx.Err() != nil {
 			return model.Final{}, ctx.Err()
 		}
-		return model.Final{}, &model.Error{Category: model.ErrorConnection, Replayable: true, Attempts: 1}
+		return model.Final{}, &model.Error{Category: model.ErrorConnection, Replayable: true, Attempts: 1, Cause: err}
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
@@ -771,7 +771,7 @@ func (p *wireProvider) generateOpenAIResponses(ctx context.Context, target model
 			if ctx.Err() != nil {
 				return model.Final{}, ctx.Err()
 			}
-			return model.Final{}, &model.Error{Category: model.ErrorConnection, Replayable: true, Attempts: 1}
+			return model.Final{}, &model.Error{Category: model.ErrorConnection, Replayable: true, Attempts: 1, Cause: rerr}
 		}
 		return parseResponsesJSON(raw, scope, notes, emit)
 	}

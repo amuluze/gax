@@ -970,159 +970,331 @@ func (a *DesktopApp) buildConfirmOverlays() {
 	})
 }
 
-type modelRowEntry struct {
+type modelPickerEntry struct {
 	key     string
 	group   string
 	pid     string
 	mid     string
+	name    string
+	context int
+	output  int
+	count   int
 	isGroup bool
 	divider bool
+	index   int
+}
+
+// modelPickerEntries groups providers in catalog order and filters by provider
+// name/id or model name/id. Deterministic keys let Kite's Each reuse rows while
+// typing. The second return value is the number of selectable model rows.
+func modelPickerEntries(v model.CatalogView, query string) ([]modelPickerEntry, int) {
+	q := strings.ToLower(strings.TrimSpace(query))
+	out := make([]modelPickerEntry, 0, len(v.Providers))
+	idx := 0
+	first := true
+	for _, p := range v.Providers {
+		pname := p.Spec.Name
+		if pname == "" {
+			pname = p.Spec.ID
+		}
+		providerMatch := q == "" ||
+			strings.Contains(strings.ToLower(pname), q) ||
+			strings.Contains(strings.ToLower(p.Spec.ID), q)
+		matched := make([]model.ModelSpec, 0, len(p.Models))
+		for _, m := range p.Models {
+			label := m.Name
+			if label == "" {
+				label = m.ModelID
+			}
+			if providerMatch ||
+				strings.Contains(strings.ToLower(label), q) ||
+				strings.Contains(strings.ToLower(m.ModelID), q) {
+				matched = append(matched, m)
+			}
+		}
+		if len(matched) == 0 {
+			continue
+		}
+		out = append(out, modelPickerEntry{
+			key: "g-" + p.Spec.ID, group: pname, pid: p.Spec.ID,
+			count: len(matched), isGroup: true, divider: !first, index: -1,
+		})
+		first = false
+		for _, m := range matched {
+			label := m.Name
+			if label == "" {
+				label = m.ModelID
+			}
+			out = append(out, modelPickerEntry{
+				key: "m-" + p.Spec.ID + "-" + m.ModelID, group: pname,
+				pid: p.Spec.ID, mid: m.ModelID, name: label,
+				context: m.ContextWindow, output: m.MaxOutput, index: idx,
+			})
+			idx++
+		}
+	}
+	return out, idx
+}
+
+// modelPickerCurrentRef returns the model that will serve the next request:
+// the active session's selection when set, otherwise the catalog default.
+func (a *DesktopApp) modelPickerCurrentRef() (model.ModelRef, bool) {
+	if ctrl := a.ActiveCtrl(); ctrl != nil {
+		m := ctrl.SnapSig.Get().Model
+		if m.Provider != "" && m.Model != "" {
+			return model.ModelRef{Provider: m.Provider, Model: m.Model}, true
+		}
+	}
+	v := a.catState.ViewSig.Get()
+	if v.DefaultModel.Provider != "" && v.DefaultModel.Model != "" {
+		return v.DefaultModel, true
+	}
+	return model.ModelRef{}, false
 }
 
 func (a *DesktopApp) buildModelPickerDialog() {
 	host := kui.Column().Width(0).Height(0).Key("model-picker-dialog-host")
+	querySig := kui.NewSignal("")
+	indexSig := kui.NewSignal(0)
 	host.Dialog(a.ModelPickerOpenSig, kui.DialogOptions{Title: "", Width: 480, CloseOnScrim: false}, func() {
 		busy := kui.NewSignal(false)
 		errSig := kui.NewSignal("")
-		box := kui.Column().FillWidth().Pad(4).Gap(12).Key("pg-model-picker")
+
+		// Reset the filter and highlight the next-request model on each open.
+		querySig.Set("")
+		openIdx := 0
+		if cur, ok := a.modelPickerCurrentRef(); ok {
+			entries, _ := modelPickerEntries(a.catState.ViewSig.Peek(), "")
+			for _, e := range entries {
+				if !e.isGroup && e.pid == cur.Provider && e.mid == cur.Model {
+					openIdx = e.index
+					break
+				}
+			}
+		}
+		indexSig.Set(openIdx)
+		kui.Watch(querySig.Get, func(_, _ string) {
+			indexSig.Set(0)
+		})
+
+		selectModel := func(pid, mid string) {
+			if busy.Peek() {
+				return
+			}
+			errSig.Set("")
+			ctrl := a.ActiveCtrl()
+			if ctrl == nil {
+				errSig.Set("打开会话后可切换模型")
+				return
+			}
+			busy.Set(true)
+			sel := session.ModelSelection{Provider: pid, Model: mid}
+			snap := ctrl.SnapSig.Peek()
+			if snap.Model.Provider == pid && snap.Model.Model == mid && snap.TargetID != "" {
+				sel.TargetID = snap.TargetID
+			}
+			ctrl.SetModel(sel, func(err error) {
+				busy.Set(false)
+				if err == nil {
+					a.ModelPickerOpenSig.Set(false)
+				} else {
+					msg := ctrl.ActionErrSig.Peek()
+					if msg == "" {
+						msg = "切换模型失败：" + safeErrText(err)
+					}
+					errSig.Set(msg)
+				}
+			})
+		}
+
+		box := kui.Column().FillWidth().Pad(4).Gap(10).Key("pg-model-picker")
+		box.OnKey(func(ev kui.KeyEvent) bool {
+			entries, n := modelPickerEntries(a.catState.ViewSig.Get(), querySig.Get())
+			switch ev.Key {
+			case "Down":
+				if n == 0 {
+					return true
+				}
+				idx := indexSig.Peek() + 1
+				if idx < 0 || idx >= n {
+					idx = 0
+				}
+				indexSig.Set(idx)
+				return true
+			case "Up":
+				if n == 0 {
+					return true
+				}
+				idx := indexSig.Peek() - 1
+				if idx < 0 {
+					idx = n - 1
+				}
+				indexSig.Set(idx)
+				return true
+			case "Enter":
+				if ev.Mods != 0 {
+					return false
+				}
+				if ev.Repeat {
+					return true
+				}
+				if n == 0 {
+					return true
+				}
+				idx := indexSig.Peek()
+				if idx < 0 || idx >= n {
+					idx = 0
+				}
+				for _, e := range entries {
+					if !e.isGroup && e.index == idx {
+						selectModel(e.pid, e.mid)
+						break
+					}
+				}
+				return true
+			}
+			return false
+		})
 		box.Children(func() {
-			a.modalHeader("选择下一条消息的模型", func() { a.ModelPickerOpenSig.Set(false) }, "btn-close-model-picker")
+			// Custom header with a non-focusable close button so the filter
+			// input receives initial focus on open.
+			hdr := kui.Row().FillWidth().NoShrink().Align(kui.AlignCenter).Gap(8)
+			hdr.Children(func() {
+				t := kui.Text("选择下一条消息的模型").FontSize(a.fs(FontLG)).NoShrink().Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
+				semibold(t)
+				kui.Spacer()
+				cb := a.iconBtn("x", 16, func() kui.Color { return a.activePaletteOnUI().TextTertiary }, "btn-close-model-picker", func() {
+					a.ModelPickerOpenSig.Set(false)
+				})
+				cb.Focusable(false)
+			})
 
 			// Current model summary row.
 			curRow := kui.Row().FillWidth().Gap(8).Align(kui.AlignCenter)
 			curRow.Children(func() {
-				kui.Text("当前请求").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+				kui.Text("当前请求").FontSize(a.fs(FontXS)).NoShrink().Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
 				kui.Text(func() string {
-					pm, mm := "", ""
-					if ctrl := a.ActiveCtrl(); ctrl != nil {
-						m := ctrl.SnapSig.Get().Model
-						pm, mm = m.Provider, m.Model
-					}
-					if pm == "" || mm == "" {
-						v := a.catState.ViewSig.Get()
-						if v.DefaultModel.Provider != "" && v.DefaultModel.Model != "" {
-							pm, mm = v.DefaultModel.Provider, v.DefaultModel.Model
-						}
-					}
-					if pm == "" && mm == "" {
+					ref, ok := a.modelPickerCurrentRef()
+					if !ok {
 						return "— / —"
 					}
-					return pm + " / " + mm
-				}).FontSize(a.fs(FontXS)).Monospace().Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
-				kui.Spacer()
-				kui.Text("切换从下一次请求生效").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+					return ref.Provider + " / " + ref.Model
+				}).FontSize(a.fs(FontXS)).Monospace().MaxLines(1, true).Ellipsis("…").Grow(1).MinWidth(0).
+					Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+				kui.Text("切换从下一次请求生效").FontSize(a.fs(FontXS)).NoShrink().Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+			})
+
+			search := kui.Row().FillWidth().Background(func() kui.Color { return a.activePaletteOnUI().BgInput }).
+				Radius(RadiusControl).PadXY(10, 6).Gap(8).Align(kui.AlignCenter)
+			search.Children(func() {
+				lucideIcon("text-search", 14, func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+				kui.TextInput(querySig).Placeholder("筛选服务商或模型").FontSize(a.fs(FontMD)).
+					FillWidth().Height(22).Pad(0).Border(0, kui.ColorClear).
+					Background(kui.ColorClear).
+					Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary }).
+					Key("model-picker-search")
 			})
 
 			sc := kui.Scroll().FillWidth().MaxHeight(300)
 			sc.Children(func() {
 				card := kui.Column().FillWidth().Background(func() kui.Color { return a.activePaletteOnUI().BgCard }).
-					Radius(RadiusItem).PadXY(12, 10).Gap(4)
+					Radius(RadiusItem).PadXY(8, 8).Gap(1)
 				card.Children(func() {
-					kui.Each(func() []modelRowEntry {
-						v := a.catState.ViewSig.Get()
-						var out []modelRowEntry
-						for gi, p := range v.Providers {
-							name := p.Spec.Name
-							if name == "" {
-								name = p.Spec.ID
-							}
-							out = append(out, modelRowEntry{key: "g-" + p.Spec.ID, group: name, isGroup: true, divider: gi > 0})
-							for _, m := range p.Models {
-								out = append(out, modelRowEntry{key: "m-" + p.Spec.ID + "-" + m.ModelID, group: name, pid: p.Spec.ID, mid: m.ModelID})
-							}
-						}
-						return out
-					}, func(e modelRowEntry) string { return e.key }, func(e modelRowEntry) {
+					kui.Each(func() []modelPickerEntry {
+						entries, _ := modelPickerEntries(a.catState.ViewSig.Get(), querySig.Get())
+						return entries
+					}, func(e modelPickerEntry) string { return e.key }, func(e modelPickerEntry) {
 						if e.isGroup {
-							grp := kui.Column().FillWidth().Gap(4)
+							grp := kui.Column().FillWidth().Gap(1)
 							grp.Children(func() {
 								if e.divider {
-									a.subtleDivider()
+									gap := kui.Column().FillWidth().Height(7)
+									gap.Children(func() { a.subtleDivider() })
 								}
-								kui.Text(e.group).FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+								gh := kui.Row().FillWidth().Gap(6).Align(kui.AlignCenter).Style(kui.PaddingLTRB(2, 4, 2, 2))
+								gh.Children(func() {
+									gt := kui.Text(e.group).FontSize(a.fs(FontXS)).MaxLines(1, true).Ellipsis("…").
+										Grow(1).MinWidth(0).
+										Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+									medium(gt)
+									kui.Text(itoa(e.count) + " 个模型").FontSize(a.fs(Font2XS)).NoShrink().
+										Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+								})
 							})
 							return
 						}
-						pid, mid := e.pid, e.mid
+						pid, mid, idx := e.pid, e.mid, e.index
 						isCurrent := func() bool {
-							if ctrl := a.ActiveCtrl(); ctrl != nil {
-								m := ctrl.SnapSig.Get().Model
-								if m.Provider != "" || m.Model != "" {
-									return m.Provider == pid && m.Model == mid
-								}
-							}
-							v := a.catState.ViewSig.Get()
-							return v.DefaultModel.Provider == pid && v.DefaultModel.Model == mid
+							cur, ok := a.modelPickerCurrentRef()
+							return ok && cur.Provider == pid && cur.Model == mid
 						}
 						isDefault := func() bool {
 							v := a.catState.ViewSig.Get()
 							return v.DefaultModel.Provider == pid && v.DefaultModel.Model == mid
 						}
-						r := kui.Row().FillWidth().Height(34).PadXY(10, 0).Gap(8).Align(kui.AlignCenter).Radius(RadiusItem).Key("model-opt-" + pid + "-" + mid)
+						selected := func() bool { return indexSig.Get() == idx }
+						r := kui.Row().FillWidth().MinHeight(42).PadXY(10, 6).Gap(10).Align(kui.AlignCenter).
+							Radius(RadiusItem).Key("model-opt-" + pid + "-" + mid).Tooltip(pid + " / " + mid)
+						r.OnHover(func(h bool) {
+							if h && !busy.Peek() && indexSig.Peek() != idx {
+								indexSig.Set(idx)
+							}
+						})
+						r.OnClick(func() { selectModel(pid, mid) })
 						r.Background(func() kui.Color {
+							p := a.activePaletteOnUI()
+							if selected() {
+								return p.BgInput
+							}
 							if isCurrent() {
-								return a.activePaletteOnUI().BgInput
+								return p.AccentSoft
 							}
 							return kui.ColorClear
 						})
-						r.OnClick(func() {
-							if busy.Peek() {
-								return
-							}
-							errSig.Set("")
-							ctrl := a.ActiveCtrl()
-							if ctrl == nil {
-								errSig.Set("打开会话后可切换模型")
-								return
-							}
-							busy.Set(true)
-							sel := session.ModelSelection{Provider: pid, Model: mid}
-							snap := ctrl.SnapSig.Peek()
-							if snap.Model.Provider == pid && snap.Model.Model == mid && snap.TargetID != "" {
-								sel.TargetID = snap.TargetID
-							}
-							ctrl.SetModel(sel, func(err error) {
-								busy.Set(false)
-								if err == nil {
-									a.ModelPickerOpenSig.Set(false)
-								} else {
-									msg := ctrl.ActionErrSig.Peek()
-									if msg == "" {
-										msg = "切换模型失败：" + safeErrText(err)
-									}
-									errSig.Set(msg)
-								}
-							})
-						})
 						r.Children(func() {
-							lbl := kui.Text(mid).FontSize(a.fs(FontMD)).Foreground(func() kui.Color {
-								if isCurrent() {
-									return a.activePaletteOnUI().TextPrimary
+							info := kui.Column().Grow(1).MinWidth(0).Gap(1)
+							info.Children(func() {
+								lbl := kui.Text(e.name).FontSize(a.fs(FontMD)).MaxLines(1, true).Ellipsis("…").FillWidth().
+									Foreground(func() kui.Color {
+										p := a.activePaletteOnUI()
+										if selected() || isCurrent() {
+											return p.TextPrimary
+										}
+										return p.TextSecondary
+									})
+								medium(lbl)
+								if e.name != mid {
+									kui.Text(mid).FontSize(a.fs(FontXS)).Monospace().MaxLines(1, true).Ellipsis("…").FillWidth().
+										Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
 								}
-								return a.activePaletteOnUI().TextSecondary
 							})
-							medium(lbl)
-							kui.Spacer()
-							kui.Text(func() string {
-								if isCurrent() {
-									return "下一条"
+							right := kui.Row().Gap(8).Align(kui.AlignCenter).NoShrink()
+							right.Children(func() {
+								if e.context > 0 {
+									kui.Text(formatTokenK(e.context)).FontSize(a.fs(FontXS)).Monospace().
+										Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
 								}
-								if isDefault() {
-									return "全局默认"
-								}
-								return ""
-							}).FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+								kui.Show(isDefault, func() {
+									a.staticChip("全局默认", "run")
+								})
+								kui.Show(isCurrent, func() {
+									kui.Text("下一条").FontSize(a.fs(FontXS)).NoShrink().
+										Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+								})
+							})
 						})
 					})
 					kui.Show(func() bool {
-						v := a.catState.ViewSig.Get()
-						n := 0
-						for _, p := range v.Providers {
-							n += len(p.Models)
-						}
+						_, n := modelPickerEntries(a.catState.ViewSig.Get(), querySig.Get())
 						return n == 0
 					}, func() {
-						kui.Text("暂无可用模型").FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+						kui.Text(func() string {
+							if strings.TrimSpace(querySig.Get()) != "" {
+								return "没有匹配的模型"
+							}
+							return "暂无可用模型"
+						}).FontSize(a.fs(FontXS)).Style(kui.PaddingLTRB(2, 6, 2, 6)).
+							Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
 					})
 				})
 			})
@@ -1131,6 +1303,8 @@ func (a *DesktopApp) buildModelPickerDialog() {
 				kui.Text(func() string { return errSig.Get() }).FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().DiffRed })
 			})
 			kui.Text("已发出的请求不会改写；待发在投递时使用届时选择的模型。").FontSize(a.fs(FontXS)).
+				Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+			kui.Text("↑ ↓ 选择　回车切换　Esc 关闭").FontSize(a.fs(FontXS)).
 				Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
 			ft := kui.Row().FillWidth().Align(kui.AlignCenter).Gap(8)
 			ft.Children(func() {

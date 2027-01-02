@@ -261,7 +261,8 @@ func completionSelection(index, n int) int {
 }
 
 // completionKeyHandler consumes Up/Down/Tab/Enter/Escape only while the inline
-// list is visible; Cmd/Ctrl+Enter and all other keys keep their normal meaning.
+// list is visible; other keys keep their normal meaning (plain Enter still sends
+// when no candidate is visible).
 func completionKeyHandler(
 	draft func() string,
 	itemsFn func() []completionItem,

@@ -383,7 +383,7 @@ func TestDesktopFullLoopWithTester(t *testing.T) {
 		return ctrl.SnapSig.Peek().State == session.StateIdle && ctrl.SnapSig.Peek().LastRun != nil && ctrl.SnapSig.Peek().LastRun.Outcome == session.RunStopped
 	})
 
-	// 5b) While running again, Cmd+Enter in composer submits Steer to Pending and 撤回 cancels it.
+	// 5b) While running again, Enter in composer submits Steer to Pending and 撤回 cancels it.
 	started2 := make(chan struct{})
 	release2 := make(chan struct{})
 	prov.push(func(ctx context.Context, req model.Request, emit func(model.Delta) error) (model.Final, error) {
@@ -414,8 +414,8 @@ func TestDesktopFullLoopWithTester(t *testing.T) {
 	if got := tester.FocusedKey(); got != "composer-input" {
 		t.Fatalf("composer-input did not take focus, got %q", got)
 	}
-	tester.Engine().HandleKey(kui.KeyEvent{Key: "Enter", Mods: kui.ModCmd})
-	pumpTesterUntil(t, tester, "steer queued in Pending via Cmd+Enter", func() bool {
+	tester.Engine().HandleKey(kui.KeyEvent{Key: "Enter"})
+	pumpTesterUntil(t, tester, "steer queued in Pending via Enter", func() bool {
 		return len(ctrl.SnapSig.Peek().Pending) > 0 && ctrl.NoticeSig.Peek() == "" &&
 			tester.FindKey("btn-manage-pending") != nil
 	})
@@ -464,8 +464,11 @@ func TestDesktopResponsiveBreakpointsSettingsGeometryAboutAndPalette(t *testing.
 		app.BuildRootView()
 	}, 1180, 780)
 	tester.Pump()
-	if !tester.HasText("在 gax 中开始新任务") || !tester.HasText("gax 0.1.0") {
-		t.Fatalf("initial empty state or status bar missing: %v", tester.Texts())
+	if !tester.HasText("在 gax 中开始新任务") {
+		t.Fatalf("initial empty state missing: %v", tester.Texts())
+	}
+	if app.ShowStatusBarSig.Peek() || tester.HasText("gax 0.1.0") {
+		t.Fatal("status bar must default to off and stay hidden")
 	}
 	if tester.HasText("试试这样问") || tester.FindKey("icon-text-cursor-input") != nil {
 		t.Fatalf("new-chat page still renders removed starters/cursor icon; texts=%v", tester.Texts())

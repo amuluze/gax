@@ -241,8 +241,11 @@ func runNativeDesktopSmokeChild() error {
 					}
 				}
 			}
-			if !hasGreeting || !hasStatus {
-				return fmt.Errorf("native window scene missing greeting (%v) or status bar (%v); ops=%d", hasGreeting, hasStatus, len(sc.Ops))
+			if !hasGreeting {
+				return fmt.Errorf("native window scene missing greeting (%v); ops=%d", hasGreeting, len(sc.Ops))
+			}
+			if hasStatus || desktop.ShowStatusBarSig.Peek() {
+				return fmt.Errorf("status bar must be hidden by default; ops=%d", len(sc.Ops))
 			}
 			return nil
 		}) {

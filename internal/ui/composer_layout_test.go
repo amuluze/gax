@@ -52,8 +52,12 @@ func TestLongTranscriptKeepsComposerInsideViewport(t *testing.T) {
 	cb := card.Bounds()
 	mb := msgs.Bounds()
 	t.Logf("composer bounds=%+v messages bounds=%+v session-view=%+v", cb, mb, env.tester.FindKey("session-view").Bounds())
-	if cb.H < 80 || cb.Y+cb.H > 756 {
-		t.Fatalf("composer card squeezed or pushed under status bar: %+v (bottom=%.1f, want >=80pt high and <=756)", cb, cb.Y+cb.H)
+	bottomLimit := 780.0
+	if env.app.ShowStatusBarSig.Peek() {
+		bottomLimit = 756
+	}
+	if cb.H < 80 || cb.Y+cb.H > bottomLimit {
+		t.Fatalf("composer card squeezed or pushed under status bar: %+v (bottom=%.1f, want >=80pt high and <=%.0f)", cb, cb.Y+cb.H, bottomLimit)
 	}
 	if mb.H < 100 || mb.Y+mb.H > cb.Y+1 {
 		t.Fatalf("message scroll overlaps or is squeezed: msgs=%+v composer=%+v", mb, cb)

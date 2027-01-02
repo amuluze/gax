@@ -746,7 +746,11 @@ func (a *DesktopApp) buildProviderCard(c *CatalogState, p model.CatalogProvider)
 				kui.Show(func() bool { return c.TestConnectionLabel(pid) != "" }, func() {
 					res := kui.Row().Gap(6).Align(kui.AlignCenter).Style(kui.MarginLTRB(0, 0, 0, 10))
 					res.Children(func() {
-						lucideIcon("plug", 13, func() kui.Color { return a.activePaletteOnUI().DiffRed })
+						kui.Show(func() bool { return c.TestingSig.Get()[pid] }, func() {
+							lucideIcon("plug", 13, func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+						}, func() {
+							lucideIcon("circle-x", 13, func() kui.Color { return a.activePaletteOnUI().DiffRed })
+						})
 						kui.Text(func() string { return c.TestConnectionLabel(pid) }).FontSize(a.fs(FontXS)).Foreground(func() kui.Color {
 							if c.TestingSig.Get()[pid] {
 								return a.activePaletteOnUI().TextSecondary
@@ -875,41 +879,57 @@ func (a *DesktopApp) buildModelRow(c *CatalogState, p model.CatalogProvider, m m
 	pid, mid := p.Spec.ID, m.ModelID
 	missing := p.KeyState == model.KeyMissing
 	mr := kui.Row().FillWidth().Gap(8).Align(kui.AlignCenter).Key("model-row-" + pid + "-" + mid).
-		Style(kui.PaddingLTRB(8, 8, 0, 8))
+		Style(kui.PaddingLTRB(0, 8, 0, 8))
 	mr.Children(func() {
 		isDef := func() bool {
 			v := c.ViewSig.Get()
 			return v.DefaultModel.Provider == pid && v.DefaultModel.Model == mid
 		}
-		ring := kui.Column().Width(14).Height(14).NoShrink().Radius(RadiusPill).Pad(1.5).
-			Key("model-radio-" + pid + "-" + mid).Align(kui.AlignCenter).Justify(kui.JustifyCenter)
-		ring.Background(func() kui.Color {
-			if isDef() && !missing {
-				return a.activePaletteOnUI().Accent
-			}
-			return a.activePaletteOnUI().TextTertiary
-		})
-		ring.Children(func() {
-			inner := kui.Column().Width(11).Height(11).Radius(5.5)
-			inner.Background(func() kui.Color {
+		ringWrap := kui.Row().Width(22).NoShrink()
+		ringWrap.Children(func() {
+			ring := kui.Column().Width(14).Height(14).NoShrink().Radius(RadiusPill).Pad(1.5).
+				Key("model-radio-" + pid + "-" + mid).Align(kui.AlignCenter).Justify(kui.JustifyCenter)
+			ring.Background(func() kui.Color {
 				if isDef() && !missing {
 					return a.activePaletteOnUI().Accent
 				}
-				return a.activePaletteOnUI().BgCard
+				return a.activePaletteOnUI().TextTertiary
 			})
+			ring.Children(func() {
+				inner := kui.Column().Width(11).Height(11).Radius(5.5)
+				inner.Background(func() kui.Color {
+					if isDef() && !missing {
+						return a.activePaletteOnUI().Accent
+					}
+					return a.activePaletteOnUI().BgCard
+				})
+			})
+			if missing {
+				ring.Style(kui.Disabled(true)).Tooltip("缺密钥")
+			} else {
+				ring.Focusable(true).OnClick(func() { c.SetDefaultModel(pid, mid) }).Tooltip("设为默认")
+			}
 		})
-		if missing {
-			ring.Style(kui.Disabled(true)).Tooltip("缺密钥")
-		} else {
-			ring.Focusable(true).OnClick(func() { c.SetDefaultModel(pid, mid) }).Tooltip("设为默认")
-		}
 
 		name := m.Name
 		if name == "" {
 			name = m.ModelID
 		}
-		medium(kui.Text(name).FontSize(a.fs(FontMD)).LineHeight(18).Width(120).NoShrink().Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary }))
-		kui.Text(m.ModelID).FontSize(a.fs(FontXS)).Monospace().LineHeight(16).Width(173).NoShrink().Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+		info := kui.Column().Grow(1).MinWidth(0).Gap(1).Tooltip(func() string {
+			if name == mid {
+				return mid
+			}
+			return name + " · " + mid
+		}())
+		info.Children(func() {
+			nl := kui.Text(name).FontSize(a.fs(FontMD)).LineHeight(18).MaxLines(1, true).Ellipsis("…").
+				FillWidth().Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
+			medium(nl)
+			if name != mid {
+				kui.Text(mid).FontSize(a.fs(FontXS)).Monospace().LineHeight(16).MaxLines(1, true).Ellipsis("…").
+					FillWidth().Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+			}
+		})
 
 		ctxWrap := kui.Row().Width(40).NoShrink().Justify(kui.JustifyEnd)
 		ctxWrap.Children(func() {
@@ -1010,7 +1030,8 @@ func (a *DesktopApp) buildKeysSettingsTab() {
 		{"新会话", "⌘", "⇧", "N"},
 		{"命令面板", "⌘", "K"},
 		{"终端 rail 开关", "⌘", "T"},
-		{"发送 / 调整方向", "⌘", "回车"},
+		{"发送 / 调整方向", "回车"},
+		{"输入换行", "Shift", "回车"},
 		{"关闭最上层弹层", "Esc"},
 		{"面板内移动与执行", "↑", "↓", "Enter"},
 	}

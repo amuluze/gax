@@ -101,6 +101,12 @@ func TestModelPickerDialogLayoutAndSelectionError(t *testing.T) {
 	if !tester.HasText("选择下一条消息的模型") {
 		t.Fatal("model picker title text missing")
 	}
+	if tester.FindKey("model-picker-search") == nil {
+		t.Fatal("model picker filter input missing")
+	}
+	if got := tester.FocusedKey(); got != "model-picker-search" {
+		t.Fatalf("model picker filter input must be focused on open, got %q", got)
+	}
 	if !tester.HasText("已发出的请求不会改写；待发在投递时使用届时选择的模型。") {
 		t.Fatal("model picker rule text missing")
 	}
@@ -133,14 +139,78 @@ func TestModelPickerDialogLayoutAndSelectionError(t *testing.T) {
 	})
 	app.catState.ViewSig.Set(v)
 	tester.Pump()
+	tester.Type("ghost")
+	tester.Pump()
+	if tester.FindKey("model-opt-ghost-provider-ghost-model") == nil ||
+		!tester.HasText("Ghost") || !tester.HasText("1 个模型") {
+		t.Fatalf("filtered picker should keep ghost provider row: %v", tester.Texts())
+	}
+	tester.Type("zzz")
+	tester.Pump()
+	if tester.FindKey("model-opt-ghost-provider-ghost-model") != nil || !tester.HasText("没有匹配的模型") {
+		t.Fatalf("no-match filter should show empty state: %v", tester.Texts())
+	}
+	for range len("ghostzzz") {
+		tester.Engine().HandleKey(kui.KeyEvent{Key: "Backspace"})
+	}
+	tester.Pump()
 	if !tester.ClickKey("model-opt-ghost-provider-ghost-model") {
-		t.Fatal("ghost model row not clickable")
+		t.Fatal("ghost model row not clickable after clearing filter")
 	}
 	pumpTesterUntil(t, tester, "model selection failure surfaces while modal stays open", func() bool {
 		return app.ModelPickerOpenSig.Peek() && tester.HasTextContaining("切换模型失败")
 	})
 	if !app.ModelPickerOpenSig.Peek() {
 		t.Fatal("model picker must stay open after failed switch")
+	}
+}
+
+func TestModelPickerKeyboardNavigationSelectsHighlightedModel(t *testing.T) {
+	r, dataDir := newUITestRuntime(t, &uiScriptProvider{}, nil)
+	var app *DesktopApp
+	tester := kui.NewTester(func() {
+		eng := kui.CurrentContext().Engine()
+		app = NewDesktopApp(r, eng, AppOptions{DataDir: dataDir})
+		ov := kui.Column().Fill()
+		ov.Children(func() { app.buildModelPickerDialog() })
+	}, 1180, 780)
+	waitCatalogLoadedOnUI(t, tester, app)
+	v := model.CatalogView{
+		Revision: 3,
+		Providers: []model.CatalogProvider{
+			{Spec: model.ProviderSpec{ID: "p1", Name: "Provider One", APIType: "openai-compatible", Enabled: true},
+				Models: []model.ModelSpec{{ModelID: "m1", Name: "Model One", ContextWindow: 1000, MaxOutput: 100}}},
+			{Spec: model.ProviderSpec{ID: "p2", Name: "Provider Two", APIType: "openai-compatible", Enabled: true},
+				Models: []model.ModelSpec{{ModelID: "m2", Name: "Model Two", ContextWindow: 2000, MaxOutput: 200}}},
+		},
+	}
+	app.catState.applyViewOnUI(v)
+	app.ModelPickerOpenSig.Set(true)
+	tester.Pump()
+	if got := tester.FocusedKey(); got != "model-picker-search" {
+		t.Fatalf("search focus = %q, want model-picker-search", got)
+	}
+	// Down moves highlight to the second model; Enter tries to switch and
+	// reports that a session is required (modal stays open).
+	tester.Engine().HandleKey(kui.KeyEvent{Key: "Down"})
+	tester.Pump()
+	tester.Engine().HandleKey(kui.KeyEvent{Key: "Enter"})
+	tester.Pump()
+	if !tester.HasTextContaining("打开会话后可切换模型") || !app.ModelPickerOpenSig.Peek() {
+		t.Fatalf("Enter should select highlighted row and surface error: %v", tester.Texts())
+	}
+	// Filter narrows rows; Up/Down wrap within filtered models.
+	tester.Type("two")
+	tester.Pump()
+	if tester.FindKey("model-opt-p1-m1") != nil || tester.FindKey("model-opt-p2-m2") == nil {
+		t.Fatalf("query should keep only Provider Two / Model Two: %v", tester.Texts())
+	}
+	tester.Engine().HandleKey(kui.KeyEvent{Key: "Up"})
+	tester.Pump()
+	tester.Engine().HandleKey(kui.KeyEvent{Key: "Enter"})
+	tester.Pump()
+	if !tester.HasTextContaining("打开会话后可切换模型") {
+		t.Fatalf("wrapped selection should target the only filtered model: %v", tester.Texts())
 	}
 }
 

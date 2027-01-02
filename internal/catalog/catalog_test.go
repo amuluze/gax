@@ -982,13 +982,34 @@ func TestTestConnectionK10S12(t *testing.T) {
 		t.Fatalf("auth failure result: %+v err=%v", r, err)
 	}
 
-	// Non-model.Error -> 连接失败.
+	// Response truncated at the tiny ping budget (for example a reasoning model
+	// stopping with length) still proves the endpoint and credential work.
 	fp.fn = func(context.Context, model.Request) (model.Final, error) {
-		return model.Final{}, errors.New("dial tcp " + secret + ": refused")
+		return model.Final{Stop: model.StopLength, Attempts: 1}, nil
 	}
 	r, err = c.TestConnection(ctx, pid, "m1")
-	if err != nil || r.OK || r.Reason != "连接失败" || strings.Contains(r.Reason, secret) {
+	if err != nil || !r.OK || r.Reason != "" {
+		t.Fatalf("truncated ping should count as reachable: %+v err=%v", r, err)
+	}
+
+	// Non-model.Error -> sanitized transport reason (never raw text or secret).
+	fp.fn = func(context.Context, model.Request) (model.Final, error) {
+		return model.Final{}, errors.New("dial tcp " + secret + ": connection refused")
+	}
+	r, err = c.TestConnection(ctx, pid, "m1")
+	if err != nil || r.OK || r.Reason != "连接被拒绝" || strings.Contains(r.Reason, secret) {
 		t.Fatalf("conn failure result: %+v", r)
+	}
+	// Test timeout gets its own reason instead of generic connection failure.
+	fp.fn = func(cctx context.Context, _ model.Request) (model.Final, error) {
+		<-cctx.Done()
+		return model.Final{}, cctx.Err()
+	}
+	tctx, tcancel := context.WithTimeout(ctx, 30*time.Millisecond)
+	r, err = c.TestConnection(tctx, pid, "m1")
+	tcancel()
+	if err != nil || r.OK || r.Reason == "" || strings.Contains(r.Reason, secret) {
+		t.Fatalf("timeout result: %+v err=%v", r, err)
 	}
 
 	// Caller cancellation during Generate.

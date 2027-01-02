@@ -2047,9 +2047,20 @@ func buildDraftTextArea(a *DesktopApp, sig *kui.Signal[string], placeholderFn fu
 					}
 				}).
 				Style(kui.Disabled(disabledFn))
-			if keyFn != nil {
-				ta.OnKey(keyFn)
-			}
+			ta.OnKey(func(ev kui.KeyEvent) bool {
+				if keyFn != nil && keyFn(ev) {
+					return true
+				}
+				// Enter sends; Shift+Enter keeps the built-in newline; Cmd/Ctrl+Enter
+				// still reaches OnSubmit through Kite's TextArea handling.
+				if ev.Key == "Enter" && ev.Mods == 0 {
+					if !ev.Repeat && !disabledFn() {
+						onSubmit()
+					}
+					return true
+				}
+				return false
+			})
 			input = ta
 		})
 	})
@@ -2092,10 +2103,10 @@ func buildComposerBottomBar(a *DesktopApp, cfg composerBarConfig) *kui.Node {
 			}
 			return []string{b}
 		}, func(s string) string { return s }, func(branch string) {
-			r := kui.Row().Gap(4).Align(kui.AlignCenter).NoShrink()
+			r := kui.Row().Gap(4).Align(kui.AlignCenter).NoShrink().Key("composer-branch").Tooltip(branch)
 			r.Children(func() {
 				lucideIcon("git-branch", 12, func() kui.Color { return a.activePaletteOnUI().TextTertiary })
-				kui.Text(branch).FontSize(a.fs(FontXS)).Monospace().MaxLines(1, true).Ellipsis("…").MaxWidth(96).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
+				kui.Text(branch).FontSize(a.fs(FontXS)).Monospace().MaxLines(1, true).Ellipsis("…").MaxWidth(112).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
 			})
 		})
 
@@ -2243,7 +2254,7 @@ func buildNewChatComposer(a *DesktopApp) *kui.Node {
 				inputRow := kui.Row().FillWidth().Gap(10).Align(kui.AlignStart)
 				inputRow.Children(func() {
 					_, focusInput = buildDraftTextArea(a, a.NewChatDraftSig,
-						func() string { return "向 gax 描述任务，⌘回车发送。运行中投递调整方向。" },
+						func() string { return "向 gax 描述任务，回车发送。运行中投递调整方向。" },
 						modelUnavailable, func(ev kui.KeyEvent) bool {
 							if modelUnavailable() {
 								return false
@@ -2291,7 +2302,7 @@ func buildNewChatComposer(a *DesktopApp) *kui.Node {
 						if modelUnavailable() {
 							return ""
 						}
-						return "⌘回车 发送"
+						return "回车 发送"
 					},
 					attachFn: func() {
 						if a.opts.OpenFiles != nil {
@@ -2659,7 +2670,7 @@ func buildComposer(a *DesktopApp, ctrl *SessionController) {
 								case "failed":
 									return "载入失败，暂不可发送。"
 								default:
-									return "向 gax 描述任务，⌘回车发送。运行中投递调整方向。"
+									return "向 gax 描述任务，回车发送。运行中投递调整方向。"
 								}
 							}, inputDisabled, func(ev kui.KeyEvent) bool {
 								if inputDisabled() {
@@ -2730,11 +2741,11 @@ func buildComposer(a *DesktopApp, ctrl *SessionController) {
 									return "停止期间不可提交"
 								}
 								if s.State == session.StateRunning || s.State == session.StateWaiting {
-									return "⌘回车 投递调整方向"
+									return "回车 投递调整方向"
 								}
 								if (s.LastRun != nil && s.LastRun.Outcome == session.RunStopped) || strings.TrimSpace(ctrl.DraftSig.Get()) != "" ||
 									len(ctrl.PendingFilesSig.Get()) > 0 {
-									return "⌘回车 发送"
+									return "回车 发送"
 								}
 								return ""
 							},

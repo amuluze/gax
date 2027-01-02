@@ -349,7 +349,7 @@ func (p *wireProvider) generateAnthropic(ctx context.Context, target model.Targe
 		if ctx.Err() != nil {
 			return model.Final{}, ctx.Err()
 		}
-		return model.Final{}, &model.Error{Category: model.ErrorConnection, Replayable: true, Attempts: 1}
+		return model.Final{}, &model.Error{Category: model.ErrorConnection, Replayable: true, Attempts: 1, Cause: err}
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
@@ -364,7 +364,7 @@ func (p *wireProvider) generateAnthropic(ctx context.Context, target model.Targe
 			if ctx.Err() != nil {
 				return model.Final{}, ctx.Err()
 			}
-			return model.Final{}, &model.Error{Category: model.ErrorConnection, Replayable: true, Attempts: 1}
+			return model.Final{}, &model.Error{Category: model.ErrorConnection, Replayable: true, Attempts: 1, Cause: rerr}
 		}
 		return parseAnthropicJSON(raw, scope, req, notes, emit)
 	}
@@ -441,7 +441,7 @@ func (p *wireProvider) readAnthropicSSE(ctx context.Context, body io.Reader, sco
 		if asModelError(err, &me) {
 			return model.Final{}, err
 		}
-		e := &model.Error{Category: model.ErrorConnection, Replayable: !emittedVisible, Attempts: 1}
+		e := &model.Error{Category: model.ErrorConnection, Replayable: !emittedVisible, Attempts: 1, Cause: err}
 		if emittedVisible {
 			pm := partialNow()
 			e.Partial = &pm

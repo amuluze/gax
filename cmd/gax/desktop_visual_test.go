@@ -372,7 +372,7 @@ func runVisualCaptureChild() error {
 		_ = uiStep(func() { desktop.WorkspacesSig.Set(nil) })
 		time.Sleep(250 * time.Millisecond)
 		if !checkScene(func() error {
-			for _, sub := range []string{"先选择一个工作区", "选择本机项目目录后", "未选择工作区", "vision.png", "待附加"} {
+			for _, sub := range []string{"先选择一个工作区", "选择本机项目目录后", "vision.png", "待附加"} {
 				if err := mustText("pg-no-workspace deferred", sub); err != nil {
 					return err
 				}
@@ -525,7 +525,10 @@ func runVisualCaptureChild() error {
 			if err := mustText("settings model", "添加服务商"); err != nil {
 				return err
 			}
-			return mustText("settings model discovery", "模型发现未刷新")
+			if err := mustText("settings model provider", "本地演示服务商"); err != nil {
+				return err
+			}
+			return mustText("settings model row", "Qwen Demo")
 		}) {
 			return
 		}
@@ -632,10 +635,10 @@ func runVisualCaptureChild() error {
 			if err := mustCardSize("general settings card", 760, 660); err != nil {
 				return err
 			}
-			if err := mustText("general settings approval desc", "读取与写入自动允许；执行命令前请求确认。"); err != nil {
+			if err := mustText("general settings approval desc", "读取、写入与执行全部自动；硬拒绝与项目下限仍然生效。"); err != nil {
 				return err
 			}
-			return mustText("general settings font size", "13px")
+			return mustText("general settings font size", "14px")
 		}) {
 			return
 		}

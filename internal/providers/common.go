@@ -187,6 +187,7 @@ func httpStatusError(status int, header http.Header, body []byte, emittedVisible
 	case status >= 500 && status <= 599:
 		e.Category = model.ErrorConnection
 		e.Replayable = !emittedVisible
+		e.Cause = fmt.Errorf("HTTP %d", status)
 	default:
 		e.Category = model.ErrorProtocol
 		e.Replayable = false

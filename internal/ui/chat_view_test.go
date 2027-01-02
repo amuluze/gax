@@ -399,6 +399,71 @@ func TestComposerPrimaryCircleIconStates(t *testing.T) {
 	})
 }
 
+func TestComposerEnterSendsShiftEnterInsertsNewline(t *testing.T) {
+	prov := &uiScriptProvider{}
+	env := newChatViewTestEnv(t, prov, nil)
+	ctrl, tst := env.ctrl, env.tester
+	prov.push(func(ctx context.Context, req model.Request, emit func(model.Delta) error) (model.Final, error) {
+		return uiTextFinal("已收到"), nil
+	})
+	ctrl.OnDraftEdited("第一行")
+	tst.Pump()
+	if !tst.ClickKey("composer-input") {
+		t.Fatal("composer-input not clickable to focus")
+	}
+	if got := tst.FocusedKey(); got != "composer-input" {
+		t.Fatalf("composer-input focus = %q", got)
+	}
+	tst.Engine().HandleKey(kui.KeyEvent{Key: "Enter", Mods: kui.ModShift})
+	tst.Pump()
+	if got := ctrl.DraftSig.Peek(); got != "第一行\n" {
+		t.Fatalf("Shift+Enter draft = %q, want newline inserted", got)
+	}
+	if histHasText(ctrl, "第一行") || ctrl.SnapSig.Peek().State == session.StateRunning {
+		t.Fatal("Shift+Enter must not submit the draft")
+	}
+	tst.Engine().HandleKey(kui.KeyEvent{Key: "Enter"})
+	pumpTesterUntil(t, tst, "plain Enter submits and completes", func() bool {
+		s := ctrl.SnapSig.Peek()
+		return s.State == session.StateIdle && s.LastRun != nil && s.LastRun.Outcome == session.RunCompleted &&
+			histHasText(ctrl, "第一行")
+	})
+}
+
+func TestGeneralSettingsDefaultsFourteenPxAndStatusBarOff(t *testing.T) {
+	r, dataDir := newUITestRuntime(t, &uiScriptProvider{}, nil)
+	var app *DesktopApp
+	tester := kui.NewTester(func() {
+		eng := kui.CurrentContext().Engine()
+		app = NewDesktopApp(r, eng, AppOptions{DataDir: dataDir})
+		app.BuildRootView()
+	}, 1180, 780)
+	tester.Pump()
+	if got := app.FontScalePctSig.Peek(); got != 108 || fontPxForPct(got) != 14 {
+		t.Fatalf("default font scale pct=%d (px=%d), want 108 / 14px", got, fontPxForPct(got))
+	}
+	if app.ShowStatusBarSig.Peek() || tester.HasText("gax 0.1.0") {
+		t.Fatal("status bar must default to off")
+	}
+	app.SettingsOpenSig.Set(true)
+	tester.Pump()
+	if !tester.HasText("14px") {
+		t.Fatalf("general settings font dropdown should show 14px: %v", tester.Texts())
+	}
+	if !tester.ClickKey("switch-status-bar") {
+		t.Fatal("switch-status-bar not clickable")
+	}
+	tester.Pump()
+	if !app.ShowStatusBarSig.Peek() {
+		t.Fatal("toggle should turn status bar on")
+	}
+	app.SettingsOpenSig.Set(false)
+	tester.Pump()
+	if !tester.HasText("gax 0.1.0") {
+		t.Fatal("enabled status bar should render version")
+	}
+}
+
 func TestSubmitDraftNeedsNoTargetConfirmation(t *testing.T) {
 	prov := &uiScriptProvider{}
 	env := newChatViewTestEnv(t, prov, nil)

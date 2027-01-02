@@ -829,6 +829,9 @@ func (c *CatalogState) TestConnectionLabel(providerID string) string {
 	if !ok || r.OK {
 		return ""
 	}
+	if r.Reason == "" || r.Reason == "连接失败" {
+		return "连接失败"
+	}
 	return "连接失败：" + r.Reason
 }
 

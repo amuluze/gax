@@ -12,7 +12,7 @@
   <rect x="0" y="0" width="1080" height="1200" fill="#FAF9F6" data-node="false"/>
 
   <text x="24" y="38" font-size="26" font-weight="700" fill="#232A2B">gax 一条 Turn 的端到端时序</text>
-  <text x="24" y="66" font-size="15" fill="#535957">依据架构设计 v5.3 · Go 内核 v3.2 · 实现批次 v3.0 ｜ 2027-01-01 源码核验（admission.go / run.go / tool_exec.go / storage.go）</text>
+  <text x="24" y="66" font-size="15" fill="#535957">依据架构设计 v5.4 · Go 内核 v3.3 · 实现批次 v3.1 ｜ 2027-01-01 源码核验（admission.go / run.go / tool_exec.go / storage.go）</text>
 
   <!-- 生命线表头 -->
   <rect id="ts-host" data-node="true" x="30" y="110" width="140" height="44" rx="6" fill="#FFFEFA" stroke="#B9C4CF" stroke-width="1.2"/>

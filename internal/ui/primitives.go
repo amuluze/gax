@@ -4,7 +4,8 @@ import (
 	kui "github.com/amuluze/kite/ui"
 )
 
-// fontScaleOnUI returns the current interface font scale factor (1.0 = 13px body).
+// fontScaleOnUI returns the current interface font scale factor (1.0 = 13px body;
+// default 108% = 14px body).
 func (a *DesktopApp) fontScaleOnUI() float64 {
 	pct := a.FontScalePctSig.Get()
 	if pct <= 0 {

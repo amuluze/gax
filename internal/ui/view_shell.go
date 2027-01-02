@@ -559,7 +559,7 @@ func (a *DesktopApp) buildSidebar() {
 		})
 
 		// WorkspaceLabel symbol.
-		gl := kui.Row().FillWidth().Height(30).Align(kui.AlignCenter).Gap(8).PadXY(10, 2)
+		gl := kui.Row().FillWidth().Height(30).Align(kui.AlignCenter).Gap(8).PadXY(8, 2)
 		gl.Children(func() {
 			gt := kui.Text("工作区").FontSize(a.fs(FontSM)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
 			semibold(gt)
@@ -650,7 +650,7 @@ func (a *DesktopApp) buildWorkspaceGroup(w WorkspaceEntry) {
 	whover := kui.NewSignal(false)
 	isActive := func() bool { return a.activeWorkspacePath() == w.Path }
 	grp.Children(func() {
-		wr := kui.Row().FillWidth().MinHeight(32).Radius(RadiusItem).PadXY(8, 2).Gap(8).Align(kui.AlignCenter)
+		wr := kui.Row().FillWidth().MinHeight(34).Radius(RadiusItem).PadXY(8, 2).Gap(8).Align(kui.AlignCenter)
 		wr.Background(func() kui.Color {
 			p := a.activePaletteOnUI()
 			if isActive() {
@@ -691,25 +691,13 @@ func (a *DesktopApp) buildWorkspaceGroup(w WorkspaceEntry) {
 				lucideIcon("chevron-up", 12, chevronColor)
 				lucideIcon("folder-open", 15, folderColor)
 			})
-			nm := kui.Text(w.Name).FontSize(a.fs(FontMD)).MaxLines(1, true).Ellipsis("…").Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
+			nm := kui.Text(w.Name).FontSize(a.fs(FontMD)).MaxLines(1, true).Ellipsis("…").Grow(1).MinWidth(0).Foreground(func() kui.Color { return a.activePaletteOnUI().TextPrimary })
 			medium(nm)
 			// Missing-directory indicator when active session for this CWD is read-only.
 			kui.Show(func() bool { return a.isWorkspaceUnavailable(w.Path) }, func() {
-				kui.Spacer()
 				ms := kui.Text("目录不可用").FontSize(a.fs(FontXS)).NoShrink().Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
 				_ = ms
 			})
-			kui.Show(func() bool { return !a.isWorkspaceUnavailable(w.Path) }, func() {
-				kui.Show(func() bool { return a.branchForCWD(w.Path) != "" }, func() {
-					bp := kui.Row().PadXY(8, 2).Radius(RadiusPill).Background(func() kui.Color { return a.activePaletteOnUI().BgCard }).NoShrink()
-					bp.Children(func() {
-						bpt := kui.Text(func() string { return a.branchForCWD(w.Path) }).FontSize(a.fs(FontXS)).Monospace()
-						medium(bpt)
-						bpt.Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
-					})
-				})
-			})
-			kui.Spacer()
 			// Row actions appear only while the workspace row is hovered.
 			kui.Show(whover.Get, func() {
 				a.iconBtn("message-square-plus", 13, func() kui.Color { return a.activePaletteOnUI().TextTertiary }, "ws-new-"+w.Path, func() {

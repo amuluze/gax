@@ -2,7 +2,11 @@ package catalog
 
 import (
 	"context"
+	"crypto/tls"
 	"errors"
+	"io"
+	"net"
+	"strings"
 	"time"
 
 	"github.com/amu/gax/sdk/message"
@@ -123,12 +127,24 @@ func (c *Catalog) TestConnection(ctx context.Context, providerID, modelID string
 
 	if ctx.Err() != nil {
 		res.OK = false
-		res.Reason = "已取消"
+		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+			res.Reason = "请求超时"
+		} else {
+			res.Reason = "已取消"
+		}
 		return res, nil
 	}
-	if err == nil && final.Stop == model.StopEnd {
+	// Any successful Generate round-trip proves the endpoint, credential and model
+	// are reachable. A truncated "ping" reply (for example StopLength from a
+	// reasoning model bounded by MaxOutput=16) is still a successful connection.
+	if err == nil {
 		res.OK = true
 		res.Reason = ""
+		return res, nil
+	}
+	if tctx.Err() != nil && errors.Is(tctx.Err(), context.DeadlineExceeded) {
+		res.OK = false
+		res.Reason = "请求超时（15 秒）"
 		return res, nil
 	}
 	res.OK = false
@@ -147,12 +163,62 @@ func (c *Catalog) TestConnection(ctx context.Context, providerID, modelID string
 		case model.ErrorUnsupported:
 			res.Reason = "不支持该请求"
 		case model.ErrorConnection:
-			res.Reason = "连接失败"
+			res.Reason = connectionFailureReason(pe.Cause)
 		default:
 			res.Reason = "请求失败"
 		}
 	} else {
-		res.Reason = "连接失败"
+		res.Reason = connectionFailureReason(err)
 	}
 	return res, nil
+}
+
+// connectionFailureReason maps a transport-level error (or model.Error.Cause)
+// to a short, secret-free phrase. It never echoes err.Error(), so endpoint URLs
+// and request details cannot leak into the UI.
+func connectionFailureReason(err error) string {
+	if err == nil {
+		return "网络异常"
+	}
+	if errors.Is(err, context.DeadlineExceeded) {
+		return "请求超时"
+	}
+	if errors.Is(err, context.Canceled) {
+		return "已取消"
+	}
+	var dnsErr *net.DNSError
+	if errors.As(err, &dnsErr) {
+		return "域名解析失败"
+	}
+	var certErr *tls.CertificateVerificationError
+	if errors.As(err, &certErr) {
+		return "TLS 证书校验失败"
+	}
+	var opErr *net.OpError
+	if errors.As(err, &opErr) && opErr.Op == "dial" && opErr.Err != nil &&
+		strings.Contains(strings.ToLower(opErr.Err.Error()), "refused") {
+		return "连接被拒绝"
+	}
+	var ne net.Error
+	if errors.As(err, &ne) && ne.Timeout() {
+		return "请求超时"
+	}
+	msg := strings.ToLower(err.Error())
+	if strings.HasPrefix(msg, "http ") && len(msg) > 5 && msg[5] >= '0' && msg[5] <= '9' {
+		return "服务端错误（" + strings.TrimSpace(err.Error()[5:]) + "）"
+	}
+	switch {
+	case strings.Contains(msg, "connection refused"):
+		return "连接被拒绝"
+	case strings.Contains(msg, "no such host"):
+		return "域名解析失败"
+	case strings.Contains(msg, "timeout") || strings.Contains(msg, "deadline exceeded"):
+		return "请求超时"
+	case strings.Contains(msg, "tls") || strings.Contains(msg, "certificate"):
+		return "TLS 握手失败"
+	case errors.Is(err, io.EOF) || errors.Is(err, io.ErrUnexpectedEOF) ||
+		strings.Contains(msg, "unexpected eof") || strings.Contains(msg, "eof"):
+		return "连接被中断"
+	}
+	return "网络异常"
 }

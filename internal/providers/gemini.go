@@ -560,7 +560,7 @@ func (p *wireProvider) geminiAbortIO(ctx context.Context, acc *geminiAccumulator
 	if asModelError(err, &me) {
 		return model.Final{}, err
 	}
-	e := &model.Error{Category: model.ErrorConnection, Replayable: !acc.emittedVisible, Attempts: 1}
+	e := &model.Error{Category: model.ErrorConnection, Replayable: !acc.emittedVisible, Attempts: 1, Cause: err}
 	if acc.emittedVisible {
 		pm := acc.partial()
 		e.Partial = &pm
@@ -666,7 +666,7 @@ func (p *wireProvider) generateGemini(ctx context.Context, target model.TargetDe
 		if ctx.Err() != nil {
 			return model.Final{}, ctx.Err()
 		}
-		return model.Final{}, &model.Error{Category: model.ErrorConnection, Replayable: true, Attempts: 1}
+		return model.Final{}, &model.Error{Category: model.ErrorConnection, Replayable: true, Attempts: 1, Cause: err}
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode < 200 || resp.StatusCode >= 300 {
@@ -680,7 +680,7 @@ func (p *wireProvider) generateGemini(ctx context.Context, target model.TargetDe
 			if ctx.Err() != nil {
 				return model.Final{}, ctx.Err()
 			}
-			return model.Final{}, &model.Error{Category: model.ErrorConnection, Replayable: true, Attempts: 1}
+			return model.Final{}, &model.Error{Category: model.ErrorConnection, Replayable: true, Attempts: 1, Cause: rerr}
 		}
 		return parseGeminiJSON(raw, scope, notes, emit)
 	}
