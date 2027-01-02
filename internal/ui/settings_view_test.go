@@ -121,6 +121,7 @@ func TestSettingsModelDiscoveryListIntegration(t *testing.T) {
 		app.SettingsTabSig.Set("model")
 		app.BuildRootView()
 	}, 1180, 780)
+	waitCatalogLoadedOnUI(t, tester, app)
 
 	view := model.CatalogView{
 		Revision: 7,
@@ -192,6 +193,20 @@ func TestSettingsModelDiscoveryListIntegration(t *testing.T) {
 	}
 }
 
+// waitCatalogLoadedOnUI drains NewDesktopApp's initial catalog load before a
+// test injects a view through applyViewOnUI. The real worker (viewWorker)
+// posts the on-disk catalog and carries a load sequence, so a direct
+// applyViewOnUI issued before that post lands is overwritten on the next
+// pump (empty providers collapse the accordion); under GOMAXPROCS=1 that
+// overwrite is deterministic. appliedSeq is a UI-thread field and the pump
+// runs on the UI thread, so reading it here is race-free.
+func waitCatalogLoadedOnUI(t *testing.T, tester *kui.Tester, app *DesktopApp) {
+	t.Helper()
+	pumpTesterUntil(t, tester, "initial catalog load applied", func() bool {
+		return app.catState.appliedSeq == app.catState.loadSeq.Load()
+	})
+}
+
 func TestSettingsModelAccordionAndMissingKeyRadioDisabled(t *testing.T) {
 	prov := &uiScriptProvider{}
 	r, dataDir := newUITestRuntime(t, prov, nil)
@@ -202,6 +217,7 @@ func TestSettingsModelAccordionAndMissingKeyRadioDisabled(t *testing.T) {
 		app.SettingsTabSig.Set("model")
 		app.BuildRootView()
 	}, 1180, 780)
+	waitCatalogLoadedOnUI(t, tester, app)
 
 	view := model.CatalogView{
 		Revision:     1,
