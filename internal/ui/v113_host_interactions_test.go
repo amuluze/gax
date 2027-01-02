@@ -297,6 +297,15 @@ func TestV113DocsViewOpensOverSessionAndRestoresChat(t *testing.T) {
 	if tester.FindKey("docs-page") != nil {
 		t.Fatal("docs-page must be absent before opening")
 	}
+	// OpenDocs resolves the target through activeWorkspacePath, which needs the
+	// first session snapshot and the loaded workspace list; both arrive through
+	// posted work that a single-P pump has not run yet when the session view is
+	// already mounted. Clicking before they land is the pg-no-workspace path
+	// (no worker, no retry), so wait for the same readiness the sibling docs
+	// tests wait for.
+	pumpTesterUntil(t, tester, "workspace ready for docs", func() bool {
+		return app.WorkspacesLoadedSig.Peek() && ctrl.SnapSig.Peek().CWD == cwd
+	})
 
 	if !tester.ClickKey("sb-docs") {
 		t.Fatal("sidebar 文档 nav row not clickable")
