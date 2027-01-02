@@ -1503,7 +1503,11 @@ func buildStreamNode(a *DesktopApp, ctrl *SessionController, id streamRowKey) {
 				}
 				return "思考过程"
 			}).FontSize(a.fs(FontXS)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
-			kui.Text(text).FontSize(a.fs(FontSM)).Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary })
+			// Live reasoning can be long: wrap inside the chat column instead of
+			// letting a single Text line overflow past the transcript edge.
+			kui.Wrap(text).FillWidth().FontSize(a.fs(FontSM)).LineHeight(18).
+				Foreground(func() kui.Color { return a.activePaletteOnUI().TextSecondary }).
+				Key("stream-reasoning-body-" + streamKey(id.Run, id.Turn, id.Attempt, id.Block, id.Kind))
 			return
 		}
 		kui.Show(func() bool { return strings.TrimSpace(text()) != "" }, func() {

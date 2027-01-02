@@ -8,6 +8,7 @@ import (
 	"math"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/amu/gax/sdk"
@@ -812,6 +813,26 @@ func TestReasoningBlockLabelFollowsAnswerStart(t *testing.T) {
 	}
 }
 
+func TestLiveReasoningStreamWrapsWithinChatColumn(t *testing.T) {
+	env := newChatViewTestEnv(t, &uiScriptProvider{}, nil)
+	defer env.ctrl.CloseOnUI()
+	long := strings.Repeat("long reasoning output ", 60)
+	sp := session.StreamPreview{Run: "r1", Turn: 1, Attempt: 1, Block: 0, Kind: "reasoning", Text: long}
+	env.ctrl.StreamsSig.Set([]session.StreamPreview{sp})
+	env.tester.Pump()
+	col := env.tester.FindKey("chat-column")
+	body := env.tester.FindKey("stream-reasoning-body-" + streamKey("r1", 1, 1, 0, "reasoning"))
+	if col == nil || body == nil {
+		t.Fatalf("live reasoning nodes missing: column=%v body=%v", col, body)
+	}
+	cb, bb := col.Bounds(), body.Bounds()
+	if bb.X < cb.X-0.5 || bb.X+bb.W > cb.X+cb.W+0.5 {
+		t.Fatalf("live reasoning overflows chat column: body=[%.1f..%.1f] column=[%.1f..%.1f]", bb.X, bb.X+bb.W, cb.X, cb.X+cb.W)
+	}
+	if bb.H < 2*18 {
+		t.Fatalf("live reasoning did not wrap to multiple lines: height=%.1f", bb.H)
+	}
+}
 func TestTimelineReasoningRowOrder(t *testing.T) {
 	hist := []session.HistoryItem{
 		{ID: "u1", Type: "message", Message: &message.Message{Role: "user", Parts: []message.Part{message.Text("问题")}}},
