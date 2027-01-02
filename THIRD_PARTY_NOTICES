@@ -6,8 +6,8 @@ This project includes or is built with software from the following projects.
 1. Kite
 -------
 Module: github.com/amuluze/kite
-Pinned module version: v1.5.4-0.20270102024340-fda262115afa
-Upstream commit: fda262115afaf7089896fbde719d9240622a2065 (PR #49 merge commit, descendant of v1.5.3)
+Pinned module version: v1.5.4-0.20270102035040-9334b319e8b2
+Upstream commit: 9334b319e8b26ffc4bfab42c723256add2f33c8f (PR #50 merge commit, descendant of v1.5.3)
 License: Apache License, Version 2.0
 Copyright: Copyright 2026 amuluze
 
