@@ -1,4 +1,6 @@
-# gax Go 内核设计 v3.0（精简核心）
+# gax Go 内核设计 v3.2（精简核心）
+
+> **v3.2（2027-01-02）**：与 [架构设计 v5.3](architecture.md) 同步 EventTool 携带结果条目——`ToolEvent` 增 `ResultEntry message.EntryID`（`Result` 非空时非空，为该结果所在历史条目的 ID），`updateCardStatus` 在协调者串行点上从 `resultsRecorded[ordinal]` 取值下发，时序与语义不变；桌面 `UnknownTargetEntry` 先取事件携带的条目、再回退 `HistSig` 反查，核实记录在 unknown 卡片出现当刻即可一次保存（此前卡片先于结果条目进入历史，窗口期内保存报「未找到待核实的工具结果」）。公开签名除新增字段外不变；K/G 编号不变，G12 说明列补记。证据见批次 §3.3.3。
 
 > 2027-01-01：终端 rail 的渲染胶水上移——网格绘制、Kite 键名映射与 IME 表面改由 Kite 可选包 `github.com/amuluze/kite/ui/terminal`（Experimental）承担；`internal/ui` 以 `railScreen`（`terminal.Screen`，直接包住 `termhost.Snapshot`）与 `ptyDriver`（`terminal.Driver`，写 `termhost.Session`）接入，键事件经 `toTermKeyEvent` 表映射回 `internal/term` 本地 `KeyEvent`。公开签名、包清单与 K/G 编号不变，`internal/term` / `internal/termhost` 仍归 gax。同步 [架构设计 v5.1](architecture.md) §2.1/§6.5 与批次 §3.3.3 证据。2027-01-02：Kite PR #46 合入 `main` 后钉版推进为 `v1.5.4-0.20270101160347-d41d08522095`（合并提交 `d41d085220950032b773035e5d72b6161ebd3dee`）；同日 Kite PR #48（像素级目视后修复 `ui/terminal` 宽字符按格对齐、背景 / 下划线 / 删除线按连续段单矩形绘制）合入 `main` 后钉版再推进为 `v1.5.4-0.20270102020459-a3324148f4e7`（合并提交 `a3324148f4e7587e4c094606fe6c81505cfc4727`）；同日 Kite PR #49（`ui/terminal` 渲染 `Dim` / `Italic`）合入 `main` 后钉版再推进为 `v1.5.4-0.20270102024340-fda262115afa`（合并提交 `fda262115afaf7089896fbde719d9240622a2065`）；同日 Kite PR #50（`ui/terminal` 默认格宽取等宽字体实测步进、宽于单元格的回退字形缩小画入）合入 `main` 后钉版再推进为 `v1.5.4-0.20270102035040-9334b319e8b2`（合并提交 `9334b319e8b26ffc4bfab42c723256add2f33c8f`）。钉版正文以 G36 为准。
 
@@ -909,6 +911,9 @@ type MessageEvent struct { // EventMessage
 type ToolEvent struct { // EventTool
     Card   Card
     Result *message.Result // 槽终态时非空
+    // ResultEntry 是 Result 所在历史条目的 ID（Result 非空时非空）：核实记录
+    // （RecordVerification）的目标，UI 无需等结果条目进入 HistoryPage 再反查。
+    ResultEntry message.EntryID
 }
 type JobEvent struct { // EventJobs
     Job           JobSummary // 作业当前状态快照；失联时 State=unknown，核实后为 resolved，与真实退出分别呈现
@@ -1786,7 +1791,7 @@ type MemoryBackend interface {
 | G09 | `AfterTool` 改写持久化二选一未定 | fixed | 定死：`content` ＝ 模型可见文本（Hook 后落盘），原始输出存 `rawBlob` / `artifacts` |
 | G10 | `Final` 无元数据字段却承诺说明 Thinking 档位映射 | fixed | `Final.Notes []string` |
 | G11 | `StopLength` 无处置规则；「继续请求」无 API 落点 | fixed | §5.3 增加 `StopLength` 行（整批处置以 G49 为准）；`Input.Continue` 语义；半截助手消息不落盘；场景拆分为 S5a / S5b |
-| G12 | `EventPayload` 无导出具体类型；`HistoryPage` 范围与分支点信息缺失；`ContextUsage` 缺输出 token | fixed | 补 `InputEvent / RunEvent / MessageEvent / ToolEvent / InteractionEvent / HistoryEvent / SettledEvent`；`HistoryItem` 增 `Children / OnPath`，`HistoryPage` 定为全树物理顺序；`ContextUsage.OutputTokens` + `Snapshot.Usage` |
+| G12 | `EventPayload` 无导出具体类型；`HistoryPage` 范围与分支点信息缺失；`ContextUsage` 缺输出 token | fixed | 补 `InputEvent / RunEvent / MessageEvent / ToolEvent / InteractionEvent / HistoryEvent / SettledEvent`；`HistoryItem` 增 `Children / OnPath`，`HistoryPage` 定为全树物理顺序；`ContextUsage.OutputTokens` + `Snapshot.Usage`；v3.2（2027-01-02）`ToolEvent` 增 `ResultEntry`（结果条目 ID，随终态 `Result` 下发），UI 核实目标不再依赖结果条目先入历史 |
 | G13 | `Command.Run` 执行归属、运行中命令、`FollowUpPrompt` 撞 `run_active_use_steer` | fixed | worker goroutine 执行、空闲与运行中都可提交、`NextPrompt` 由协调者按空闲/运行中选 `Prompt`/`Steer`、`Receipt.FollowUp`、同 ID 不重复执行 |
 | G14 | `.env`「询问或禁读」二选一未定；`Branch` 活动 Run 允许性两处矛盾；`WaitForSettled` 不回游标 | fixed | `.env` 默认禁读；`Branch` / `Fork` 一律要求无活动 Run；`WaitForSettled` 返回 `Cursor` |
 | G15 | 重试归属两层且 Attempt 用量不可表达；`Scope.Account` 允许密钥派生值；`internal/prompt` 归属矛盾；L 生命周期与 C→L 通道语义未闭合 | fixed | 重试与退避收敛到 `internal/ai`（适配器 `MaxAttempts=1`）；`Account` 只允许 `env:` / `acct:` 标签；请求组装归 `internal/coding`（v2.10 修订：不设独立 `internal/prompt`）；§5.1 增规则 6 与非阻塞覆盖写通道 |
@@ -1875,7 +1880,7 @@ type MemoryBackend interface {
 | G98 | §5.2「Steer 待投递队列 32 组 / Run」按会话 `pending` 长度计数，不是按 Run 计数 | fixed（v2.12） | 已实现：`admission.go` `pendingForRun` 按目标 Run 的待投递组计数，满 32 组仍立即 `Rejected(queue_full)`，其他 Run 的待投递项不占本 Run 预算；`steer_queue_test.go` |
 | G99 | §5.2「工具输出、完成缓冲 8 MiB / 槽、32 MiB / 会话，超出转 Blob 或显式截断、满时停止新派发」只有 shell/jobs 每路流 8 MiB 截断，无会话级预留与停派发 | fixed（v2.12） | 已实现：`tool_output.go` 每槽输出 8 MiB，超出经 Blob 路径发布为 `Artifacts` 并以显式截断标记（含真实字节数与 Blob ID，发布失败则注明未保留）+ UTF-8 安全头部替代，状态不改；派发前预留会话 32 MiB 完成缓冲（至多 4 个在途槽），满时 worker 等待、提交 / 取消 / 关闭后释放；`tool_output_test.go` |
 
-状态汇总（2027-01-01，v4.20 / v2.19）：**G01–G99 均已登记裁决，正文以最新版本为准**。这里的 `fixed` 只表示契约与签名文本已闭合一致，不代表全部行为已验收；当前已实现和已重放的 1B 内存切片、1C 文件会话、1D 工具/Shell/作业、1E 模型/目录/重试/压缩与 1F 扩展/CLI 子集见 [批次 §2.2](batches.md)、[§2.3](batches.md)、[§2.4](batches.md)、[§2.5](batches.md) 与 [§2.6](batches.md)，其余内核验收全排列、真实工具/Shell/模型进程与桌面真机项仍未执行。G36 列出的 K-IME / K-CANVAS / K-VET 及 `ReadClipboardText`、`kite build -tags` 已合入 Kite 远端 `main`（PR #45，合并后提交 `4b631661e9a84c11eb90de2b2199b6f00e35e757`），gax 先以伪版本 `v1.5.3-0.20261230152923-4b631661e9a8` 钉版，2027-01-02 推进为 `v1.5.4-0.20270101160347-d41d08522095`（PR #46 合并提交 `d41d085220950032b773035e5d72b6161ebd3dee`，新增可选包 `ui/terminal`；无本地 `replace`），同日再推进为 `v1.5.4-0.20270102020459-a3324148f4e7`（PR #48 合并提交 `a3324148f4e7587e4c094606fe6c81505cfc4727`，`ui/terminal` 宽字符按格对齐与背景 / 下划线接缝修复），再推进为 `v1.5.4-0.20270102024340-fda262115afa`（PR #49 合并提交 `fda262115afaf7089896fbde719d9240622a2065`，`ui/terminal` 渲染 `Dim` / `Italic`），同日再推进为 `v1.5.4-0.20270102035040-9334b319e8b2`（PR #50 合并提交 `9334b319e8b26ffc4bfab42c723256add2f33c8f`，`ui/terminal` 格宽实测与回退字形拟合），并通过测试与 `kite vet` 门禁（精确验证边界与仍未执行的正式签名/公证、2h soak、中文输入法人工交互及 38 页并排视觉验收见 [批次 §3.3](batches.md)），不得以 Kite 现有 CI 绿或普通 `go vet` 豁免；K-SOAK 已随 Kite `v1.5.2` 关闭（`soakprobe` 的 `proc_pid_rusage` 采样缓冲区越界修复自 `v1.5.0` 起在树内 + 原参数 2h 复跑 `通过`），不再列为未交付项。后续实现或联调若发现新的行为/签名冲突，仍须先在本表登记 `open` 再同步修订签名与行为文档，不得以「全部 fixed」豁免登记流程。
+状态汇总（2027-01-02，v5.3 / v3.2）：**G01–G99 均已登记裁决，正文以最新版本为准**；v3.2 的 `ToolEvent.ResultEntry` 为 G12 事件 payload 契约的补全，不新增 G 编号。这里的 `fixed` 只表示契约与签名文本已闭合一致，不代表全部行为已验收；当前已实现和已重放的 1B 内存切片、1C 文件会话、1D 工具/Shell/作业、1E 模型/目录/重试/压缩与 1F 扩展/CLI 子集见 [批次 §2.2](batches.md)、[§2.3](batches.md)、[§2.4](batches.md)、[§2.5](batches.md) 与 [§2.6](batches.md)，其余内核验收全排列、真实工具/Shell/模型进程与桌面真机项仍未执行。G36 列出的 K-IME / K-CANVAS / K-VET 及 `ReadClipboardText`、`kite build -tags` 已合入 Kite 远端 `main`（PR #45，合并后提交 `4b631661e9a84c11eb90de2b2199b6f00e35e757`），gax 先以伪版本 `v1.5.3-0.20261230152923-4b631661e9a8` 钉版，2027-01-02 推进为 `v1.5.4-0.20270101160347-d41d08522095`（PR #46 合并提交 `d41d085220950032b773035e5d72b6161ebd3dee`，新增可选包 `ui/terminal`；无本地 `replace`），同日再推进为 `v1.5.4-0.20270102020459-a3324148f4e7`（PR #48 合并提交 `a3324148f4e7587e4c094606fe6c81505cfc4727`，`ui/terminal` 宽字符按格对齐与背景 / 下划线接缝修复），再推进为 `v1.5.4-0.20270102024340-fda262115afa`（PR #49 合并提交 `fda262115afaf7089896fbde719d9240622a2065`，`ui/terminal` 渲染 `Dim` / `Italic`），同日再推进为 `v1.5.4-0.20270102035040-9334b319e8b2`（PR #50 合并提交 `9334b319e8b26ffc4bfab42c723256add2f33c8f`，`ui/terminal` 格宽实测与回退字形拟合），并通过测试与 `kite vet` 门禁（精确验证边界与仍未执行的正式签名/公证、2h soak、中文输入法人工交互及 38 页并排视觉验收见 [批次 §3.3](batches.md)），不得以 Kite 现有 CI 绿或普通 `go vet` 豁免；K-SOAK 已随 Kite `v1.5.2` 关闭（`soakprobe` 的 `proc_pid_rusage` 采样缓冲区越界修复自 `v1.5.0` 起在树内 + 原参数 2h 复跑 `通过`），不再列为未交付项。后续实现或联调若发现新的行为/签名冲突，仍须先在本表登记 `open` 再同步修订签名与行为文档，不得以「全部 fixed」豁免登记流程。
 
 #### 8.2.1 已实现限额项的保留边界（验收事实）
 

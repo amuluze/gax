@@ -9,7 +9,7 @@
   <rect x="0" y="0" width="1080" height="840" fill="#FAF9F6" data-node="false"/>
 
   <text x="24" y="38" font-size="26" font-weight="700" fill="#232A2B">gax 输入生命周期：接纳、认领、提交与取回</text>
-  <text x="24" y="66" font-size="15" fill="#535957">依据架构设计 v5.1 · Go 内核 v3.0 · 实现批次 v3.0 ｜ 2027-01-01 源码核验（admission.go / run.go / inbox.go）</text>
+  <text x="24" y="66" font-size="15" fill="#535957">依据架构设计 v5.3 · Go 内核 v3.2 · 实现批次 v3.0 ｜ 2027-01-01 源码核验（admission.go / run.go / inbox.go）</text>
 
   <!-- 状态 -->
   <rect id="il-admitting" data-node="true" x="40" y="110" width="180" height="52" rx="8" fill="#FFFEFA" stroke="#5B7FA6" stroke-width="1.5"/>

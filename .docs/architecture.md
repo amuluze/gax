@@ -1,4 +1,6 @@
-# gax 架构设计 v5.1（精简核心基线）
+# gax 架构设计 v5.3（精简核心基线）
+
+> **v5.3 修订（2027-01-02）**：与 [Go 内核设计](go-kernel.md) v3.2 同步 EventTool 携带结果条目（`ToolEvent.ResultEntry`）——unknown 工具卡片出现当刻「记录核实结果」即可一次保存，不再依赖结果条目先进入历史；S 场景与公开入口不变。
 
 > 2027-01-01：与 [Go 内核设计](go-kernel.md) v3.0 §1 同步终端 rail 渲染胶水上移为 Kite 可选包 `github.com/amuluze/kite/ui/terminal`（Experimental）：`internal/ui` 只以 `railScreen` / `ptyDriver` 两个适配器对接，网格绘制、Kite 键名映射与 IME 表面归视图；行为契约与 S 场景不变。2027-01-02：Kite PR #46 合入 `main` 后钉版推进为 `v1.5.4-0.20270101160347-d41d08522095`（合并提交 `d41d085220950032b773035e5d72b6161ebd3dee`）；同日 Kite PR #48（`ui/terminal` 宽字符按格对齐、背景 / 下划线接缝修复）合入 `main` 后钉版再推进为 `v1.5.4-0.20270102020459-a3324148f4e7`（合并提交 `a3324148f4e7587e4c094606fe6c81505cfc4727`）；同日 Kite PR #49（`ui/terminal` 渲染 `Dim` / `Italic`）合入 `main` 后钉版再推进为 `v1.5.4-0.20270102024340-fda262115afa`（合并提交 `fda262115afaf7089896fbde719d9240622a2065`）；同日 Kite PR #50（`ui/terminal` 默认格宽取等宽字体实测步进、宽于单元格的回退字形缩小画入）合入 `main` 后钉版再推进为 `v1.5.4-0.20270102035040-9334b319e8b2`（合并提交 `9334b319e8b26ffc4bfab42c723256add2f33c8f`）。钉版正文以 [Go 内核设计](go-kernel.md) G36 与本文 §8.1 为准。
 

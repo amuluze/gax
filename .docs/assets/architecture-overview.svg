@@ -15,7 +15,7 @@
   <rect x="0" y="0" width="1000" height="860" fill="#FFFFFF" data-node="false"/>
 
   <text x="24" y="32" font-size="20" font-weight="600" fill="#1F2933">gax 总体架构与运行时所有权</text>
-  <text x="24" y="54" font-size="12" fill="#52606D">架构 v5.1 / Go 内核 v3.0 · sdk 唯一装配根 · 实现与四态验收见实现批次 v3.0 §2–3</text>
+  <text x="24" y="54" font-size="12" fill="#52606D">架构 v5.3 / Go 内核 v3.2 · sdk 唯一装配根 · 实现与四态验收见实现批次 v3.0 §2–3</text>
 
   <g id="gax-legend" data-text-role="aux">
     <line x1="694" y1="28" x2="726" y2="28" stroke="#315570" stroke-width="1.6" marker-end="url(#gax-arrow)"/>

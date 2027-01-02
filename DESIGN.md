@@ -2,7 +2,7 @@
 
 > **定位**：gax 桌面窗口的设计意图总纲：受众与核心任务、视觉基调与禁用套路、通用文案 / 无障碍 / 改稿规则与评审清单。token、页面、布局、组件、文案、验收与缺口台账在 [桌面产品面规范](.docs/design/desktop.md)（v1.28）。稿件 `.pen/gax.ax` 承载「长什么样」。
 >
-> **裁决顺序**：[架构设计 v5.1](.docs/architecture.md) 行为契约 → [Go 内核设计 v3.0](.docs/go-kernel.md) 跨包交接契约 → 本总纲 → [桌面产品面规范](.docs/design/desktop.md) → `.pen/gax.ax` → 实现代码。Go 签名与行为契约冲突时记入 `go-kernel.md` §8.2 缺口表修订签名，不改行为迁就签名。
+> **裁决顺序**：[架构设计 v5.3](.docs/architecture.md) 行为契约 → [Go 内核设计 v3.2](.docs/go-kernel.md) 跨包交接契约 → 本总纲 → [桌面产品面规范](.docs/design/desktop.md) → `.pen/gax.ax` → 实现代码。Go 签名与行为契约冲突时记入 `go-kernel.md` §8.2 缺口表修订签名，不改行为迁就签名。
 >
 > **事实时态**：本文件写应然，不标「已实现」。稿件、实现与本文件的差异集中登记在 `desktop.md` §8.3 缺口台账，不反向改写本规范。
 >

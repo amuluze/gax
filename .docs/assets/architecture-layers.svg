@@ -12,7 +12,7 @@
   <rect x="0" y="0" width="1080" height="980" fill="#FAF9F6" data-node="false"/>
 
   <text x="24" y="38" font-size="26" font-weight="700" fill="#232A2B">gax 分层与包依赖（go list 实测）</text>
-  <text x="24" y="66" font-size="15" fill="#535957">依据架构设计 v5.1 · Go 内核 v3.0 · 实现批次 v3.0 ｜ 2027-01-01 静态核验</text>
+  <text x="24" y="66" font-size="15" fill="#535957">依据架构设计 v5.3 · Go 内核 v3.2 · 实现批次 v3.0 ｜ 2027-01-01 静态核验</text>
 
   <!-- 宿主层 -->
   <rect x="24" y="84" width="1032" height="110" rx="10" fill="#F2F3EF" stroke="#D8D9D1" data-node="false"/>
