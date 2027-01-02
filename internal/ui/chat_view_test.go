@@ -290,6 +290,11 @@ func TestVerificationTwoStepRecordsOnlyOnSaveK39(t *testing.T) {
 		t.Fatalf("non-blocking unknown hold notice missing; texts=%v", tst.Texts())
 	}
 
+	// The card is live before the result entry reaches history; 记录核实结果
+	// targets that entry, so wait for it (see histHasUnknownResultFor).
+	pumpTesterUntil(t, tst, "unknown result entry in history", func() bool {
+		return histHasUnknownResultFor(ctrl, "call-unk-1")
+	})
 	scrollBottom := func() {
 		if ms := tst.FindKey("messages-scroll"); ms != nil {
 			ms.ScrollToBottom()
