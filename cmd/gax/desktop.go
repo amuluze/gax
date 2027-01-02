@@ -147,7 +147,9 @@ func runDesktop(args []string, stdout, stderr io.Writer) int {
 	}
 
 	view := func() {
-		// Runs exactly once on the main UI thread during NewWindow.
+		// Runs exactly once on the main UI thread: Engine.Build right after
+		// NewWindow forces the first (and only) build before resume and viewport
+		// polling below.
 		eng := kui.CurrentContext().Engine()
 		if eng == nil {
 			return
@@ -228,6 +230,12 @@ func runDesktop(args []string, stdout, stderr io.Writer) int {
 		cc()
 		fmt.Fprintf(stderr, "gax: 创建桌面窗口失败：%v\n", err)
 		return 1
+	}
+	// Kite builds the view closure lazily on the first scene; run it now so
+	// desktop is non-nil before starting viewport polling, resume and the
+	// system appearance watcher below.
+	if eng := w.Engine(); eng != nil {
+		eng.Build()
 	}
 	// Align native traffic lights with the custom 44pt header row; re-apply on
 	// the first main-thread UI tick after the run loop starts.
