@@ -851,8 +851,16 @@ func buildSessionView(a *DesktopApp, ctrl *SessionController) {
 			})
 		})
 
-		// Background jobs panel (keeps finite/service/unknown job actions).
-		kui.Show(func() bool { return len(ctrl.JobsSig.Get()) > 0 }, func() {
+		// Background jobs panel (active finite/service jobs and unknown jobs
+		// awaiting verification only; confirmed terminal jobs are hidden).
+		kui.Show(func() bool {
+			for _, j := range ctrl.JobsSig.Get() {
+				if jobShownInPanel(j) {
+					return true
+				}
+			}
+			return false
+		}, func() {
 			centeredChatColumn(a, 4, func() {
 				buildJobsPanel(a, ctrl)
 			})
@@ -1048,13 +1056,34 @@ func buildApprovalCard(a *DesktopApp, ctrl *SessionController, q session.Interac
 	})
 }
 
+// jobShownInPanel reports whether a job still belongs in the composer-top
+// panel. Starting/running jobs keep their controls; unknown or needs-review
+// jobs stay until verified. Confirmed terminal jobs (completed / failed /
+// canceled) and resolved unknown jobs disappear instead of staying forever.
+func jobShownInPanel(j session.JobSummary) bool {
+	if j.NeedsReview || j.State == session.JobUnknown {
+		return true
+	}
+	return j.State == session.JobStarting || j.State == session.JobRunning
+}
+
+func panelJobsForService(jobs []session.JobSummary, service bool) []session.JobSummary {
+	out := make([]session.JobSummary, 0, len(jobs))
+	for _, j := range jobs {
+		if j.Service == service && jobShownInPanel(j) {
+			out = append(out, j)
+		}
+	}
+	return out
+}
+
 func buildJobsPanel(a *DesktopApp, ctrl *SessionController) {
 	container := kui.Column().FillWidth().Gap(8).Key("jobs-panel")
 	container.Children(func() {
 		renderGroup := func(service bool) {
 			kui.Show(func() bool {
 				for _, j := range ctrl.JobsSig.Get() {
-					if j.Service == service {
+					if j.Service == service && jobShownInPanel(j) {
 						return true
 					}
 				}
@@ -1083,7 +1112,7 @@ func buildJobsPanel(a *DesktopApp, ctrl *SessionController) {
 						kui.Text(func() string {
 							n := 0
 							for _, j := range ctrl.JobsSig.Get() {
-								if j.Service == service {
+								if j.Service == service && jobShownInPanel(j) {
 									n++
 								}
 							}
@@ -1097,14 +1126,7 @@ func buildJobsPanel(a *DesktopApp, ctrl *SessionController) {
 							Foreground(func() kui.Color { return a.activePaletteOnUI().TextTertiary })
 					}
 					kui.Each(func() []session.JobSummary {
-						jobs := ctrl.JobsSig.Get()
-						out := make([]session.JobSummary, 0, len(jobs))
-						for _, j := range jobs {
-							if j.Service == service {
-								out = append(out, j)
-							}
-						}
-						return out
+						return panelJobsForService(ctrl.JobsSig.Get(), service)
 					}, func(j session.JobSummary) string { return string(j.ID) }, func(j session.JobSummary) {
 						buildJobRow(a, ctrl, j)
 					})
