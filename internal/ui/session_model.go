@@ -104,15 +104,20 @@ type SessionController struct {
 	clockRunning   bool
 	clockGen       atomic.Uint64
 	cards          map[string]session.Card
-	cardOrder      []string
-	toolOut        map[string]message.Result
-	toolNames      map[string]string
-	jobs           map[message.JobID]session.JobSummary
-	jobOrder       []message.JobID
-	jobOut         map[message.JobID]string
-	jobCur         map[message.JobID]uint64
-	jobGaps        map[message.JobID]bool
-	questions      map[string]session.Interaction
+	// toolResultEntry bridges the event-before-history window: a terminal
+	// EventTool names the result entry (ToolEvent.ResultEntry) before the
+	// EventMessage carrying that entry reaches HistSig. History-driven
+	// rebuilds clear it; from then on HistSig is the only source.
+	toolResultEntry map[string]message.EntryID
+	cardOrder       []string
+	toolOut         map[string]message.Result
+	toolNames       map[string]string
+	jobs            map[message.JobID]session.JobSummary
+	jobOrder        []message.JobID
+	jobOut          map[message.JobID]string
+	jobCur          map[message.JobID]uint64
+	jobGaps         map[message.JobID]bool
+	questions       map[string]session.Interaction
 
 	curSub                 session.Subscription
 	subCancel              context.CancelFunc
@@ -199,6 +204,7 @@ func NewSessionController(sess session.Session, d *UIDelivery, onNew func(s sess
 		blocks:                  map[string]session.StreamPreview{},
 		blockVer:                map[string]uint64{},
 		cards:                   map[string]session.Card{},
+		toolResultEntry:         map[string]message.EntryID{},
 		toolOut:                 map[string]message.Result{},
 		toolNames:               map[string]string{},
 		jobs:                    map[message.JobID]session.JobSummary{},
@@ -894,6 +900,7 @@ func (c *SessionController) syncSideChannelsOnUI(snap session.Snapshot) {
 func (c *SessionController) rebuildCardsFromHistoryOnUI() {
 	c.cards = map[string]session.Card{}
 	c.cardOrder = nil
+	c.toolResultEntry = map[string]message.EntryID{}
 	for _, h := range c.HistSig.Peek() {
 		if h.Message == nil {
 			continue
@@ -1131,6 +1138,9 @@ func (c *SessionController) applyOneEventOnUI(ev session.Event) {
 				key = cardStableKey(card)
 			}
 			c.toolOut[key] = *te.Result
+			if te.ResultEntry != "" {
+				c.toolResultEntry[key] = te.ResultEntry
+			}
 			cur := c.cards[key]
 			cur.Status = string(te.Result.Status)
 			c.cards[key] = cur
@@ -1423,6 +1433,9 @@ func (c *SessionController) projectHistoryItemCardsOnUI(it session.HistoryItem) 
 		case message.Result:
 			key := string(p.For)
 			c.toolOut[key] = p
+			// The result is in history now; the event bridge for this slot
+			// has served its purpose.
+			delete(c.toolResultEntry, key)
 			card, ok := c.cards[key]
 			if !ok {
 				c.cardOrder = append(c.cardOrder, key)

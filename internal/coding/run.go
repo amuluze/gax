@@ -776,7 +776,9 @@ func (c *coordinator) updateCardStatus(r *run, ordinal int, result message.Resul
 		card.Preview = result.Text
 	}
 	r.cards[ordinal] = card
-	c.publish(session.EventTool, session.ToolEvent{Card: card, Result: &result})
+	// The result entry was created (and recorded) before this call, so the
+	// event can name it; verification targets that entry.
+	c.publish(session.EventTool, session.ToolEvent{Card: card, Result: &result, ResultEntry: r.resultsRecorded[ordinal]})
 }
 
 func (c *coordinator) afterToolBatch(r *run) {

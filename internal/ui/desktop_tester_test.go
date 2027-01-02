@@ -91,11 +91,7 @@ func pumpTesterUntil(t *testing.T, tst *kui.Tester, desc string, cond func() boo
 }
 
 // histHasUnknownResultFor reports whether the projected history already holds
-// the unknown tool result for callID. The unknown-hold card renders from the
-// EventTool channel (ToolOutSig), which lands before the EventMessage that
-// carries the result entry into HistSig; RecordVerification targets that
-// history entry, so acting on the card before it arrives yields
-// "未找到待核实的工具结果". Under GOMAXPROCS=1 the gap is deterministic.
+// the unknown tool result for callID.
 func histHasUnknownResultFor(ctrl *SessionController, callID string) bool {
 	for _, h := range ctrl.HistSig.Peek() {
 		if h.Message == nil {
@@ -315,11 +311,6 @@ func TestDesktopFullLoopWithTester(t *testing.T) {
 		}
 		t.Fatalf("pg-tool-unknown card not rendered; cards=%+v state=%v lastRun=%+v qs=%d", ctrl.CardsSig.Peek(), ctrl.SnapSig.Peek().State, ctrl.SnapSig.Peek().LastRun, len(ctrl.QuestionsSig.Peek()))
 	}()
-	// The card is live before the result entry reaches history; 记录核实结果
-	// targets that entry, so wait for it (see histHasUnknownResultFor).
-	pumpTesterUntil(t, tester, "unknown result entry in history", func() bool {
-		return histHasUnknownResultFor(ctrl, "call-unk-1")
-	})
 	// Select conclusion first (no write yet), then submit 记录核实结果.
 	ctrl.VerificationNoteSig.Set("人工查看文件确认已生效")
 	if ms := tester.FindKey("messages-scroll"); ms != nil {

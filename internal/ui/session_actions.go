@@ -37,7 +37,19 @@ func (c *SessionController) StagedDraft(id message.InputID, fallback string) *ku
 
 // UnknownTargetEntry finds the EntryID of the message/tool result carrying Result.For == callID
 // with status unknown, falling back to the latest unknown result on path.
+//
+// The terminal EventTool names that entry (ToolEvent.ResultEntry) before the
+// EventMessage carrying it reaches HistSig; the unknown-hold card is live
+// during that gap, so the event's entry is consulted first and the history
+// lookup is the fallback (and the only source after a history rebuild).
 func (c *SessionController) UnknownTargetEntry(callID string) message.EntryID {
+	if callID != "" {
+		if id, ok := c.toolResultEntry[callID]; ok {
+			if r, ok := c.toolOut[callID]; ok && r.Status == message.ResultUnknown {
+				return id
+			}
+		}
+	}
 	items := c.HistSig.Peek()
 	var fallback message.EntryID
 	for _, h := range items {

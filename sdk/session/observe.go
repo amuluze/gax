@@ -151,6 +151,9 @@ type MessageEvent struct { // EventMessage
 type ToolEvent struct { // EventTool
 	Card   Card
 	Result *message.Result // 槽终态时非空
+	// ResultEntry 是 Result 所在历史条目的 ID（Result 非空时非空）：核实记录
+	// （RecordVerification）的目标，UI 无需等结果条目进入 HistoryPage 再反查。
+	ResultEntry message.EntryID
 }
 type JobEvent struct { // EventJobs
 	Job           JobSummary // 作业当前状态快照；失联时 State=unknown，核实后为 resolved，与真实退出分别呈现

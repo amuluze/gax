@@ -12,7 +12,7 @@
   <rect x="0" y="0" width="1080" height="600" fill="#FAF9F6" data-node="false"/>
 
   <text x="24" y="38" font-size="26" font-weight="700" fill="#232A2B">gax 桌面宿主投递：有序转换与局部绘制</text>
-  <text x="24" y="66" font-size="15" fill="#535957">依据架构设计 v5.1 · Go 内核 v3.0 · 实现批次 v3.0 ｜ 2027-01-01 源码核验（internal/ui/delivery.go · session_model.go · terminal_view.go）</text>
+  <text x="24" y="66" font-size="15" fill="#535957">依据架构设计 v5.3 · Go 内核 v3.2 · 实现批次 v3.0 ｜ 2027-01-01 源码核验（internal/ui/delivery.go · session_model.go · terminal_view.go）</text>
 
   <rect id="dd2-obs" data-node="true" x="40" y="120" width="250" height="64" rx="6" fill="#FFFEFA" stroke="#5B7FA6" stroke-width="1.2"/>
   <text x="54" y="148" font-size="16" font-weight="600" fill="#232A2B">Observer.Subscribe(cursor)</text>
