@@ -11,7 +11,7 @@ Go 实现的桌面 Coding Agent，Kite 原生窗口（`github.com/amuluze/kite`�
 - 文档门禁：`go run ./scripts/doccheck`（或 `go test ./scripts/doccheck`，随 `go test ./...` 与 CI 运行）。
 - 任务快捷入口（`Taskfile.yml`，`task --list` 查看全部）：`task build`、`task build:desktop`、`task build:app`、`task test`、`task test:ui`、`task test:desktop`、`task doccheck`、`task doccheck:test`、`task vet`、`task check`、`task clean`。
 
-Kite 依赖通过标准 Go Modules 钉到 `v1.5.4-0.20270102024340-fda262115afa`（远端 `main` PR #49 合并提交 `fda262115afaf7089896fbde719d9240622a2065`，`v1.5.3` 的直系后代：PR #46 交付可选包 `ui/terminal`，PR #48 修复其宽字符对齐与背景 / 下划线接缝，PR #49 让其渲染 `Dim` / `Italic`；PR #45 交付的 K-CANVAS、K-IME、`kite vet`、`ReadClipboardText`、`kite build -tags` 仍在）；`go.mod` 不含 `replace`，不要求同级目录存在 `../kite`。第三方声明见 [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES)。
+Kite 依赖通过标准 Go Modules 钉到 `v1.5.4-0.20270102035040-9334b319e8b2`（远端 `main` PR #50 合并提交 `9334b319e8b26ffc4bfab42c723256add2f33c8f`，`v1.5.3` 的直系后代：PR #46 交付可选包 `ui/terminal`，PR #48 修复其宽字符对齐与背景 / 下划线接缝，PR #49 让其渲染 `Dim` / `Italic`，PR #50 让其默认格宽取等宽字体实测步进并把宽于单元格的回退字形缩入；PR #45 交付的 K-CANVAS、K-IME、`kite vet`、`ReadClipboardText`、`kite build -tags` 仍在）；`go.mod` 不含 `replace`，不要求同级目录存在 `../kite`。第三方声明见 [THIRD_PARTY_NOTICES](THIRD_PARTY_NOTICES)。
 
 ## 入口与已接入能力
 
