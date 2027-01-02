@@ -1,4 +1,6 @@
-# gax Go 内核设计 v3.3（精简核心）
+# gax Go 内核设计 v3.4（精简核心）
+
+> **v3.4（2027-01-02）**：与 [架构设计 v5.5](architecture.md) 同步 Run 预算自动续跑——同一 Run 内的轮次、请求次数与 token 账本按窗口计量（`budgetTurnStart` / `budgetGenStart` / `budgetTokenStart`），窗口用尽且有进展时自动开启新窗口，最多 `maxAutoBudgetRenewals=16` 个自动窗口；`Turn` 等事件身份保持单调。自动续跑不重置不进展批次指纹（`no_progress` 仍按连续 3 批判定），自动窗口耗尽或无进展才报 `failed(run_budget)`。同步 [实现批次拆分 v3.2](batches.md)。
 
 > **v3.3（2027-01-02）**：与 [架构设计 v5.4](architecture.md) 同步连接测试判定——`Catalog.TestConnection` 在 `Provider.Generate` 返回 `err==nil` 时即返回 `OK=true`（`MaxOutput=min(16, 模型上限)` 致 `StopLength` 不再误报失败）；15 秒测试超时返回 `OK=false, Reason="请求超时（15 秒）"`；`model.Error.Cause` 携带经脱敏分类的传输原因（`HTTP 5xx` 或底层网络错误，绝不直接拼进公开说明），失败原因映射为「连接被拒绝 / 域名解析失败 / 请求超时 / TLS 握手失败 / 连接被中断 / 服务端错误（HTTP N）/ 网络异常」等短句。公开签名不变。
 
@@ -1442,7 +1444,7 @@ C（协调者）与 L（主 Loop）通信统一走以下结构化消息，而不
 | Blob 占用 | 512 MiB / 会话，4 GiB / Runtime 数据根 | 流式预留、发布转实占，失败退还；重开按已发布文件恢复，同根写入串行核额。附件超限拒绝，工具溢出失败保留截断标记与真实状态，不发布悬空引用 |
 | 不合作的扩展回调 | 8 / Runtime 隔离额度 | 可能超时脱离的回调启动前取得许可，超时后至真实返回仍占用；耗尽拒绝新回调并诊断，不靠无限补 goroutine 维持吞吐 |
 | 有限后台执行 | 30 分钟 | 独占门随进程组回收释放；显式确认的常驻服务除外 |
-| Run 总额 | 64 Turn、128 次 Generate、1,000,000 token | 可收紧；主调用、重试和摘要共用，waiting 唤醒不重置；不足报 `failed(run_budget)` |
+| Run 总额 | 每窗口 64 Turn、128 次 Generate、1,000,000 token；自动续跑最多 16 窗口 | 可收紧；主调用、重试和摘要共用，waiting 唤醒不重置；有进展时自动开新窗口（同一 Run，不重置 `no_progress` 指纹），自动窗口耗尽或无进展报 `failed(run_budget)` |
 | 连续无进展批次 | 3 | 规范化调用与失败事实相同且无进展时终止为 `failed(no_progress)` |
 | 模型输入 | 每项 256 KiB，未交接总量 4 MiB | 含预占与已认领，预检后才允许清草稿；超出 `Rejected(input_too_large)` 或 `Rejected(queue_full)` |
 | 单个事件 | 256 KiB | 超出改发同序号引用，不把大事件当慢消费者 |
@@ -1753,7 +1755,7 @@ type MemoryBackend interface {
 | K39 核实证据 | 对 unknown 追加三类核实，重复 ID 不重复，冲突、非 unknown 和只读均拒绝；重开及按目标复制后关联不漂移，原结果字节不变，模型请求不含核实文本。 | 1C / 2 |
 | K40 删除与只读 | 另一进程仅持只读句柄或其未关附件流时 Delete 返回 Busy。分别在墓碑、Blob、Meta、日志清理后中断，未标记则仍可见，已标记不复活；重试独立三后端最终清理。 | 1C |
 | K41 孤儿回收 | 反复添删附件、模拟日志发布失败；活跃流期间不清。关闭后清孤儿并归还额度，保留所有分支、草稿、取回、Pending、原始证据及硬链副本；损坏时零误删。 | 1C |
-| K42 Run 上限 | 下调每项预算，脚本循环正常工具响应、重复拒绝、重试、摘要、未知用量与 waiting 唤醒。到界不再请求、给出 run_budget 或 no_progress，等待不扣费，确认最后结果后只能手动续跑。 | 1A / 1E |
+| K42 Run 上限 | 下调每项预算，脚本循环正常工具响应、重复拒绝、重试、摘要、未知用量与 waiting 唤醒。到界不再请求；已有进展时自动开启新窗口续跑（最多 16 窗口），无进展、新窗口仍不足或窗口耗尽给出 run_budget 或 no_progress，等待不扣费，自动窗口耗尽后只能手动续跑。 | 1A / 1E |
 | K43 信任目标 | 向宿主注入测试凭据及启动变量，检查所有 Agent 子进程均不继承，文件、搜索和 Skill 路径别名同拒绝。退避时换 Endpoint、来源或删除重建同名目标，均无重试，旧路由重试不能越过；新请求按新绑定复核。 | 1D / 1E |
 | K44 消息容量 | 按转义后字节测单输入 256 KiB 和含认领的总量 4 MiB 边界及各超 1 字节；超限不清原稿、不阻塞。单事件超 256 KiB 变同 Seq 引用并能恢复，无伪 Gap、无重复审批。 | 1B |
 | K45 缓存与资源 | 跨过正文和回执热容量，逐出后分页仍正确，同 PromptID 不重复执行。工具初始化中断、并发 Close、路由重载及最后借用者退出交错，拥有实例只关闭一次、借用实例不关闭，超时不提前释放。 | 1F |
@@ -1882,7 +1884,7 @@ type MemoryBackend interface {
 | G98 | §5.2「Steer 待投递队列 32 组 / Run」按会话 `pending` 长度计数，不是按 Run 计数 | fixed（v2.12） | 已实现：`admission.go` `pendingForRun` 按目标 Run 的待投递组计数，满 32 组仍立即 `Rejected(queue_full)`，其他 Run 的待投递项不占本 Run 预算；`steer_queue_test.go` |
 | G99 | §5.2「工具输出、完成缓冲 8 MiB / 槽、32 MiB / 会话，超出转 Blob 或显式截断、满时停止新派发」只有 shell/jobs 每路流 8 MiB 截断，无会话级预留与停派发 | fixed（v2.12） | 已实现：`tool_output.go` 每槽输出 8 MiB，超出经 Blob 路径发布为 `Artifacts` 并以显式截断标记（含真实字节数与 Blob ID，发布失败则注明未保留）+ UTF-8 安全头部替代，状态不改；派发前预留会话 32 MiB 完成缓冲（至多 4 个在途槽），满时 worker 等待、提交 / 取消 / 关闭后释放；`tool_output_test.go` |
 
-状态汇总（2027-01-02，v5.4 / v3.3）：**G01–G99 均已登记裁决，正文以最新版本为准**；v3.2 的 `ToolEvent.ResultEntry` 为 G12 事件 payload 契约的补全，不新增 G 编号。这里的 `fixed` 只表示契约与签名文本已闭合一致，不代表全部行为已验收；当前已实现和已重放的 1B 内存切片、1C 文件会话、1D 工具/Shell/作业、1E 模型/目录/重试/压缩与 1F 扩展/CLI 子集见 [批次 §2.2](batches.md)、[§2.3](batches.md)、[§2.4](batches.md)、[§2.5](batches.md) 与 [§2.6](batches.md)，其余内核验收全排列、真实工具/Shell/模型进程与桌面真机项仍未执行。G36 列出的 K-IME / K-CANVAS / K-VET 及 `ReadClipboardText`、`kite build -tags` 已合入 Kite 远端 `main`（PR #45，合并后提交 `4b631661e9a84c11eb90de2b2199b6f00e35e757`），gax 先以伪版本 `v1.5.3-0.20261230152923-4b631661e9a8` 钉版，2027-01-02 推进为 `v1.5.4-0.20270101160347-d41d08522095`（PR #46 合并提交 `d41d085220950032b773035e5d72b6161ebd3dee`，新增可选包 `ui/terminal`；无本地 `replace`），同日再推进为 `v1.5.4-0.20270102020459-a3324148f4e7`（PR #48 合并提交 `a3324148f4e7587e4c094606fe6c81505cfc4727`，`ui/terminal` 宽字符按格对齐与背景 / 下划线接缝修复），再推进为 `v1.5.4-0.20270102024340-fda262115afa`（PR #49 合并提交 `fda262115afaf7089896fbde719d9240622a2065`，`ui/terminal` 渲染 `Dim` / `Italic`），同日再推进为 `v1.5.4-0.20270102035040-9334b319e8b2`（PR #50 合并提交 `9334b319e8b26ffc4bfab42c723256add2f33c8f`，`ui/terminal` 格宽实测与回退字形拟合），并通过测试与 `kite vet` 门禁（精确验证边界与仍未执行的正式签名/公证、2h soak、中文输入法人工交互及 38 页并排视觉验收见 [批次 §3.3](batches.md)），不得以 Kite 现有 CI 绿或普通 `go vet` 豁免；K-SOAK 已随 Kite `v1.5.2` 关闭（`soakprobe` 的 `proc_pid_rusage` 采样缓冲区越界修复自 `v1.5.0` 起在树内 + 原参数 2h 复跑 `通过`），不再列为未交付项。后续实现或联调若发现新的行为/签名冲突，仍须先在本表登记 `open` 再同步修订签名与行为文档，不得以「全部 fixed」豁免登记流程。
+状态汇总（2027-01-02，v5.5 / v3.4）：**G01–G99 均已登记裁决，正文以最新版本为准**；v3.2 的 `ToolEvent.ResultEntry` 为 G12 事件 payload 契约的补全，不新增 G 编号。这里的 `fixed` 只表示契约与签名文本已闭合一致，不代表全部行为已验收；当前已实现和已重放的 1B 内存切片、1C 文件会话、1D 工具/Shell/作业、1E 模型/目录/重试/压缩与 1F 扩展/CLI 子集见 [批次 §2.2](batches.md)、[§2.3](batches.md)、[§2.4](batches.md)、[§2.5](batches.md) 与 [§2.6](batches.md)，其余内核验收全排列、真实工具/Shell/模型进程与桌面真机项仍未执行。G36 列出的 K-IME / K-CANVAS / K-VET 及 `ReadClipboardText`、`kite build -tags` 已合入 Kite 远端 `main`（PR #45，合并后提交 `4b631661e9a84c11eb90de2b2199b6f00e35e757`），gax 先以伪版本 `v1.5.3-0.20261230152923-4b631661e9a8` 钉版，2027-01-02 推进为 `v1.5.4-0.20270101160347-d41d08522095`（PR #46 合并提交 `d41d085220950032b773035e5d72b6161ebd3dee`，新增可选包 `ui/terminal`；无本地 `replace`），同日再推进为 `v1.5.4-0.20270102020459-a3324148f4e7`（PR #48 合并提交 `a3324148f4e7587e4c094606fe6c81505cfc4727`，`ui/terminal` 宽字符按格对齐与背景 / 下划线接缝修复），再推进为 `v1.5.4-0.20270102024340-fda262115afa`（PR #49 合并提交 `fda262115afaf7089896fbde719d9240622a2065`，`ui/terminal` 渲染 `Dim` / `Italic`），同日再推进为 `v1.5.4-0.20270102035040-9334b319e8b2`（PR #50 合并提交 `9334b319e8b26ffc4bfab42c723256add2f33c8f`，`ui/terminal` 格宽实测与回退字形拟合），并通过测试与 `kite vet` 门禁（精确验证边界与仍未执行的正式签名/公证、2h soak、中文输入法人工交互及 38 页并排视觉验收见 [批次 §3.3](batches.md)），不得以 Kite 现有 CI 绿或普通 `go vet` 豁免；K-SOAK 已随 Kite `v1.5.2` 关闭（`soakprobe` 的 `proc_pid_rusage` 采样缓冲区越界修复自 `v1.5.0` 起在树内 + 原参数 2h 复跑 `通过`），不再列为未交付项。后续实现或联调若发现新的行为/签名冲突，仍须先在本表登记 `open` 再同步修订签名与行为文档，不得以「全部 fixed」豁免登记流程。
 
 #### 8.2.1 已实现限额项的保留边界（验收事实）
 

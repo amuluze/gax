@@ -118,8 +118,9 @@ func (s *Session) generateWithRecovery(ctx context.Context, r *run, gen uint64, 
 			cctx, cancel := context.WithTimeout(ctx, 3*time.Second)
 			defer cancel()
 			ok, err := call(cctx, s, func(c *coordinator) (bool, error) {
+				windowTokens := r.tokensUsed - r.budgetTokenStart + r.inflightTokens
 				return c.active == r && !r.ending && r.policy == 0 &&
-					r.tokensUsed+r.inflightTokens < c.s.cfg.Loop.MaxTokens && r.generations < c.s.cfg.Loop.MaxGenerates, nil
+					windowTokens < c.s.cfg.Loop.MaxTokens && r.generations-r.budgetGenStart < c.s.cfg.Loop.MaxGenerates, nil
 			})
 			return err == nil && ok
 		},

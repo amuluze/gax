@@ -1,8 +1,10 @@
-# gax 架构图 v3.1（精简核心）
+# gax 架构图 v3.2（精简核心）
+
+> **v3.2 修订（2027-01-02）**：同步 [架构设计 v5.5](architecture.md)、[Go 内核设计 v3.4](go-kernel.md) 与 [实现批次拆分 v3.2](batches.md) 的 Run 预算自动续跑语义（已有进展时自动开新窗口，最多 16 窗口；`no_progress` 指纹不重置）。
 
 > **v3.1 修订（2027-01-01）**：新增 6 张代码核验图（见 §7）——分层与包依赖、会话内核所有权与通道、一条 Turn 端到端时序、输入生命周期、双 Shell 进程边界、桌面宿主投递；均由 `go list` 与源码静态核验，只表达结构与边界，不新增裁决，冲突时以 `architecture.md` 为准。
 
-> 图形索引 · 2027-01-01。依据 [架构设计 v5.4](architecture.md)、[Go 内核设计 v3.3](go-kernel.md) 与 [实现批次拆分 v3.1](batches.md) 整理，不新增行为裁决；与正文冲突时以架构正文为准。桌面基线为 Kite（`github.com/amuluze/kite` 模块钉版 `v1.5.3-0.20261230152923-4b631661e9a8`，基线 API `v1.5.2`）。图示为设计约束，覆盖 G01–G99；图中状态说明对应设计冻结时点；当前离线实现与验收范围见[批次 §2.2](batches.md)。本版（v3.0）同步架构 v5.0 / 内核 v3.0（拆除显式授权闸门：移除工作区启用/撤权、目标与摘要确认，缺省审批 `yolo`，保留硬拒绝、项目下限与服务逐次确认）、批次 v3.0 与验收矩阵 v1.3；v2.22 同步架构 v4.23 / 内核 v2.22（新建会话审批档位分层默认与显式覆盖）；v2.21 同步验收矩阵 v1.2、模型密钥本地加密 SQLite 存储切片（`<DataDir>/gax.db` / AES-256-GCM / 去环境变量与系统凭据库 / KeyState / SaveProviderKey）及深度架构图 G94–G99 状态。
+> 图形索引 · 2027-01-02。依据 [架构设计 v5.5](architecture.md)、[Go 内核设计 v3.4](go-kernel.md) 与 [实现批次拆分 v3.2](batches.md) 整理，不新增行为裁决；与正文冲突时以架构正文为准。桌面基线为 Kite（`github.com/amuluze/kite` 模块钉版 `v1.5.3-0.20261230152923-4b631661e9a8`，基线 API `v1.5.2`）。图示为设计约束，覆盖 G01–G99；图中状态说明对应设计冻结时点；当前离线实现与验收范围见[批次 §2.2](batches.md)。本版（v3.0）同步架构 v5.0 / 内核 v3.0（拆除显式授权闸门：移除工作区启用/撤权、目标与摘要确认，缺省审批 `yolo`，保留硬拒绝、项目下限与服务逐次确认）、批次 v3.0 与验收矩阵 v1.3；v2.22 同步架构 v4.23 / 内核 v2.22（新建会话审批档位分层默认与显式覆盖）；v2.21 同步验收矩阵 v1.2、模型密钥本地加密 SQLite 存储切片（`<DataDir>/gax.db` / AES-256-GCM / 去环境变量与系统凭据库 / KeyState / SaveProviderKey）及深度架构图 G94–G99 状态。
 
 - [跨层总览图](assets/architecture-overview.svg)：沿宿主 → SDK → 内核读到文件、网络和子进程，区分会话状态、实际发送目标与进程归属。
 - [深度架构图](assets/architecture-deep-dive.svg)：沿内核箭头 ①–④ 追踪认领、停止与逐槽证据，再看下方的启动、提交和重开顺序。窄屏可打开原图放大。
@@ -213,7 +215,7 @@ flowchart TB
 - C→L 通知走非阻塞覆盖写通道（容量 1 + 单调 `notifyGen`），停止信号走独立 channel；C 写通知永不阻塞。
 - 一个 Run 同时至多一个 L；进入 `waiting` 时 L 退出并报告 `LoopExit{reason, turn}`，续跑由 C 用同一 `RunID`、新 `loopGen`、Turn 起点与已确认消息引用重启。有限作业按 `JobID + seq` 去重；仅 `OriginRun` 仍在 `running / waiting` 且当前路径包含 `OriginLeaf` 时，`note(job_result)` 才可进模型或唤醒。停止、空闲、换分支或换 Run 只记旁路，不跨 Run 接管；旧作业旁路挂 `OriginLeaf`，`advance=false`。
 - 作业完成、记入历史与投递分开。可见 note 以 `EntryID` 待投递，发送前可见尾或集合变化就重建；摘要、失败或进入重试都不消费。仍有待投递项不能自然结束，停止优先。服务从不进入等待条件。
-- 默认每 Run 最多 64 Turn、128 次 Generate（含摘要和重试）、总计 100 万 token（未知时估算并预留），等待不耗额度。连续三批相同且失败、被拒或无进展的工具调用以 `failed(no_progress)` 结束，预算耗尽为 `failed(run_budget)`，仅显式 Continue 续行。
+- 默认每窗口最多 64 Turn、128 次 Generate（含摘要和重试）、总计 100 万 token（未知时估算并预留），等待不耗额度。窗口用尽且已有进展时自动开启新窗口续跑（同一 Run，最多 16 窗口，无需手动点击），下一次请求仍超出新窗口、无进展或自动窗口耗尽才 `failed(run_budget)`；连续三批相同且失败、被拒或无进展的工具调用以 `failed(no_progress)` 结束，自动续跑不重置该指纹；自动窗口耗尽后仍可显式 Continue。
 - `MaxAttempts=1` 只约束单次底层调用，不证明 `Replayable`。每个逻辑请求固定协议、端点和凭据来源，发送前重验；仅安全时重试，`ErrorContextOverflow` 最多触发一次安全压缩恢复。目标变化即使同名也阻断发送，按 `Snapshot.TargetID` 展示并在每次出网前复核，不暴露密钥。
 - 手动压缩只允许空闲启动，与新 Run 和树操作互斥，`waiting` 拒绝。用 `CompactRequest.OperationID` 对齐 `Snapshot.CompactID`，调用上下文只控制等待；`History.CancelCompact(ctx,id)` 精确取消，关闭也取消。
 - 累积摘要（G83 / K55）把上次有效摘要和新增可覆盖段一起送入摘要请求，`coversUpTo` 只沿当前祖先链的合法切点单调前移，不跨过未投递输入或 note，不递归压缩。默认与主请求共用目标；`OpenOptions.SummaryModel` 另选目标时按 `Snapshot.SummaryTargetID` 复核并展示，无需单独确认。
@@ -354,7 +356,7 @@ flowchart TB
 - **保存与导出（G90 / K62）**：`Session.Flush(ctx)` 等待捕获的日志前缀同步和对应 Meta 意图确认，返回 `session.SavePoint` 与错误，不关闭会话。`History.Export` 按 `ExportRequest.Mode` 导出：默认 `share` 脱敏；显式 `backup` 含私有内容，要求已同步且一致的日志与 Meta；`rescue` 可带内存尾部，用清单标明水位和缺失项。授权不可移植，导出成功不代表源会话已保存。
 - 会话模型与审批恢复（G31）：`state.json` 持久化 `modelProvider / modelId / thinkingLevel / thinkingBudgetTokens / approvalMode`（对应 `Meta` 同名字段），随单飞 `SaveMeta` 同一 CAS 写入；模型恢复优先级为 `OpenOptions.Model` > `Meta` > `Catalog` 全局默认；审批优先级为 `OpenOptions.ApprovalMode`（新建落盘、恢复仅本次）> `Meta` > 分层默认 `approval_mode`（项目只收紧），再与项目配置只收紧的下限取严，未存选择的会话在 `Reload(ReloadConfig)` 时跟随新默认。`SetModel/SetThinking/SetApprovalMode` 在落盘回执提交点生效（C 不等盘），`Navigate` 不改选择，`Branch`/`Fork` 复制已存选择并继承本次覆盖；`meta_change` 固定 `advance=false` 旁路，只作展示不作恢复来源。所选模型停用/删除后会话照常打开查看历史，下次模型请求明确提示改选、不静默换模型。
 
-## 7. 代码核验图集（v3.1）
+## 7. 代码核验图集（v3.2）
 
 本节 6 张图由 2027-01-01 的 `go list` 依赖导出与源码静态阅读核验（`internal/coding`、`sdk`、`internal/*`、`cmd/gax`、`internal/ui`），只表达结构、所有权与边界，不新增裁决；与 §1–§6 或 `architecture.md` / `go-kernel.md` 冲突时以正文为准。
 

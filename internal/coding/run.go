@@ -21,6 +21,11 @@ import (
 
 const offlineMaxOutput = 262144
 
+// maxAutoBudgetRenewals bounds how many fresh Run-budget windows a productive
+// Run may open automatically without user interaction. Every renewal resets
+// window turn/generate/token counters; the no-progress guard is never reset.
+const maxAutoBudgetRenewals = 16
+
 type run struct {
 	id          message.RunID
 	done        chan struct{}
@@ -42,7 +47,15 @@ type run struct {
 	// inflightTokens is usage already reported by attempts of the logical
 	// request in flight; BudgetOK counts it so a retry burst cannot spend past
 	// MaxTokens before generated() commits the summed usage and clears it.
-	inflightTokens     int64
+	inflightTokens int64
+	// Budget windows are tracked relative to these monotonic offsets so an
+	// automatic renewal never rewinds r.turn (stream/event turn identity stays
+	// unique within the Run).
+	budgetTurnStart    uint64
+	budgetGenStart     int
+	budgetTokenStart   int64
+	budgetRenewals     int
+	budgetProgress     bool
 	autoCompactCrossed bool
 	turnTicket         *ticket
 	lastPrompt         message.PromptID
@@ -485,6 +498,24 @@ func estimateTokens(msgs []message.Message) int64 {
 	return n
 }
 
+// renewRunBudget opens a fresh budget window after a productive step instead
+// of ending the Run and requiring a manual Continue. Progress is consumed so a
+// stalled/failing run still stops; no-progress detection keys are untouched.
+func (c *coordinator) renewRunBudget(r *run, inputEst int64) bool {
+	if !r.budgetProgress || r.budgetRenewals >= maxAutoBudgetRenewals {
+		return false
+	}
+	if inputEst >= c.s.cfg.Loop.MaxTokens {
+		return false
+	}
+	r.budgetTurnStart = r.turn
+	r.budgetGenStart = r.generations
+	r.budgetTokenStart = r.tokensUsed
+	r.budgetRenewals++
+	r.budgetProgress = false
+	return true
+}
+
 func (c *coordinator) startLoopTurn(r *run, resp chan<- loopTurn) {
 	exitWith := func(reason string) {
 		c.replyTurn(resp, loopTurn{kind: loopTurnExit})
@@ -506,9 +537,11 @@ func (c *coordinator) startLoopTurn(r *run, resp chan<- loopTurn) {
 		return
 	}
 	c.refreshModelTargets()
-	if r.turn >= uint64(c.s.cfg.Loop.MaxTurns) || r.generations >= c.s.cfg.Loop.MaxGenerates {
-		exitWith("run_budget")
-		return
+	if r.turn-r.budgetTurnStart >= uint64(c.s.cfg.Loop.MaxTurns) || r.generations-r.budgetGenStart >= c.s.cfg.Loop.MaxGenerates {
+		if !c.renewRunBudget(r, 0) {
+			exitWith("run_budget")
+			return
+		}
 	}
 	msgs, err := projectHistory(c.history, c.stamp.View.Leaf)
 	if err != nil {
@@ -516,10 +549,13 @@ func (c *coordinator) startLoopTurn(r *run, resp chan<- loopTurn) {
 		return
 	}
 	inputEst := estimateTokens(msgs)
-	remaining := c.s.cfg.Loop.MaxTokens - r.tokensUsed
+	remaining := c.s.cfg.Loop.MaxTokens - (r.tokensUsed - r.budgetTokenStart)
 	if remaining <= inputEst {
-		exitWith("run_budget")
-		return
+		if !c.renewRunBudget(r, inputEst) {
+			exitWith("run_budget")
+			return
+		}
+		remaining = c.s.cfg.Loop.MaxTokens - (r.tokensUsed - r.budgetTokenStart)
 	}
 	if c.maybeAutoCompact(r, inputEst, func(c *coordinator) { c.startLoopTurn(r, resp) }) {
 		return
@@ -600,10 +636,10 @@ func (c *coordinator) generated(r *run, final model.Final, err error, inputEst i
 		c.inputTokens += *final.Usage.Input
 		c.outputTokens += *final.Usage.Output
 	}
-	if r.tokensUsed > c.s.cfg.Loop.MaxTokens {
-		c.rememberPreview(r, &final.Assistant)
-		c.endRun(r, false, "run_budget")
-		return
+	// A valid model reply is progress; enforcement happens before the next
+	// request so a reply that crossed the window budget is still delivered.
+	if err == nil {
+		r.budgetProgress = true
 	}
 	if r.policy != 0 || c.s.Disposed() {
 		c.rememberPreview(r, nil)

@@ -16,7 +16,7 @@
 
   <!-- 标题 -->
   <text x="24" y="38" font-size="26" font-weight="700" fill="#232A2B">gax 深度架构图：分层装配、C/L/W 三执行者内核与证据边界</text>
-  <text x="24" y="66" font-size="15" fill="#535957">依据架构设计 v5.4 · Go 内核 v3.3 · 实现批次 v3.1 ｜ Kite 模块钉版 v1.5.3-0.20261230152923-4b631661e9a8（基线 API v1.5.2）</text>
+  <text x="24" y="66" font-size="15" fill="#535957">依据架构设计 v5.5 · Go 内核 v3.4 · 实现批次 v3.2 ｜ Kite 模块钉版 v1.5.3-0.20261230152923-4b631661e9a8（基线 API v1.5.2）</text>
 
   <!-- ① 宿主与公开 SDK -->
   <rect x="24" y="84" width="1032" height="256" rx="10" fill="#F2F3EF" stroke="#D8D9D1" data-node="false"/>

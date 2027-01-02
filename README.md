@@ -52,14 +52,14 @@ deny_paths:           # 相对工作区的文件/目录前缀，或含 *、**、
 
 | 文档 | 内容 |
 |---|---|
-| [DESIGN.md](DESIGN.md) | 设计规范 v1.29（根总纲）：设计意图、视觉基调、通用文案、无障碍底线、改稿规则与评审清单 |
-| [.docs/design/desktop.md](.docs/design/desktop.md) | 桌面设计规范 v1.29（产品面模块）：token、页面地图、布局、组件、文案表、响应式、视觉验收口径与设计缺口台账 |
-| [.docs/architecture.md](.docs/architecture.md) | 架构设计 v5.4：授权、数据、进程与事务边界，执行与恢复、扩展口、S1–S12 场景 |
-| [.docs/go-kernel.md](.docs/go-kernel.md) | Go 内核设计 v3.3：公开签名、并发与存储协议、K01–K63 验收项、G01–G99 裁决 |
-| [.docs/architecture-diagrams.md](.docs/architecture-diagrams.md) | 架构图索引 v3.1（跨层总览 [architecture-overview.svg](.docs/assets/architecture-overview.svg)、深度图 [architecture-deep-dive.svg](.docs/assets/architecture-deep-dive.svg) 与 6 张代码核验图「代码核验图集」） |
-| [.docs/batches.md](.docs/batches.md) | 实现批次拆分 v3.1：契约准备 0、内核纵向切片 1A–1F、桌面 2、按需扩展 3 |
+| [DESIGN.md](DESIGN.md) | 设计规范 v1.30（根总纲）：设计意图、视觉基调、通用文案、无障碍底线、改稿规则与评审清单 |
+| [.docs/design/desktop.md](.docs/design/desktop.md) | 桌面设计规范 v1.30（产品面模块）：token、页面地图、布局、组件、文案表、响应式、视觉验收口径与设计缺口台账 |
+| [.docs/architecture.md](.docs/architecture.md) | 架构设计 v5.5：授权、数据、进程与事务边界，执行与恢复、扩展口、S1–S12 场景 |
+| [.docs/go-kernel.md](.docs/go-kernel.md) | Go 内核设计 v3.4：公开签名、并发与存储协议、K01–K63 验收项、G01–G99 裁决 |
+| [.docs/architecture-diagrams.md](.docs/architecture-diagrams.md) | 架构图索引 v3.2（跨层总览 [architecture-overview.svg](.docs/assets/architecture-overview.svg)、深度图 [architecture-deep-dive.svg](.docs/assets/architecture-deep-dive.svg) 与 6 张代码核验图「代码核验图集」） |
+| [.docs/batches.md](.docs/batches.md) | 实现批次拆分 v3.2：契约准备 0、内核纵向切片 1A–1F、桌面 2、按需扩展 3 |
 | [.docs/acceptance-matrix.md](.docs/acceptance-matrix.md) | K01–K63 / S1–S12 验收证据矩阵 v1.3：四态与未登记桶、按编号命名的测试、汇总计数与编号测试覆盖守卫 |
-| [DOCUMENT.md](DOCUMENT.md) | 文档系统规范 v1.25：文档分层、权威顺序、版本与更新流程、文档门禁与检查清单 |
+| [DOCUMENT.md](DOCUMENT.md) | 文档系统规范 v1.26：文档分层、权威顺序、版本与更新流程、文档门禁与检查清单 |
 | [.pen/gax.ax](.pen/gax.ax) | 37 页设计稿、14 个 symbol（位于 `.pen`，用画布工具预览） |
 | [AGENTS.md](AGENTS.md) | 协作入口：文档地图、门禁命令、开发命令与协作约束 |
 
