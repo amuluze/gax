@@ -5,7 +5,7 @@ go 1.26.0
 // Kite pseudo-version pins origin/main commit 4b631661e9a84c11eb90de2b2199b6f00e35e757
 // (merged PR #45; descendant of v1.5.2). No local replace required.
 require (
-	github.com/amuluze/kite v1.5.4-0.20270101160347-d41d08522095
+	github.com/amuluze/kite v1.5.4-0.20270102020459-a3324148f4e7
 	github.com/creack/pty v1.1.24
 	gopkg.in/yaml.v3 v3.0.1
 )

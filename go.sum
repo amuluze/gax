@@ -1,5 +1,5 @@
-github.com/amuluze/kite v1.5.4-0.20270101160347-d41d08522095 h1:ziEPWRz69T0ZrJ3DGdau7EYo0eosFLUkHXx2+e/dxO0=
-github.com/amuluze/kite v1.5.4-0.20270101160347-d41d08522095/go.mod h1:2Bm+FhHgpNclSY8CPxXko7yazAcjaI2NuG+5Y7BKG90=
+github.com/amuluze/kite v1.5.4-0.20270102020459-a3324148f4e7 h1:0VpnQfbhmecG+pUam9pgMe31yUQA3mZvedRooHU6Ato=
+github.com/amuluze/kite v1.5.4-0.20270102020459-a3324148f4e7/go.mod h1:2Bm+FhHgpNclSY8CPxXko7yazAcjaI2NuG+5Y7BKG90=
 github.com/creack/pty v1.1.24 h1:bJrF4RRfyJnbTJqzRLHzcGaZK1NeM5kTC9jGgovnR1s=
 github.com/creack/pty v1.1.24/go.mod h1:08sCNb52WyoAwi2QDyzUCTgcvVFhUzewun7wtTfvcwE=
 github.com/dustin/go-humanize v1.1.0 h1:dbKTrvD0klcbBV/h4AWJdMuZogJACoMlvWIWZ5b2xWg=
