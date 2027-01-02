@@ -27,27 +27,38 @@ func (p *v113PickerStub) pick(initialDir string) (string, error) {
 	return p.chosen, p.err
 }
 
-// v113WaitWorkspacesFile polls the async workspaces.json writer until pred
-// holds for the parsed list, pumping the tester so UI-side posts keep draining.
-func v113WaitWorkspacesFile(t *testing.T, tester *kui.Tester, path string, desc string, pred func([]WorkspaceEntry) bool) []WorkspaceEntry {
+// v113WaitWorkspacesFile pumps until workspaces.json satisfies pred AND the
+// coalescing writer has gone quiet, then returns the last list. Reading the
+// right content is not enough: the file is written as .tmp + rename by a
+// background worker, and a later save (e.g. the auto-expand that follows an
+// activation) may already have re-armed the writer while the previous write's
+// content is still on disk. Returning then leaves the writer racing the
+// TempDir cleanup ("directory not empty"). Callers that only need the
+// content may pass a nil app to skip the writer wait.
+func v113WaitWorkspacesFile(t *testing.T, tester *kui.Tester, app *DesktopApp, path string, desc string, pred func([]WorkspaceEntry) bool) []WorkspaceEntry {
 	t.Helper()
 	deadline := time.Now().Add(5 * time.Second)
 	var last []WorkspaceEntry
+	satisfied := false
 	for time.Now().Before(deadline) {
 		tester.Pump()
-		b, err := os.ReadFile(path)
-		if err == nil {
-			var list []WorkspaceEntry
-			if json.Unmarshal(b, &list) == nil {
-				last = list
-				if pred(list) {
-					return list
+		if !satisfied {
+			if b, err := os.ReadFile(path); err == nil {
+				var list []WorkspaceEntry
+				if json.Unmarshal(b, &list) == nil {
+					last = list
+					satisfied = pred(list)
 				}
+			}
+		}
+		if satisfied {
+			if app == nil || !app.workspaceWriterBusy() {
+				return last
 			}
 		}
 		time.Sleep(5 * time.Millisecond)
 	}
-	t.Fatalf("workspaces.json never satisfied %s; last=%+v", desc, last)
+	t.Fatalf("workspaces.json never satisfied %s (writer quiet=%v); last=%+v", desc, app == nil || !app.workspaceWriterBusy(), last)
 	return nil
 }
 
@@ -224,7 +235,7 @@ func TestV113WorkspaceCollapseHidesSessionsAndPersists(t *testing.T) {
 		t.Fatal("collapsed workspace must hide its session rows")
 	}
 	wsFile := filepath.Join(dataDir, "workspaces.json")
-	v113WaitWorkspacesFile(t, tester, wsFile, "collapsed=true persisted", func(list []WorkspaceEntry) bool {
+	v113WaitWorkspacesFile(t, tester, app, wsFile, "collapsed=true persisted", func(list []WorkspaceEntry) bool {
 		return len(list) == 1 && list[0].Path == cwd && list[0].Collapsed
 	})
 
@@ -240,7 +251,7 @@ func TestV113WorkspaceCollapseHidesSessionsAndPersists(t *testing.T) {
 	if tester.FindKey(rowKey) == nil {
 		t.Fatal("expanded workspace must re-mount its session rows")
 	}
-	v113WaitWorkspacesFile(t, tester, wsFile, "collapsed=false persisted", func(list []WorkspaceEntry) bool {
+	v113WaitWorkspacesFile(t, tester, app, wsFile, "collapsed=false persisted", func(list []WorkspaceEntry) bool {
 		return len(list) == 1 && list[0].Path == cwd && !list[0].Collapsed
 	})
 
@@ -260,7 +271,7 @@ func TestV113WorkspaceCollapseHidesSessionsAndPersists(t *testing.T) {
 	}
 	// Wait for the final collapsed=false write so no workspaces.json writer is
 	// still running when TempDir cleanup removes the data directory.
-	v113WaitWorkspacesFile(t, tester, wsFile, "auto-expanded persisted", func(list []WorkspaceEntry) bool {
+	v113WaitWorkspacesFile(t, tester, app, wsFile, "auto-expanded persisted", func(list []WorkspaceEntry) bool {
 		return len(list) == 1 && list[0].Path == cwd && !list[0].Collapsed
 	})
 }
@@ -614,7 +625,7 @@ func TestV113FolderPickerAddDialogConfirmGatedOnPick(t *testing.T) {
 	if !found {
 		t.Fatalf("picked folder not registered with base name: %+v", list)
 	}
-	v113WaitWorkspacesFile(t, tester, filepath.Join(dataDir, "workspaces.json"), "picked folder persisted", func(l []WorkspaceEntry) bool {
+	v113WaitWorkspacesFile(t, tester, app, filepath.Join(dataDir, "workspaces.json"), "picked folder persisted", func(l []WorkspaceEntry) bool {
 		return len(l) == 2
 	})
 }

@@ -476,6 +476,15 @@ func (a *DesktopApp) saveWorkspacesOnUI(list []WorkspaceEntry) {
 
 // writeWorkspacesWorker coalesces rapid workspace updates so the last state
 // always wins (collapse toggles, add/remove) without concurrent renames.
+// workspaceWriterBusy reports whether a workspaces.json write is running or
+// pending. Tests use it to wait for the writer to go quiet before TempDir
+// cleanup; production never needs it.
+func (a *DesktopApp) workspaceWriterBusy() bool {
+	a.wsWriteMu.Lock()
+	defer a.wsWriteMu.Unlock()
+	return a.wsWriteRunning || a.wsWriteDirty
+}
+
 func (a *DesktopApp) writeWorkspacesWorker() {
 	for {
 		a.wsWriteMu.Lock()
